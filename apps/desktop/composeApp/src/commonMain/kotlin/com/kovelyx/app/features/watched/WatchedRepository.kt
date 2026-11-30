@@ -164,7 +164,7 @@ object WatchedRepository {
         ensureTrackingProvidersRegistered()
         TrackingProviderRegistry.ensureLoaded()
         TrackingSettingsRepository.ensureLoaded()
-        if (!hasLoaded) {
+        if (!hasLoaded || currentProfileId != ProfileRepository.activeProfileId) {
             loadFromDisk(ProfileRepository.activeProfileId)
             activateEffectiveSource(
                 effectiveWatchedSource(

@@ -729,7 +729,8 @@ open class MainActivity : ComponentActivity() {
 
                     var startupDestination = StartupDestination.Loading
                     val surfaceContentReady = hasSeenAuthQrOnFirstLaunch != null &&
-                        authState !is AuthState.Loading && profileReady && startupProfilePreference != null
+                        authState !is AuthState.Loading && profileReady && startupProfilePreference != null &&
+                        (owner == null || profilePinStates != null)
 
                     if (!surfaceContentReady) {
                         // Still loading auth state; nothing to show yet.

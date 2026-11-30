@@ -290,7 +290,7 @@ object WatchProgressRepository {
         TrackingProviderRegistry.ensureLoaded()
         TrackingSettingsRepository.ensureLoaded()
         TrackingProviderRegistry.progressProviders().forEach(TrackingProgressProvider::ensureLoaded)
-        if (!hasLoaded) {
+        if (!hasLoaded || currentProfileId != ProfileRepository.activeProfileId) {
             updateActiveSource(
                 effectiveWatchProgressSource(
                     requestedSource = TrackingSettingsRepository.uiState.value.watchProgressSource,
