@@ -155,15 +155,29 @@ object CloudflareDataSync {
             // Offline/new profile: try again after D1 profile creation.
             throw IllegalStateException("Profil Cloudflare non encore lié : reprise de synchronisation nécessaire")
         }
+        fun requireSameProfile() {
+            check((AuthRepository.state.value as? AuthState.Authenticated)?.userId == account.userId &&
+                cloudSyncMatchesProfile(
+                    owner = account.userId,
+                    currentOwner = CloudflareAccountClient.currentSession?.userId,
+                    profileId = profileId,
+                    activeProfileId = ProfileRepository.activeProfileId,
+                    cloudId = cloudId,
+                    links = ProfileRepository.state.value.profiles.map { it.profileIndex to it.id },
+                )) {
+                "Session ou profil modifié : synchronisation interrompue"
+            }
+        }
+        requireSameProfile()
         val records = CloudflareAccountClient.synchronizeAll(cloudId)
+        requireSameProfile()
         val remote = records.associateBy {
             it["category"]?.jsonPrimitive?.content.orEmpty() + "|" +
                 it["itemKey"]?.jsonPrimitive?.content.orEmpty()
         }
         val suppressed = mutableSetOf<String>()
         for (pending in deletes.pending(account.userId, cloudId)) {
-            check(CloudflareAccountClient.currentSession?.userId == account.userId &&
-                ProfileRepository.activeProfileId == profileId) { "Session ou profil modifié" }
+            requireSameProfile()
             val identity = "${pending.category}|${pending.itemKey}"
             val newerLocal = when (pending.category) {
                 "watch_progress" -> WatchProgressRepository.cloudLocalEntries(profileId)
@@ -185,9 +199,13 @@ object CloudflareDataSync {
             deletes.acknowledge(pending)
         }
         val reconciled = remote.filterKeys { it !in suppressed }
+        requireSameProfile()
         synchronizeLibrary(profileId, cloudId, reconciled)
+        requireSameProfile()
         synchronizeProgress(profileId, cloudId, reconciled, suppressed)
+        requireSameProfile()
         synchronizeWatched(profileId, cloudId, reconciled, suppressed)
+        requireSameProfile()
         // Essential account state must not wait behind large photos or third-party manifests/code.
         var addonsReady = true
         try { com.kovelyx.app.features.addons.AddonRepository.synchronizeCloudAddons(cloudId, records) }
@@ -373,7 +391,7 @@ object CloudflareDataSync {
             }
         }
         if (remoteDeletes.isNotEmpty()) WatchProgressRepository.applyCloudProgressDeletes(profileId, remoteDeletes)
-        if (incoming.isNotEmpty()) WatchProgressRepository.applyExternalProgress(incoming)
+        if (incoming.isNotEmpty()) WatchProgressRepository.applyExternalProgress(incoming, profileId)
         val writes = mutableListOf<CloudflareAccountClient.SyncWrite>()
         for (entry in local) {
             val key = entry.resolvedProgressKey().take(200)
@@ -425,7 +443,7 @@ object CloudflareDataSync {
             if (current == null || item.markedAtEpochMs > current.markedAtEpochMs) incoming += item
         }
         if (remoteDeletes.isNotEmpty()) WatchedRepository.applyCloudDeletedWatched(profileId, remoteDeletes)
-        if (incoming.isNotEmpty()) WatchedRepository.applyCloudWatched(incoming)
+        if (incoming.isNotEmpty()) WatchedRepository.applyCloudWatched(incoming, profileId)
         val writes = mutableListOf<CloudflareAccountClient.SyncWrite>()
         for (item in local) {
             val key = watchedItemKey(item.type, item.id, item.season, item.episode)

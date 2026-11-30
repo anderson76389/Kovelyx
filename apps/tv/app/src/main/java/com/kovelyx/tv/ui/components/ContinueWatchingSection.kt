@@ -130,6 +130,7 @@ fun ContinueWatchingSection(
     onItemClick: (ContinueWatchingItem) -> Unit,
     onDetailsClick: (ContinueWatchingItem) -> Unit = onItemClick,
     onRemoveItem: (ContinueWatchingItem) -> Unit,
+    onMarkWatchedItem: ((ContinueWatchingItem) -> Unit)? = null,
     onStartFromBeginning: (ContinueWatchingItem) -> Unit = {},
     showManualPlayOption: Boolean = false,
     onPlayManually: (ContinueWatchingItem) -> Unit = {},
@@ -301,6 +302,7 @@ fun ContinueWatchingSection(
         ContinueWatchingOptionsDialog(
             item = menuItem,
             onDismiss = { optionsItem = null },
+            onMarkWatched = onMarkWatchedItem?.let { mark -> { mark(menuItem); optionsItem = null } },
             onRemove = {
                 val targetIndex = if (items.size <= 1) null else minOf(lastFocusedIndex, items.size - 2)
                 pendingFocusIndex = targetIndex
@@ -1129,7 +1131,8 @@ fun ContinueWatchingOptionsDialog(
     onDetails: () -> Unit,
     onStartFromBeginning: () -> Unit = {},
     showPlayManually: Boolean = false,
-    onPlayManually: () -> Unit = {}
+    onPlayManually: () -> Unit = {},
+    onMarkWatched: (() -> Unit)? = null
 ) {
     val isPlayEnabled = LocalPlaybackAvailability.current.canStream(item)
     val title = when (item) {
@@ -1184,6 +1187,19 @@ fun ContinueWatchingOptionsDialog(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(stringResource(R.string.cw_action_start_from_beginning))
+            }
+        }
+
+        if (onMarkWatched != null) {
+            Button(
+                onClick = onMarkWatched,
+                colors = ButtonDefaults.colors(
+                    containerColor = KovelyxTheme.colors.BackgroundCard,
+                    contentColor = KovelyxTheme.colors.TextPrimary
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.hero_mark_watched))
             }
         }
 

@@ -2,6 +2,8 @@ package com.kovelyx.tv.ui.components.posteroptions
 
 import android.util.Log
 import com.kovelyx.tv.core.network.NetworkResult
+import com.kovelyx.tv.core.profile.ProfileManager
+import com.kovelyx.tv.ui.screens.detail.releasedEpisodesForWholeSeries
 import com.kovelyx.tv.core.tmdb.TmdbService
 import com.kovelyx.tv.core.tracking.TrackingMembershipRemovalConfirmation
 import com.kovelyx.tv.core.tracking.mergeTrackingMembershipWithTabs
@@ -46,7 +48,8 @@ class PosterOptionsController @Inject constructor(
     private val watchProgressRepository: WatchProgressRepository,
     private val metaRepository: MetaRepository,
     private val watchedSeriesStateHolder: WatchedSeriesStateHolder,
-    private val tmdbService: TmdbService
+    private val tmdbService: TmdbService,
+    private val profileManager: ProfileManager
 ) {
     private val _state = MutableStateFlow(PosterOptionsState())
     val state: StateFlow<PosterOptionsState> = _state.asStateFlow()
@@ -56,6 +59,7 @@ class PosterOptionsController @Inject constructor(
     private var scope: CoroutineScope? = null
     private var bound = false
     private var showJob: kotlinx.coroutines.Job? = null
+    private var targetProfileId: Int? = null
     private var pendingMembershipChanges: ListMembershipChanges? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -136,6 +140,8 @@ class PosterOptionsController @Inject constructor(
     fun show(item: MetaPreview, addonBaseUrl: String?) {
         val launchScope = this.scope ?: return
         showJob?.cancel()
+        val profileId = profileManager.activeProfileId.value
+        targetProfileId = profileId
         showJob = launchScope.launch {
             val canonical = canonicalize(item)
             val isSeries = canonical.apiType.equals("series", ignoreCase = true) ||
@@ -152,6 +158,7 @@ class PosterOptionsController @Inject constructor(
                 }.getOrDefault(false)
             }
 
+            if (profileManager.activeProfileId.value != profileId || targetProfileId != profileId) return@launch
             _state.update { current ->
                 current.copy(
                     target = canonical,
@@ -191,6 +198,7 @@ class PosterOptionsController @Inject constructor(
     fun dismiss() {
         showJob?.cancel()
         showJob = null
+        targetProfileId = null
         targetFlow.value = null
         _state.update { it.copy(target = null) }
     }
@@ -405,6 +413,8 @@ class PosterOptionsController @Inject constructor(
         if (!item.apiType.equals("movie", ignoreCase = true)) return
         if (state.isWatchedPending) return
         val scope = this.scope ?: return
+        val profileId = targetProfileId ?: return
+        if (profileManager.activeProfileId.value != profileId) return
 
         val currentlyWatched = state.isWatched
         // Collect all known ID variants: original UI id (e.g. "tmdb:123"),
@@ -419,19 +429,22 @@ class PosterOptionsController @Inject constructor(
 
         _state.update { it.copy(isWatchedPending = true) }
         scope.launch {
-            val canonical = ensureCanonical() ?: return@launch
+            // The dialog closes immediately; retain its clicked item and profile.
+            val canonical = canonicalize(item)
+            if (profileManager.activeProfileId.value != profileId) return@launch
             runCatching {
                 if (currentlyWatched) {
                     watchProgressRepository.removeFromHistory(canonical.id, videoId = canonical.imdbId)
                 } else {
-                    watchProgressRepository.markAsCompleted(buildCompletedMovieProgress(canonical))
+                    watchProgressRepository.markAsCompleted(buildCompletedMovieProgress(canonical), profileId = profileId)
                 }
             }.onFailure { error ->
                 Log.w(TAG, "Failed to toggle watched for ${canonical.id}: ${error.message}")
+                if (profileManager.activeProfileId.value != profileId) return@onFailure
                 // Revert optimistic update on failure
                 watchProgressRepository.revertOptimisticWatchedMovie(optimisticIds, add = !currentlyWatched)
             }
-            _state.update { it.copy(isWatchedPending = false) }
+            if (profileManager.activeProfileId.value == profileId) _state.update { it.copy(isWatchedPending = false) }
         }
     }
 
@@ -444,6 +457,8 @@ class PosterOptionsController @Inject constructor(
         if (!isSeries) return
         if (state.isWatchedPending) return
         val scope = this.scope ?: return
+        val profileId = targetProfileId ?: return
+        if (profileManager.activeProfileId.value != profileId) return
 
         val currentlyWatched = state.isWatched
 
@@ -454,24 +469,28 @@ class PosterOptionsController @Inject constructor(
 
         _state.update { it.copy(isWatchedPending = true) }
         scope.launch {
-            val canonical = ensureCanonical() ?: return@launch
+            // The dialog closes immediately; retain its clicked item and profile.
+            val canonical = canonicalize(item)
+            if (profileManager.activeProfileId.value != profileId) return@launch
             runCatching {
                 if (currentlyWatched) {
-                    unmarkSeriesWatched(canonical)
+                    unmarkSeriesWatched(canonical, profileId)
                 } else {
-                    markSeriesWatched(canonical)
+                    markSeriesWatched(canonical, profileId)
                 }
             }.onFailure { error ->
                 Log.w(TAG, "Failed to toggle series watched for ${canonical.id}: ${error.message}")
+                if (profileManager.activeProfileId.value != profileId) return@onFailure
                 // Revert optimistic update on failure
                 watchedSeriesStateHolder.update(currentIds)
             }
-            _state.update { it.copy(isWatchedPending = false) }
+            if (profileManager.activeProfileId.value == profileId) _state.update { it.copy(isWatchedPending = false) }
         }
     }
 
-    private suspend fun markSeriesWatched(item: MetaPreview) {
-        val episodes = fetchSeriesEpisodes(item).filter { it.season != null && it.episode != null && it.season != 0 }
+    private suspend fun markSeriesWatched(item: MetaPreview, profileId: Int) {
+        val episodes = fetchSeriesEpisodes(item)
+        check(profileManager.activeProfileId.value == profileId) { "Profil modifié" }
         // Without episodes the only mark left is a show-level one, which trackers answer by marking
         // every episode watched. Fail instead so the optimistic badge is reverted.
         check(episodes.isNotEmpty()) { "No episodes found for ${item.id}" }
@@ -497,8 +516,9 @@ class PosterOptionsController @Inject constructor(
         watchProgressRepository.markAsCompletedBatch(progressList)
     }
 
-    private suspend fun unmarkSeriesWatched(item: MetaPreview) {
-        val episodes = fetchSeriesEpisodes(item).filter { it.season != null && it.episode != null && it.season != 0 }
+    private suspend fun unmarkSeriesWatched(item: MetaPreview, profileId: Int) {
+        val episodes = fetchSeriesEpisodes(item)
+        check(profileManager.activeProfileId.value == profileId) { "Profil modifié" }
         if (episodes.isEmpty()) {
             watchProgressRepository.removeFromHistory(item.id, videoId = item.imdbId)
             return
@@ -512,17 +532,17 @@ class PosterOptionsController @Inject constructor(
     }
 
     private suspend fun fetchSeriesEpisodes(item: MetaPreview): List<Video> {
-        val type = if (item.apiType.equals("tv", ignoreCase = true) ||
-            item.apiType.equals("anime", ignoreCase = true)
-        ) "series" else item.apiType
-        var episodes: List<Video> = emptyList()
-        metaRepository.getMetaFromPrimaryAddon(type, item.id)
-            .collect { networkResult ->
-                if (networkResult is NetworkResult.Success) {
-                    episodes = networkResult.data.videos
+        val type = if (item.apiType.equals("tv", ignoreCase = true)) "series" else item.apiType
+        suspend fun load(requestType: String): List<Video> {
+            var videos: List<Video> = emptyList()
+            metaRepository.getMetaFromPrimaryAddon(requestType, item.id)
+                .collect { networkResult ->
+                    if (networkResult is NetworkResult.Success) videos = networkResult.data.videos
                 }
-            }
-        return episodes
+            return releasedEpisodesForWholeSeries(item.apiType, videos, emptyList())
+        }
+        val episodes = load(type)
+        return if (episodes.isEmpty() && type.equals("anime", ignoreCase = true)) load("series") else episodes
     }
 
     private var activeListPickerInput: LibraryEntryInput? = null

@@ -11,6 +11,7 @@ import com.kovelyx.tv.domain.model.LibrarySourceMode
 import com.kovelyx.tv.domain.model.ListMembershipChanges
 import com.kovelyx.tv.domain.model.MetaPreview
 import com.kovelyx.tv.domain.model.WatchProgress
+import com.kovelyx.tv.ui.screens.detail.releasedEpisodesForWholeSeries
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -363,7 +364,7 @@ private fun buildCompletedMovieProgress(item: MetaPreview): WatchProgress {
 
 fun HomeViewModel.togglePosterSeriesWatched(item: MetaPreview) {
     val isSeries = item.apiType.equals("series", ignoreCase = true) ||
-        item.apiType.equals("tv", ignoreCase = true)
+        item.apiType.equals("tv", ignoreCase = true) || item.apiType.equals("anime", ignoreCase = true)
     if (!isSeries) return
     val statusKey = homeItemStatusKey(item.id, item.apiType)
     if (statusKey in _uiState.value.movieWatchedPending) return
@@ -401,7 +402,9 @@ fun HomeViewModel.togglePosterSeriesWatched(item: MetaPreview) {
 }
 
 private suspend fun HomeViewModel.markSeriesWatched(item: MetaPreview) {
+    val profileId = profileManager.activeProfileId.value
     val episodes = fetchSeriesEpisodes(item)
+    check(profileManager.activeProfileId.value == profileId) { "Profil modifié" }
     // Without episodes the only mark left is a show-level one, which trackers answer by marking
     // every episode watched. Fail instead so the optimistic badge is reverted.
     check(episodes.isNotEmpty()) { "No episodes found for ${item.id}" }
@@ -432,7 +435,9 @@ private suspend fun HomeViewModel.markSeriesWatched(item: MetaPreview) {
 }
 
 private suspend fun HomeViewModel.unmarkSeriesWatched(item: MetaPreview) {
+    val profileId = profileManager.activeProfileId.value
     val episodes = fetchSeriesEpisodes(item)
+    check(profileManager.activeProfileId.value == profileId) { "Profil modifié" }
     if (episodes.isEmpty()) {
         watchProgressRepository.removeFromHistory(item.id, videoId = item.imdbId)
         return
@@ -451,14 +456,16 @@ private suspend fun HomeViewModel.unmarkSeriesWatched(item: MetaPreview) {
 
 private suspend fun HomeViewModel.fetchSeriesEpisodes(item: MetaPreview): List<com.kovelyx.tv.domain.model.Video> {
     val type = if (item.apiType.equals("tv", ignoreCase = true)) "series" else item.apiType
-    var episodes: List<com.kovelyx.tv.domain.model.Video> = emptyList()
-    metaRepository.getMetaFromPrimaryAddon(type, item.id)
-        .collect { networkResult ->
-            if (networkResult is com.kovelyx.tv.core.network.NetworkResult.Success) {
-                episodes = networkResult.data.watchableEpisodes()
+    suspend fun load(requestType: String): List<com.kovelyx.tv.domain.model.Video> {
+        var videos: List<com.kovelyx.tv.domain.model.Video> = emptyList()
+        metaRepository.getMetaFromPrimaryAddon(requestType, item.id)
+            .collect { networkResult ->
+                if (networkResult is com.kovelyx.tv.core.network.NetworkResult.Success) videos = networkResult.data.videos
             }
-        }
-    return episodes
+        return releasedEpisodesForWholeSeries(item.apiType, videos, emptyList())
+    }
+    val episodes = load(type)
+    return if (episodes.isEmpty() && type.equals("anime", ignoreCase = true)) load("series") else episodes
 }
 
 private fun MetaPreview.toLibraryEntryInput(addonBaseUrl: String?): LibraryEntryInput {

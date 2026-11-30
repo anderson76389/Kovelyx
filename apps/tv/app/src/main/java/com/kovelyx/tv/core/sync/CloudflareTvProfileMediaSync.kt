@@ -43,12 +43,14 @@ class CloudflareTvProfileMediaSync @Inject constructor(
             val name = row.optString("displayName")
             if (!uuid.matches(Regex("[a-fA-F0-9-]{36}")) || name.isBlank()) continue
             val current = profiles.profiles.value
-            val linked = current.firstOrNull { it.cloudProfileId == uuid }
+            val linkedProfiles = current.filter { it.cloudProfileId == uuid }
+            if (linkedProfiles.size > 1) continue
+            val linked = linkedProfiles.singleOrNull()
             val match = linked ?: current.filter { it.cloudProfileId == null && it.name.equals(name, true) }.singleOrNull()
                 ?: current.firstOrNull { index == 0 && it.id == 1 && it.cloudProfileId == null }
             val local = match ?: profiles.createProfile(name, "#1E88E5") ?: continue
             if (local.name != name || local.cloudProfileId != uuid) {
-                profiles.updateProfile(local.copy(name = name, cloudProfileId = uuid))
+                if (!profiles.updateProfile(local.copy(name = name, cloudProfileId = uuid))) continue
                 // DataStore writes finish before the StateFlow collector necessarily updates.
                 // Wait before matching the next profile, especially with duplicate names.
                 withTimeout(5_000L) {
@@ -59,8 +61,10 @@ class CloudflareTvProfileMediaSync @Inject constructor(
         if (!includeImages) return@withLock
         var failure: Exception? = null
         for (local in profiles.profiles.value) {
+            if (local.cloudProfileId != null && profiles.profiles.value.count { it.cloudProfileId == local.cloudProfileId } > 1) continue
             val row = (if (local.cloudProfileId != null) remote.firstOrNull { it.optString("id") == local.cloudProfileId }
-                else remote.filter { it.optString("displayName").equals(local.name, true) }.singleOrNull())
+                else remote.filter { row -> row.optString("displayName").equals(local.name, true) &&
+                    profiles.profiles.value.none { it.id != local.id && it.cloudProfileId == row.optString("id") } }.singleOrNull())
                 ?: continue
             val uuid = row.optString("id")
             try {

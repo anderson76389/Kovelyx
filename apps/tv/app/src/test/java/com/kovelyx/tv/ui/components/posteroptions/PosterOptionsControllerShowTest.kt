@@ -3,6 +3,8 @@ package com.kovelyx.tv.ui.components.posteroptions
 import android.content.Context
 import android.util.Log
 import com.kovelyx.tv.core.tmdb.TmdbService
+import com.kovelyx.tv.core.profile.ProfileManager
+import io.mockk.coVerify
 import com.kovelyx.tv.data.local.WatchedSeriesStateHolder
 import com.kovelyx.tv.domain.model.ContentType
 import com.kovelyx.tv.domain.model.LibrarySourceMode
@@ -120,7 +122,8 @@ class PosterOptionsControllerShowTest {
             watchProgressRepository = watchProgressRepository,
             metaRepository = metaRepository,
             watchedSeriesStateHolder = watchedSeriesStateHolder,
-            tmdbService = tmdbService
+            tmdbService = tmdbService,
+            profileManager = profileManager()
         )
         controller.bind(backgroundScope)
 
@@ -162,7 +165,8 @@ class PosterOptionsControllerShowTest {
             watchProgressRepository = watchProgressRepository,
             metaRepository = metaRepository,
             watchedSeriesStateHolder = watchedSeriesStateHolder,
-            tmdbService = tmdbService
+            tmdbService = tmdbService,
+            profileManager = profileManager()
         )
         controller.bind(backgroundScope)
 
@@ -174,7 +178,46 @@ class PosterOptionsControllerShowTest {
         assertEquals(imdbId, state.target?.id)
     }
 
-    private fun newController(isInLibrary: Boolean, isWatched: Boolean): PosterOptionsController {
+    @Test
+    fun `marking movie survives immediate dialog dismissal`() = runTest {
+        val progress = mockk<WatchProgressRepository>(relaxed = true) {
+            every { isWatched(any(), any(), any(), any()) } returns flowOf(false)
+        }
+        val controller = newController(false, false, progress)
+        controller.bind(backgroundScope)
+        controller.show(samplePreview(), null)
+        runCurrent()
+        controller.toggleMovieWatched()
+        controller.dismiss()
+        runCurrent()
+        coVerify(exactly = 1) { progress.markAsCompleted(match { it.contentId == "tt1234567" }, 1, true) }
+    }
+
+    @Test
+    fun `stale movie menu cannot mark another profile`() = runTest {
+        val active = MutableStateFlow(1)
+        val progress = mockk<WatchProgressRepository>(relaxed = true) {
+            every { isWatched(any(), any(), any(), any()) } returns flowOf(false)
+        }
+        val controller = newController(false, false, progress, profileManager(active))
+        controller.bind(backgroundScope)
+        controller.show(samplePreview(), null)
+        runCurrent()
+        active.value = 2
+        controller.toggleMovieWatched()
+        runCurrent()
+        coVerify(exactly = 0) { progress.markAsCompleted(any(), any<Int>(), any()) }
+    }
+
+    private fun profileManager(active: MutableStateFlow<Int> = MutableStateFlow(1)): ProfileManager =
+        mockk<ProfileManager> { every { activeProfileId } returns active }
+
+    private fun newController(
+        isInLibrary: Boolean,
+        isWatched: Boolean,
+        progressOverride: WatchProgressRepository? = null,
+        profiles: ProfileManager = profileManager(),
+    ): PosterOptionsController {
         val context = mockk<Context>(relaxed = true)
         val libraryRepository = mockk<LibraryRepository>(relaxed = true) {
             every { sourceMode } returns flowOf(LibrarySourceMode.LOCAL)
@@ -182,7 +225,7 @@ class PosterOptionsControllerShowTest {
             every { membershipListTabs } returns flowOf(emptyList())
             every { isInLibrary(any(), any()) } returns flowOf(isInLibrary)
         }
-        val watchProgressRepository = mockk<WatchProgressRepository>(relaxed = true) {
+        val watchProgressRepository = progressOverride ?: mockk<WatchProgressRepository>(relaxed = true) {
             every { isWatched(any(), any(), any(), any()) } returns flowOf(isWatched)
         }
         val tmdbService = mockk<TmdbService>(relaxed = true)
@@ -196,7 +239,8 @@ class PosterOptionsControllerShowTest {
             watchProgressRepository = watchProgressRepository,
             metaRepository = metaRepository,
             watchedSeriesStateHolder = watchedSeriesStateHolder,
-            tmdbService = tmdbService
+            tmdbService = tmdbService,
+            profileManager = profiles
         )
     }
 
