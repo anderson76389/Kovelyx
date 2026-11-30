@@ -363,7 +363,7 @@ private fun buildCompletedMovieProgress(item: MetaPreview): WatchProgress {
 
 fun HomeViewModel.togglePosterSeriesWatched(item: MetaPreview) {
     val isSeries = item.apiType.equals("series", ignoreCase = true) ||
-        item.apiType.equals("tv", ignoreCase = true)
+        item.apiType.equals("tv", ignoreCase = true) || item.apiType.equals("anime", ignoreCase = true)
     if (!isSeries) return
     val statusKey = homeItemStatusKey(item.id, item.apiType)
     if (statusKey in _uiState.value.movieWatchedPending) return
@@ -401,7 +401,9 @@ fun HomeViewModel.togglePosterSeriesWatched(item: MetaPreview) {
 }
 
 private suspend fun HomeViewModel.markSeriesWatched(item: MetaPreview) {
+    val profileId = profileManager.activeProfileId.value
     val episodes = fetchSeriesEpisodes(item)
+    check(profileManager.activeProfileId.value == profileId) { "Profil modifié" }
     // Without episodes the only mark left is a show-level one, which trackers answer by marking
     // every episode watched. Fail instead so the optimistic badge is reverted.
     check(episodes.isNotEmpty()) { "No episodes found for ${item.id}" }
@@ -432,7 +434,9 @@ private suspend fun HomeViewModel.markSeriesWatched(item: MetaPreview) {
 }
 
 private suspend fun HomeViewModel.unmarkSeriesWatched(item: MetaPreview) {
+    val profileId = profileManager.activeProfileId.value
     val episodes = fetchSeriesEpisodes(item)
+    check(profileManager.activeProfileId.value == profileId) { "Profil modifié" }
     if (episodes.isEmpty()) {
         watchProgressRepository.removeFromHistory(item.id, videoId = item.imdbId)
         return

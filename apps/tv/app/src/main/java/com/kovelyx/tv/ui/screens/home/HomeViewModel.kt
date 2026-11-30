@@ -789,6 +789,26 @@ class HomeViewModel @Inject constructor(
         loadContinueWatchingPipeline()
     }
 
+    fun markContinueWatchingWatched(item: ContinueWatchingItem) {
+        val profileId = profileManager.activeProfileId.value
+        val progress = when (item) {
+            is ContinueWatchingItem.InProgress -> item.progress
+            is ContinueWatchingItem.NextUp -> item.info.let { info ->
+                com.kovelyx.tv.domain.model.WatchProgress(
+                    contentId = info.contentId, contentType = info.contentType,
+                    name = info.name, poster = info.poster, backdrop = info.backdrop, logo = info.logo,
+                    videoId = info.videoId, season = info.season, episode = info.episode,
+                    episodeTitle = info.episodeTitle, position = 1L, duration = 1L,
+                    lastWatched = System.currentTimeMillis(), progressPercent = 100f
+                )
+            }
+        }
+        viewModelScope.launch {
+            if (profileManager.activeProfileId.value != profileId) return@launch
+            watchProgressRepository.markAsCompleted(progress, profileId, broadcastTrackingHistory = true)
+        }
+    }
+
     private fun removeContinueWatching(
         contentId: String,
         season: Int? = null,

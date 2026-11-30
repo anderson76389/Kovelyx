@@ -123,12 +123,14 @@ class ProfileManager @Inject constructor(
     suspend fun linkCloudProfile(localId: Int, cloudUuid: String): Boolean {
         if (!cloudUuid.matches(Regex("[a-fA-F0-9-]{36}"))) return false
         val current = profiles.value.firstOrNull { it.id == localId } ?: return false
+        if (profiles.value.any { it.id != localId && it.cloudProfileId == cloudUuid }) return false
         if (current.cloudProfileId == cloudUuid) return true
         return updateProfile(current.copy(cloudProfileId = cloudUuid))
     }
 
     suspend fun updateProfile(profile: UserProfile): Boolean {
         if (profiles.value.none { it.id == profile.id }) return false
+        if (profile.cloudProfileId != null && profiles.value.any { it.id != profile.id && it.cloudProfileId == profile.cloudProfileId }) return false
         profileDataStore.upsertProfile(profile)
         return true
     }

@@ -161,8 +161,13 @@ class CloudflareTvDataSync @Inject constructor(
             .firstOrNull { it.id == profileId } ?: return@withLock
         val remoteProfiles = CloudflareTvAccountClient.cloudProfiles()
         val linkedUuid = localProfile.cloudProfileId
+        val otherLinkedUuids = profileManager.profiles.value.filter { it.id != profileId }.mapNotNull { it.cloudProfileId }.toSet()
+        if (linkedUuid != null && linkedUuid in otherLinkedUuids) {
+            Log.w(TAG, "Identifiant cloud partagé entre profils : synchronisation bloquée")
+            return@withLock
+        }
         val matchingProfiles = remoteProfiles.filter {
-            it.second.equals(localProfile.name, ignoreCase = true)
+            it.first !in otherLinkedUuids && it.second.equals(localProfile.name, ignoreCase = true)
         }
         val uuid = when {
             linkedUuid != null && remoteProfiles.any { it.first == linkedUuid } -> linkedUuid
@@ -173,7 +178,7 @@ class CloudflareTvDataSync @Inject constructor(
                 return@withLock
             }
             matchingProfiles.size == 1 -> matchingProfiles.single().first
-            remoteProfiles.size == 1 && profileId == 1 -> remoteProfiles.single().first
+            remoteProfiles.size == 1 && profileId == 1 && remoteProfiles.single().first !in otherLinkedUuids -> remoteProfiles.single().first
             remoteProfiles.isEmpty() && profileId == 1 -> {
                 // A TV-first account has no D1 profiles yet. Previously every
                 // sync was silently skipped forever until another device
@@ -190,9 +195,11 @@ class CloudflareTvDataSync @Inject constructor(
             }
         }
         if (localProfile.cloudProfileId != uuid) {
-            profileManager.linkCloudProfile(profileId, uuid)
+            if (!profileManager.linkCloudProfile(profileId, uuid)) return@withLock
         }
         val rows = CloudflareTvAccountClient.syncRows(uuid)
+        if (profileManager.activeProfileId.value != profileId ||
+            profileManager.profiles.value.any { it.id != profileId && it.cloudProfileId == uuid }) return@withLock
         val remote = rows.associateBy {
             it.optString("category") + "|" + it.optString("itemKey")
         }
