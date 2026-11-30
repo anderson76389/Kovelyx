@@ -4,6 +4,8 @@ import com.kovelyx.app.features.details.MetaDetails
 import com.kovelyx.app.features.details.MetaDetailsRepository
 import com.kovelyx.app.features.details.MetaVideo
 import com.kovelyx.app.features.home.MetaPreview
+import com.kovelyx.app.features.profiles.ProfileRepository
+import com.kovelyx.app.features.watchprogress.ContinueWatchingItem
 import com.kovelyx.app.features.watched.WatchedItem
 import com.kovelyx.app.features.watched.WatchedRepository
 import com.kovelyx.app.features.watched.episodePlaybackId
@@ -24,9 +26,12 @@ import kotlinx.coroutines.launch
 object WatchingActions {
     private val actionScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    suspend fun togglePosterWatched(preview: MetaPreview) {
+    suspend fun togglePosterWatched(preview: MetaPreview, profileId: Int = ProfileRepository.activeProfileId) {
+        if (ProfileRepository.activeProfileId != profileId) return
+        val profileUuid = ProfileRepository.state.value.activeProfile?.id
         if (!preview.type.isSeriesLikeWatchingContentType(includeAnime = true)) {
             WatchedRepository.toggleWatched(preview.toWatchedItem(markedAtEpochMs = 0L))
+            WatchProgressRepository.removeProgress(preview.id)
             return
         }
 
@@ -35,6 +40,8 @@ object WatchingActions {
             type = preview.type,
         ) || WatchedRepository.isFullyWatchedSeries(id = preview.id, type = preview.type)
         val meta = MetaDetailsRepository.fetch(type = preview.type, id = preview.id)
+        if (ProfileRepository.activeProfileId != profileId ||
+            ProfileRepository.state.value.activeProfile?.id != profileUuid) return
         val isAnime = preview.type.equals("anime", ignoreCase = true) || meta?.type.equals("anime", ignoreCase = true)
         if (meta == null) {
             // Anime without reachable metadata must keep the previous poster-only
@@ -119,6 +126,30 @@ object WatchingActions {
         }
     }
 
+    fun markContinueWatchingWatched(item: ContinueWatchingItem, profileId: Int = ProfileRepository.activeProfileId) {
+        if (ProfileRepository.activeProfileId != profileId) return
+        val profileUuid = ProfileRepository.state.value.activeProfile?.id
+        val isEpisode = item.episodeNumber != null
+        WatchedRepository.markWatched(
+            WatchedItem(
+                id = item.parentMetaId,
+                type = item.parentMetaType,
+                name = item.episodeTitle ?: item.title,
+                poster = item.poster ?: item.imageUrl,
+                season = item.seasonNumber,
+                episode = item.episodeNumber,
+                videoId = item.videoId,
+                markedAtEpochMs = 0L,
+            ),
+        )
+        WatchProgressRepository.clearProgress(item.videoId, item.parentMetaId)
+        if (isEpisode) actionScope.launch {
+            val meta = MetaDetailsRepository.fetch(type = item.parentMetaType, id = item.parentMetaId) ?: return@launch
+            if (ProfileRepository.activeProfileId == profileId &&
+                ProfileRepository.state.value.activeProfile?.id == profileUuid) reconcileSeriesWatchedState(meta)
+        }
+    }
+
     fun toggleEpisodeWatched(
         meta: MetaDetails,
         episode: MetaVideo,
@@ -200,6 +231,8 @@ object WatchingActions {
         WatchedRepository.markWatchedFromPlaybackCompletion(watchedItem, syncRemote = syncRemote)
 
         if (!syncRemote || !entry.isEpisode) return
+        val profileId = ProfileRepository.activeProfileId
+        val profileUuid = ProfileRepository.state.value.activeProfile?.id
         actionScope.launch {
             val meta = runCatching {
                 MetaDetailsRepository.fetch(
@@ -208,7 +241,8 @@ object WatchingActions {
                 )
             }.getOrNull() ?: return@launch
 
-            reconcileSeriesWatchedState(meta = meta)
+            if (ProfileRepository.activeProfileId == profileId &&
+                ProfileRepository.state.value.activeProfile?.id == profileUuid) reconcileSeriesWatchedState(meta = meta)
         }
     }
 

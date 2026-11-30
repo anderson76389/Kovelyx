@@ -690,6 +690,12 @@ internal fun MainAppContent(
     var resumePromptItem by remember { mutableStateOf<ContinueWatchingItem?>(null) }
     var lastExternalPlayerLaunch by remember { mutableStateOf<PlayerLaunch?>(null) }
     val activePlaybackProfileId = profileState.activeProfile?.profileIndex ?: ProfileRepository.activeProfileId
+    LaunchedEffect(activePlaybackProfileId) {
+        selectedPosterActionTarget = null
+        selectedPosterAnchor = null
+        selectedContinueWatchingForActions = null
+        selectedContinueWatchingZoomAnchor = null
+    }
     val launchExternalPlayer = rememberExternalPlayerLauncher { result ->
         if (result != null) {
             val previous = lastExternalPlayerLaunch
@@ -1813,7 +1819,7 @@ internal fun MainAppContent(
                                 },
                                 onSelected = {
                                     coroutineScope.launch {
-                                        WatchingActions.togglePosterWatched(preview)
+                                        WatchingActions.togglePosterWatched(preview, activePlaybackProfileId)
                                     }
                                 },
                             ),
@@ -1881,6 +1887,13 @@ internal fun MainAppContent(
                                 }
                                 add(
                                     PosterZoomOverlayAction(
+                                        icon = Icons.Default.CheckCircleOutline,
+                                        label = stringResource(Res.string.hero_mark_watched),
+                                        onSelected = { WatchingActions.markContinueWatchingWatched(item, activePlaybackProfileId) },
+                                    ),
+                                )
+                                add(
+                                    PosterZoomOverlayAction(
                                         icon = Icons.Default.DeleteOutline,
                                         label = stringResource(Res.string.cw_action_remove),
                                         isDestructive = true,
@@ -1922,6 +1935,9 @@ internal fun MainAppContent(
                     ?.let { item -> { onContinueWatchingPlayManually(item) } },
                 onRemove = {
                     selectedContinueWatchingForActions?.let(onContinueWatchingRemove)
+                },
+                onMarkWatched = selectedContinueWatchingForActions?.let { item ->
+                    { WatchingActions.markContinueWatchingWatched(item, activePlaybackProfileId) }
                 },
             )
 

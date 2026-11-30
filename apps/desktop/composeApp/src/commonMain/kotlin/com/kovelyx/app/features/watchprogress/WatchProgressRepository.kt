@@ -233,6 +233,7 @@ internal class RemoteProgressWriteDeduplicator(
 
 object WatchProgressRepository {
     private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val profileMutationLock = SynchronizedObject()
     private val accountScopeLock = SynchronizedObject()
     private var accountScopeJob: Job = SupervisorJob()
     private var accountScope = CoroutineScope(accountScopeJob + Dispatchers.Default)
@@ -312,7 +313,7 @@ object WatchProgressRepository {
         TrackingProviderRegistry.progressProviders().forEach(TrackingProgressProvider::onProfileChanged)
     }
 
-    fun clearLocalState() {
+    fun clearLocalState(): Unit = synchronized(profileMutationLock) {
         val previousAccountJob = synchronized(accountScopeLock) {
             accountScopeJob.also {
                 accountScopeJob = SupervisorJob()
@@ -336,7 +337,7 @@ object WatchProgressRepository {
         _uiState.value = WatchProgressUiState()
     }
 
-    private fun loadFromDisk(profileId: Int) {
+    private fun loadFromDisk(profileId: Int): Unit = synchronized(profileMutationLock) {
         cancelMetadataResolution(resetProviderHistory = true)
         currentProfileId = profileId
         profileGeneration += 1L
@@ -1119,8 +1120,14 @@ object WatchProgressRepository {
         upsert(session = session, snapshot = snapshot, persist = true, syncRemote = syncRemote)
     }
 
-    fun applyExternalProgress(entries: List<WatchProgressEntry>) {
+    fun applyExternalProgress(entries: List<WatchProgressEntry>) =
+        applyExternalProgress(entries, ProfileRepository.activeProfileId)
+
+    internal fun applyExternalProgress(entries: List<WatchProgressEntry>, profileId: Int): Unit =
+        synchronized(profileMutationLock) {
+        if (ProfileRepository.activeProfileId != profileId) return@synchronized
         ensureLoaded()
+        if (currentProfileId != profileId || ProfileRepository.activeProfileId != profileId) return@synchronized
         var changed = false
         entries.forEach { candidate ->
             val entry = localEntriesSnapshot().resolveIdentityForUpsert(candidate)
@@ -1431,14 +1438,16 @@ object WatchProgressRepository {
     }
 
     /** Raw LOCAL playback positions, independent of any external tracker. */
-    internal fun cloudLocalEntries(profileId: Int): List<WatchProgressEntry> {
+    internal fun cloudLocalEntries(profileId: Int): List<WatchProgressEntry> = synchronized(profileMutationLock) {
+        if (ProfileRepository.activeProfileId != profileId) return@synchronized emptyList()
         ensureLoaded()
-        return if (currentProfileId == profileId) localEntriesSnapshot() else emptyList()
+        if (currentProfileId == profileId && ProfileRepository.activeProfileId == profileId) localEntriesSnapshot() else emptyList()
     }
 
-    internal fun applyCloudProgressDeletes(profileId: Int, deletedAtByKey: Map<String, Long>) {
-        if (deletedAtByKey.isEmpty() || profileId != currentProfileId) return
+    internal fun applyCloudProgressDeletes(profileId: Int, deletedAtByKey: Map<String, Long>): Unit = synchronized(profileMutationLock) {
+        if (deletedAtByKey.isEmpty() || ProfileRepository.activeProfileId != profileId) return@synchronized
         ensureLoaded()
+        if (profileId != currentProfileId || ProfileRepository.activeProfileId != profileId) return@synchronized
         val removable = localEntriesSnapshot().filter {
             val deletedAt = deletedAtByKey[it.resolvedProgressKey().take(200)]
             deletedAt != null && it.lastUpdatedEpochMs <= deletedAt

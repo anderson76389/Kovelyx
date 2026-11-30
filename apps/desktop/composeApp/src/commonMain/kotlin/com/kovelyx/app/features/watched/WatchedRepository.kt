@@ -125,6 +125,7 @@ object WatchedRepository {
     private const val watchedDeltaOperationDelete = "delete"
     private const val watchedDiagnosticSampleLimit = 10
 
+    private val profileMutationLock = SynchronizedObject()
     private val accountScopeLock = SynchronizedObject()
     private var accountScopeJob: Job = SupervisorJob()
     private var accountScope = CoroutineScope(accountScopeJob + Dispatchers.Default)
@@ -180,7 +181,7 @@ object WatchedRepository {
         loadFromDisk(profileId)
     }
 
-    fun clearLocalState() {
+    fun clearLocalState(): Unit = synchronized(profileMutationLock) {
         val previousAccountJob = synchronized(accountScopeLock) {
             accountScopeJob.also {
                 accountScopeJob = SupervisorJob()
@@ -215,7 +216,7 @@ object WatchedRepository {
         _uiState.value = WatchedUiState()
     }
 
-    private fun loadFromDisk(profileId: Int) {
+    private fun loadFromDisk(profileId: Int): Unit = synchronized(profileMutationLock) {
         currentProfileId = profileId
         profileGeneration += 1L
         activeSource = WatchProgressSource.NUVIO_SYNC
@@ -1052,16 +1053,18 @@ object WatchedRepository {
     fun baseFullyWatchedSeriesKeys(): Set<String> = fullyWatchedSeriesKeysForSource(activeSource)
 
     /** LOCAL watched history, not imported Trakt/MDBList data. */
-    internal fun cloudLocalItems(profileId: Int): List<WatchedItem> {
+    internal fun cloudLocalItems(profileId: Int): List<WatchedItem> = synchronized(profileMutationLock) {
+        if (ProfileRepository.activeProfileId != profileId) return@synchronized emptyList()
         ensureLoaded()
-        if (currentProfileId != profileId) return emptyList()
-        return itemsStore.read { nuvioItems, _, _, _ -> nuvioItems.values.toList() }
+        if (currentProfileId != profileId || ProfileRepository.activeProfileId != profileId) return@synchronized emptyList()
+        itemsStore.read { nuvioItems, _, _, _ -> nuvioItems.values.toList() }
     }
 
     /** Honor remote tombstones, but never discard a pending local watched edit. */
-    internal fun applyCloudDeletedWatched(profileId: Int, deletedAtByKey: Map<String, Long>) {
-        if (deletedAtByKey.isEmpty() || profileId != currentProfileId) return
+    internal fun applyCloudDeletedWatched(profileId: Int, deletedAtByKey: Map<String, Long>): Unit = synchronized(profileMutationLock) {
+        if (deletedAtByKey.isEmpty() || ProfileRepository.activeProfileId != profileId) return@synchronized
         ensureLoaded()
+        if (profileId != currentProfileId || ProfileRepository.activeProfileId != profileId) return@synchronized
         itemsStore.update { nuvioItems, _, _, _ ->
             deletedAtByKey.forEach { (key, deletedAt) ->
                 val local = nuvioItems[key]
@@ -1075,9 +1078,10 @@ object WatchedRepository {
     }
 
     /** Apply only fresher records, retaining local pending changes and watched timestamps. */
-    internal fun applyCloudWatched(incoming: Collection<WatchedItem>) {
-        if (incoming.isEmpty()) return
+    internal fun applyCloudWatched(incoming: Collection<WatchedItem>, profileId: Int = ProfileRepository.activeProfileId): Unit = synchronized(profileMutationLock) {
+        if (incoming.isEmpty() || ProfileRepository.activeProfileId != profileId) return@synchronized
         ensureLoaded()
+        if (profileId != currentProfileId || ProfileRepository.activeProfileId != profileId) return@synchronized
         itemsStore.update { nuvioItems, _, dirtyKeys, _ ->
             incoming.forEach { item ->
                 val key = watchedItemKey(item.type, item.id, item.season, item.episode)
