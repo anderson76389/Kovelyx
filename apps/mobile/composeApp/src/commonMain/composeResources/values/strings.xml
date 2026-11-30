@@ -2467,4 +2467,6 @@
     <string name="library_watched_filter_all">All</string>
     <string name="library_watched_filter_watched">Watched</string>
     <string name="library_watched_filter_unwatched">Unwatched</string>
+    <string name="settings_fixed_startup_profile">Fixed startup profile</string>
+    <string name="settings_fixed_startup_profile_description">Always open %1$s on this device, even after switching profiles. PIN-protected profiles require manual selection.</string>
 </resources>

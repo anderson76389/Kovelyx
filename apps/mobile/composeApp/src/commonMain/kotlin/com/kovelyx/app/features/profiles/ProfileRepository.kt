@@ -65,6 +65,7 @@ private data class StoredProfilePayload(
     val activeProfileIndex: Int = 1,
     val hasEverSelectedProfile: Boolean = false,
     val rememberLastProfileEnabled: Boolean = false,
+    val fixedStartupProfileKey: String? = null,
     val profiles: List<NuvioProfile> = emptyList(),
 )
 
@@ -83,10 +84,36 @@ object ProfileRepository {
     val activeProfileId: Int get() = activeProfileIndex
 
     fun setRememberLastProfileEnabled(enabled: Boolean) {
-        if (_state.value.rememberLastProfileEnabled == enabled) return
-
-        _state.value = _state.value.copy(rememberLastProfileEnabled = enabled)
+        _state.value = _state.value.copy(
+            rememberLastProfileEnabled = enabled,
+            fixedStartupProfileKey = if (enabled) null else _state.value.fixedStartupProfileKey,
+        )
         persist()
+    }
+
+    fun setFixedStartupProfileEnabled(enabled: Boolean) {
+        val active = _state.value.activeProfile
+        if (enabled && (active == null || active.pinEnabled)) return
+        _state.value = _state.value.copy(
+            fixedStartupProfileKey = if (enabled) active?.deviceStartupKey() else null,
+            rememberLastProfileEnabled = if (enabled) false else _state.value.rememberLastProfileEnabled,
+        )
+        persist()
+    }
+
+    private fun clearRetiredStartupProfile(profileIndex: Int) {
+        val profile = _state.value.profiles.firstOrNull { it.profileIndex == profileIndex } ?: return
+        if (_state.value.fixedStartupProfileKey == profile.deviceStartupKey()) {
+            _state.value = _state.value.copy(fixedStartupProfileKey = null)
+        }
+    }
+
+    /** Only for a newly allocated slot, never for a currently existing profile. */
+    private fun resetUnusedWatchSlot(profileIndex: Int) {
+        check(_state.value.profiles.none { it.profileIndex == profileIndex })
+        com.kovelyx.app.features.library.LibraryStorage.savePayload(profileIndex, "")
+        com.kovelyx.app.features.watchprogress.WatchProgressStorage.savePayload(profileIndex, "")
+        com.kovelyx.app.features.watched.WatchedStorage.savePayload(profileIndex, "")
     }
 
     fun loadCachedProfiles(): Boolean {
@@ -163,18 +190,26 @@ object ProfileRepository {
                 // avatar, background, library, watch history or user preferences.
                 val original = _state.value.profiles.toMutableList()
                 remote.forEach { incoming ->
-                    val matchIndex = original.indexOfFirst { it.id == incoming.id }
-                        .takeIf { it >= 0 }
-                        ?: original.indexOfFirst {
-                            it.profileIndex == incoming.profileIndex && it.id.isBlank()
-                        }
+                    val linked = original.withIndex().filter { it.value.id == incoming.id }
+                    if (linked.size > 1) return@forEach
+                    val nameMatches = original.withIndex().filter {
+                        it.value.id.isBlank() && it.value.name.equals(incoming.name, ignoreCase = true)
+                    }
+                    val matchIndex = linked.singleOrNull()?.index ?: nameMatches.singleOrNull()
+                        ?.takeIf { remote.count { p -> p.name.equals(incoming.name, ignoreCase = true) } == 1 }
+                        ?.index ?: -1
                     if (matchIndex >= 0) {
                         original[matchIndex] = original[matchIndex].copy(
                             id = incoming.id, userId = account.userId, name = incoming.name,
                             pinEnabled = pinFlags[incoming.id] ?: original[matchIndex].pinEnabled
                         )
-                    } else if (original.none { it.profileIndex == incoming.profileIndex }) {
-                        original += incoming
+                    } else {
+                        // An unmatched remote UUID must never inherit another local slot's history.
+                        val freeIndex = (1..MAX_PROFILES).firstOrNull { candidate ->
+                            original.none { it.profileIndex == candidate }
+                        } ?: return@forEach
+                        resetUnusedWatchSlot(freeIndex)
+                        original += incoming.copy(profileIndex = freeIndex)
                     }
                 }
                 val merged = CloudflareProfileMediaSync.synchronize(original.sortedBy { it.profileIndex })
@@ -316,16 +351,24 @@ object ProfileRepository {
                     ?.jsonArray.orEmpty().map { it.jsonObject }
                 check((AuthRepository.state.value as? AuthState.Authenticated)?.userId == account.userId) { "Compte modifié" }
                 val existingByIndex = _state.value.profiles.associateBy { it.profileIndex }
+                val reservedUuids = existingByIndex.values.mapNotNull { it.id.takeIf(String::isNotBlank) }.toMutableSet()
                 val merged = profiles.sortedBy { it.profileIndex }.map { requested ->
                     val knownId = existingByIndex[requested.profileIndex]?.id.orEmpty()
                     val knownRemote = remote.firstOrNull {
                         it["id"]?.jsonPrimitive?.content == knownId && knownId.isNotBlank()
                     }
-                    val sameIndex = remote.getOrNull(requested.profileIndex - 1)
-                        ?.takeIf { knownId.isBlank() }
-                    val match = knownRemote ?: sameIndex
+                    check(knownId.isBlank() || knownRemote != null) { "Profil Cloudflare lié inaccessible" }
+                    val candidates = if (knownId.isBlank() && current[requested.profileIndex] != null) remote.filter {
+                        val id = it["id"]?.jsonPrimitive?.content.orEmpty()
+                        id.isNotBlank() && id !in reservedUuids &&
+                            it["displayName"]?.jsonPrimitive?.content?.equals(requested.name, ignoreCase = true) == true
+                    } else emptyList()
+                    val match = knownRemote ?: candidates.singleOrNull()?.takeIf {
+                        profiles.count { p -> p.name.equals(requested.name, ignoreCase = true) } == 1
+                    }
                     val uuid = match?.get("id")?.jsonPrimitive?.content
                         ?: CloudflareAccountClient.createProfile(requested.name)
+                    reservedUuids += uuid
                     check((AuthRepository.state.value as? AuthState.Authenticated)?.userId == account.userId) { "Compte modifié" }
                     val oldName = match?.get("displayName")?.jsonPrimitive?.content
                     if (oldName != null && oldName != requested.name) {
@@ -342,7 +385,8 @@ object ProfileRepository {
                         profileBackgroundId = requested.profileBackgroundId,
                         profileBackgroundUrl = requested.profileBackgroundUrl,
                         usesPrimaryAddons = requested.usesPrimaryAddons,
-                        usesPrimaryPlugins = requested.usesPrimaryPlugins
+                        usesPrimaryPlugins = requested.usesPrimaryPlugins,
+                        pinEnabled = old?.pinEnabled ?: false,
                     )
                 }
                 check((AuthRepository.state.value as? AuthState.Authenticated)?.userId == account.userId) { "Compte modifié" }
@@ -378,6 +422,7 @@ object ProfileRepository {
     ) {
         val existing = _state.value.profiles
         val nextIndex = ((1..MAX_PROFILES).toSet() - existing.map { it.profileIndex }.toSet()).minOrNull() ?: return
+        resetUnusedWatchSlot(nextIndex)
 
         val allPayloads = existing.map { profile ->
             ProfilePushPayload(
@@ -457,6 +502,7 @@ object ProfileRepository {
                     throw IllegalStateException("Profil Cloudflare sans identifiant distant")
                 }
                 CloudflareAccountClient.deleteProfile(selected.id)
+                clearRetiredStartupProfile(profileIndex)
                 val remaining = _state.value.profiles.filterNot {
                     it.profileIndex == profileIndex
                 }
@@ -475,6 +521,7 @@ object ProfileRepository {
             return
         }
         if (AuthRepository.state.value.isAnonymous) {
+            clearRetiredStartupProfile(profileIndex)
             val remaining = _state.value.profiles.filter { it.profileIndex != profileIndex }
             ProfilePinCacheStorage.removePayload(profileIndex)
             ServerRepository.removeProfile(profileIndex)
@@ -489,6 +536,7 @@ object ProfileRepository {
             return
         }
         // Never delete another account's remote data through an obsolete RPC.
+        clearRetiredStartupProfile(profileIndex)
         val remaining = _state.value.profiles.filterNot { it.profileIndex == profileIndex }
         ProfilePinCacheStorage.removePayload(profileIndex)
         ServerRepository.removeProfile(profileIndex)
@@ -639,6 +687,7 @@ object ProfileRepository {
             isLoaded = profiles.isNotEmpty(),
             hasEverSelectedProfile = stored.hasEverSelectedProfile,
             rememberLastProfileEnabled = stored.rememberLastProfileEnabled,
+            fixedStartupProfileKey = stored.fixedStartupProfileKey,
         )
         _state.value.activeProfile?.let { activeProfileIndex = it.profileIndex }
         syncPinCache(profiles)
@@ -735,6 +784,7 @@ object ProfileRepository {
                     activeProfileIndex = activeProfileIndex,
                     hasEverSelectedProfile = state.hasEverSelectedProfile,
                     rememberLastProfileEnabled = state.rememberLastProfileEnabled,
+                    fixedStartupProfileKey = state.fixedStartupProfileKey,
                     profiles = state.profiles,
                 ),
             ),
