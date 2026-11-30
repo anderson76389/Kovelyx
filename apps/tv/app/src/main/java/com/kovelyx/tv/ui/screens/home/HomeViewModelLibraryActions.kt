@@ -11,6 +11,7 @@ import com.kovelyx.tv.domain.model.LibrarySourceMode
 import com.kovelyx.tv.domain.model.ListMembershipChanges
 import com.kovelyx.tv.domain.model.MetaPreview
 import com.kovelyx.tv.domain.model.WatchProgress
+import com.kovelyx.tv.ui.screens.detail.releasedEpisodesForWholeSeries
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -455,14 +456,16 @@ private suspend fun HomeViewModel.unmarkSeriesWatched(item: MetaPreview) {
 
 private suspend fun HomeViewModel.fetchSeriesEpisodes(item: MetaPreview): List<com.kovelyx.tv.domain.model.Video> {
     val type = if (item.apiType.equals("tv", ignoreCase = true)) "series" else item.apiType
-    var episodes: List<com.kovelyx.tv.domain.model.Video> = emptyList()
-    metaRepository.getMetaFromPrimaryAddon(type, item.id)
-        .collect { networkResult ->
-            if (networkResult is com.kovelyx.tv.core.network.NetworkResult.Success) {
-                episodes = networkResult.data.watchableEpisodes()
+    suspend fun load(requestType: String): List<com.kovelyx.tv.domain.model.Video> {
+        var videos: List<com.kovelyx.tv.domain.model.Video> = emptyList()
+        metaRepository.getMetaFromPrimaryAddon(requestType, item.id)
+            .collect { networkResult ->
+                if (networkResult is com.kovelyx.tv.core.network.NetworkResult.Success) videos = networkResult.data.videos
             }
-        }
-    return episodes
+        return releasedEpisodesForWholeSeries(item.apiType, videos, emptyList())
+    }
+    val episodes = load(type)
+    return if (episodes.isEmpty() && type.equals("anime", ignoreCase = true)) load("series") else episodes
 }
 
 private fun MetaPreview.toLibraryEntryInput(addonBaseUrl: String?): LibraryEntryInput {

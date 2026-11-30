@@ -130,18 +130,7 @@ object WatchingActions {
         if (ProfileRepository.activeProfileId != profileId) return
         val profileUuid = ProfileRepository.state.value.activeProfile?.id
         val isEpisode = item.episodeNumber != null
-        WatchedRepository.markWatched(
-            WatchedItem(
-                id = item.parentMetaId,
-                type = item.parentMetaType,
-                name = item.episodeTitle ?: item.title,
-                poster = item.poster ?: item.imageUrl,
-                season = item.seasonNumber,
-                episode = item.episodeNumber,
-                videoId = item.videoId,
-                markedAtEpochMs = 0L,
-            ),
-        )
+        WatchedRepository.markWatched(item.toManualWatchedItem())
         WatchProgressRepository.clearProgress(item.videoId, item.parentMetaId)
         if (isEpisode) actionScope.launch {
             val meta = MetaDetailsRepository.fetch(type = item.parentMetaType, id = item.parentMetaId) ?: return@launch
@@ -269,3 +258,15 @@ object WatchingActions {
         reconcileSeriesWatchedState(meta)
     }
 }
+
+/** A resume card marks its precise movie or episode, never another episode. */
+internal fun ContinueWatchingItem.toManualWatchedItem(): WatchedItem = WatchedItem(
+    id = parentMetaId,
+    type = parentMetaType,
+    name = episodeTitle ?: title,
+    poster = poster ?: imageUrl,
+    season = seasonNumber,
+    episode = episodeNumber,
+    videoId = videoId,
+    markedAtEpochMs = 0L,
+)

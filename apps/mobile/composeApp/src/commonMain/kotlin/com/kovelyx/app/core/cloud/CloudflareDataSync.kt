@@ -156,10 +156,15 @@ object CloudflareDataSync {
             throw IllegalStateException("Profil Cloudflare non encore lié : reprise de synchronisation nécessaire")
         }
         fun requireSameProfile() {
-            check(CloudflareAccountClient.currentSession?.userId == account.userId &&
-                ProfileRepository.activeProfileId == profileId &&
-                ProfileRepository.state.value.profiles.count { it.id == cloudId } == 1 &&
-                ProfileRepository.state.value.profiles.any { it.profileIndex == profileId && it.id == cloudId }) {
+            check((AuthRepository.state.value as? AuthState.Authenticated)?.userId == account.userId &&
+                cloudSyncMatchesProfile(
+                    owner = account.userId,
+                    currentOwner = CloudflareAccountClient.currentSession?.userId,
+                    profileId = profileId,
+                    activeProfileId = ProfileRepository.activeProfileId,
+                    cloudId = cloudId,
+                    links = ProfileRepository.state.value.profiles.map { it.profileIndex to it.id },
+                )) {
                 "Session ou profil modifié : synchronisation interrompue"
             }
         }
