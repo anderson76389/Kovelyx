@@ -45,6 +45,10 @@ class ProfileManager @Inject constructor(
     val rememberLastProfileEnabled: StateFlow<Boolean> = profileDataStore.rememberLastProfileEnabled
         .stateIn(scope, SharingStarted.Eagerly, false)
 
+    internal val startupProfilePreference: StateFlow<DeviceStartupPreference?> =
+        profileDataStore.startupProfilePreference.map<DeviceStartupPreference, DeviceStartupPreference?> { it }
+            .stateIn(scope, SharingStarted.Eagerly, null)
+
     val confirmExitEnabled: StateFlow<Boolean> = profileDataStore.confirmExitEnabled
         .stateIn(scope, SharingStarted.Eagerly, false)
 
@@ -70,6 +74,17 @@ class ProfileManager @Inject constructor(
         if (exists) {
             profileDataStore.setActiveProfile(id)
         }
+    }
+
+    suspend fun setFixedStartupProfileEnabled(enabled: Boolean) {
+        if (!enabled) {
+            profileDataStore.setFixedStartupProfile(null)
+            return
+        }
+        val profile = activeProfile ?: return
+        val owner = com.kovelyx.tv.core.auth.CloudflareTvAccountClient.account?.id
+        val key = deviceStartupKey(profile, owner) ?: return
+        profileDataStore.setFixedStartupProfile(key)
     }
 
     suspend fun setRememberLastProfileEnabled(enabled: Boolean) {

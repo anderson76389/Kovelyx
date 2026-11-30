@@ -655,6 +655,7 @@ object ProfileRepository {
                 profileBackgroundUrl = p.profileBackgroundUrl,
                 usesPrimaryAddons = p.usesPrimaryAddons,
                 usesPrimaryPlugins = p.usesPrimaryPlugins,
+                pinEnabled = _state.value.profiles.firstOrNull { it.profileIndex == p.profileIndex }?.pinEnabled ?: false,
             )
         }.sortedBy { it.profileIndex }
         _state.value = _state.value.copy(

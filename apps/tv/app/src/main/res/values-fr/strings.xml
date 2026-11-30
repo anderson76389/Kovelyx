@@ -3481,4 +3481,9 @@
     </plurals>
     <string name="profile_media_sync_pending">Image conservée sur cet appareil. Synchronisation en attente : %1$s</string>
     <string name="mdblist_invalid_client">MDBList refuse l’application OAuth. Utilisez l’identifiant client d’une application Device Code créée sur mdblist.com/developer/, et non votre clé API.</string>
+    <string name="profile_fixed_startup_enable">Utiliser ce profil au démarrage</string>
+    <string name="profile_fixed_startup_disable">Désactiver le profil fixe</string>
+    <string name="profile_fixed_startup_description">Démarrer sur %1$s sur cet appareil. Un profil avec PIN nécessite une sélection manuelle.</string>
+    <string name="profile_last_startup_enable">Reprendre le dernier profil utilisé</string>
+    <string name="profile_last_startup_disable">Ne plus reprendre le dernier profil</string>
 </resources>

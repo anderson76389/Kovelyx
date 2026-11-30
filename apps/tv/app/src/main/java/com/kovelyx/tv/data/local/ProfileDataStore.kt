@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStore
 import com.kovelyx.tv.R
 import com.kovelyx.tv.domain.model.UserProfile
+import com.kovelyx.tv.core.profile.DeviceStartupPreference
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -39,6 +40,7 @@ class ProfileDataStore @Inject constructor(
     private val activeProfileIdKey = intPreferencesKey("active_profile_id")
     private val hasEverSelectedProfileKey = booleanPreferencesKey("profile_has_ever_selected")
     private val rememberLastProfileEnabledKey = booleanPreferencesKey("remember_last_profile_enabled")
+    private val fixedStartupProfileKey = stringPreferencesKey("fixed_startup_profile_key")
     private val confirmExitEnabledKey = booleanPreferencesKey("confirm_exit_enabled")
     private val startupSplashEnabledKey = booleanPreferencesKey("startup_splash_enabled")
 
@@ -65,6 +67,14 @@ class ProfileDataStore @Inject constructor(
         prefs[rememberLastProfileEnabledKey] ?: false
     }
 
+    internal val startupProfilePreference: Flow<DeviceStartupPreference> = dataStore.data.map { prefs ->
+        DeviceStartupPreference(
+            fixedKey = prefs[fixedStartupProfileKey],
+            rememberLast = prefs[rememberLastProfileEnabledKey] ?: false,
+            hasSelected = prefs[hasEverSelectedProfileKey] ?: false,
+        )
+    }
+
     val confirmExitEnabled: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[confirmExitEnabledKey] ?: false
     }
@@ -83,6 +93,17 @@ class ProfileDataStore @Inject constructor(
     suspend fun setRememberLastProfileEnabled(enabled: Boolean) {
         dataStore.edit { prefs ->
             prefs[rememberLastProfileEnabledKey] = enabled
+            if (enabled) prefs.remove(fixedStartupProfileKey)
+        }
+    }
+
+    suspend fun setFixedStartupProfile(key: String?) {
+        dataStore.edit { prefs ->
+            if (key == null) prefs.remove(fixedStartupProfileKey)
+            else {
+                prefs[fixedStartupProfileKey] = key
+                prefs[rememberLastProfileEnabledKey] = false
+            }
         }
     }
 
@@ -101,6 +122,9 @@ class ProfileDataStore @Inject constructor(
     suspend fun upsertProfile(profile: UserProfile) {
         dataStore.edit { prefs ->
             val current = parseProfiles(prefs[profilesJsonKey]).toMutableList()
+            require(profile.cloudProfileId == null || current.none {
+                it.id != profile.id && it.cloudProfileId == profile.cloudProfileId
+            }) { "Identifiant Cloudflare déjà associé à un autre profil" }
             val index = current.indexOfFirst { it.id == profile.id }
             if (index >= 0) {
                 current[index] = profile
@@ -115,6 +139,11 @@ class ProfileDataStore @Inject constructor(
         if (id == 1) return
         dataStore.edit { prefs ->
             val current = parseProfiles(prefs[profilesJsonKey]).toMutableList()
+            val removed = current.firstOrNull { it.id == id }
+            val fixed = prefs[fixedStartupProfileKey]
+            if (fixed == "local:$id" || removed?.cloudProfileId?.let { fixed?.endsWith(":$it") } == true) {
+                prefs.remove(fixedStartupProfileKey)
+            }
             current.removeAll { it.id == id }
             prefs[profilesJsonKey] = serializeProfiles(current)
             if ((prefs[activeProfileIdKey] ?: 1) == id) {

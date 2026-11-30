@@ -52,6 +52,7 @@ data class ProfileState(
     val isLoaded: Boolean = false,
     val hasEverSelectedProfile: Boolean = false,
     val rememberLastProfileEnabled: Boolean = false,
+    val fixedStartupProfileKey: String? = null,
 )
 
 @Serializable
@@ -109,3 +110,22 @@ fun String.isValidAvatarUrl(): Boolean {
 fun profileAvatarImageUrl(profile: NuvioProfile, avatar: AvatarCatalogItem?): String? =
     normalizedAvatarUrl(profile.avatarUrl)
         ?: avatar?.let(::avatarImageUrl)
+
+/** Device-local identity; never use the position in a remote profile list. */
+internal fun NuvioProfile.deviceStartupKey(): String =
+    if (id.isNotBlank()) "cloud:$id" else "local:$profileIndex"
+
+internal fun resolveDeviceStartupProfile(
+    profiles: List<NuvioProfile>,
+    fixedKey: String?,
+    rememberLast: Boolean,
+    hasSelected: Boolean,
+    activeIndex: Int,
+): NuvioProfile? {
+    val profile = if (fixedKey != null) {
+        profiles.singleOrNull { it.deviceStartupKey() == fixedKey }
+    } else if (rememberLast && hasSelected) {
+        profiles.singleOrNull { it.profileIndex == activeIndex }
+    } else null
+    return profile?.takeUnless { it.pinEnabled }
+}

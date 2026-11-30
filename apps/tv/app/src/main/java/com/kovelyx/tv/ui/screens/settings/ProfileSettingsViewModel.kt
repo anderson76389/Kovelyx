@@ -22,6 +22,21 @@ class ProfileSettingsViewModel @Inject constructor(
 ) : ViewModel() {
 
     val profiles: StateFlow<List<UserProfile>> = profileManager.profiles
+    val activeProfileId = profileManager.activeProfileId
+    internal val startupPreference = profileManager.startupProfilePreference
+
+    internal fun setFixedStartupProfileEnabled(enabled: Boolean) {
+        viewModelScope.launch { profileManager.setFixedStartupProfileEnabled(enabled) }
+    }
+
+    internal fun setRememberLastProfileEnabled(enabled: Boolean) {
+        viewModelScope.launch { profileManager.setRememberLastProfileEnabled(enabled) }
+    }
+
+    internal fun fixedProfileName(key: String?, list: List<UserProfile>): String? {
+        val owner = com.kovelyx.tv.core.auth.CloudflareTvAccountClient.account?.id
+        return list.singleOrNull { com.kovelyx.tv.core.profile.deviceStartupKey(it, owner) == key && key != null }?.name
+    }
 
     val isPrimaryProfileActive: StateFlow<Boolean> = profileManager.activeProfileId
         .map { it == 1 }
