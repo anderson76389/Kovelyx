@@ -40,9 +40,10 @@ class ProfileSyncService @Inject constructor(
 
     suspend fun pullProfileLockStates(): Result<Map<Int, Boolean>> = runCatching {
         val pins = CloudflareTvAccountClient.cloudProfilePinStates()
-        profileManager.profiles.value.associate { profile ->
-            profile.id to (pins[profile.cloudProfileId] == true)
-        }
+        profileManager.profiles.value.mapNotNull { profile ->
+            val uuid = profile.cloudProfileId ?: return@mapNotNull null
+            pins[uuid]?.let { profile.id to it }
+        }.toMap()
     }
 
     suspend fun setProfilePin(profileId: Int, pin: String, currentPin: String? = null): SetProfilePinResult =

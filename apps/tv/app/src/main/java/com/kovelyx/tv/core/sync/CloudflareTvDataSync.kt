@@ -146,9 +146,9 @@ class CloudflareTvDataSync @Inject constructor(
     }
 
     suspend fun synchronize(profileId: Int) = mutex.withLock {
-        if (CloudflareTvAccountClient.account == null ||
-            profileManager.activeProfileId.value != profileId) return@withLock
-        val diagnosticKey = healthKey(checkNotNull(CloudflareTvAccountClient.account).id, profileId)
+        val owner = CloudflareTvAccountClient.account?.id ?: return@withLock
+        if (profileManager.activeProfileId.value != profileId) return@withLock
+        val diagnosticKey = healthKey(owner, profileId)
         val generation = health.started(diagnosticKey)
         try {
         var imagesReady = true
@@ -198,8 +198,9 @@ class CloudflareTvDataSync @Inject constructor(
             if (!profileManager.linkCloudProfile(profileId, uuid)) return@withLock
         }
         val rows = CloudflareTvAccountClient.syncRows(uuid)
-        if (profileManager.activeProfileId.value != profileId ||
-            profileManager.profiles.value.any { it.id != profileId && it.cloudProfileId == uuid }) return@withLock
+        if (CloudflareTvAccountClient.account?.id != owner ||
+            profileManager.activeProfileId.value != profileId ||
+            profileManager.profiles.value.singleOrNull { it.cloudProfileId == uuid }?.id != profileId) return@withLock
         val remote = rows.associateBy {
             it.optString("category") + "|" + it.optString("itemKey")
         }

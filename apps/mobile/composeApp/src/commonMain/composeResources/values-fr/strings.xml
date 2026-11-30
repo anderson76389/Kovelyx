@@ -2596,4 +2596,6 @@
     <string name="library_watched_filter_all">Tous</string>
     <string name="library_watched_filter_watched">Vus</string>
     <string name="library_watched_filter_unwatched">Non vus</string>
+    <string name="settings_fixed_startup_profile">Profil fixe au démarrage</string>
+    <string name="settings_fixed_startup_profile_description">Démarrer sur %1$s sur cet appareil, même après avoir changé de profil. Un profil avec PIN nécessite une sélection manuelle.</string>
 </resources>

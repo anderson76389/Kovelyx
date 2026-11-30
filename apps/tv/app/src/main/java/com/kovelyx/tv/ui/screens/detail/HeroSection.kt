@@ -72,8 +72,8 @@ import com.kovelyx.tv.ui.components.SynopsisDescription
 import com.kovelyx.tv.ui.theme.KovelyxTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.painter.Painter
 import coil3.request.ImageRequest
@@ -279,9 +279,9 @@ fun HeroContentSection(
                         if (meta.apiType == "movie") {
                             ActionIconButton(
                                 icon = if (isMovieWatched) {
-                                    Icons.Default.Visibility
+                                    Icons.Default.CheckCircle
                                 } else {
-                                    Icons.Default.VisibilityOff
+                                    Icons.Default.CheckCircleOutline
                                 },
                                 contentDescription = if (isMovieWatched) {
                                     stringResource(R.string.hero_mark_unwatched)
@@ -1004,7 +1004,7 @@ internal fun WholeSeriesWatchedButton(
         ),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        Icon(if (watched) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+        Icon(if (watched) Icons.Default.CheckCircle else Icons.Default.CheckCircleOutline,
             contentDescription = description, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
         Text(stringResource(if (watched) R.string.hero_all_watched_short else R.string.hero_mark_all_watched_short),

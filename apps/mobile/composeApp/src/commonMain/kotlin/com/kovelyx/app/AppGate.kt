@@ -239,16 +239,13 @@ internal fun AppGate(
 
     fun rememberedStartupProfile(profiles: List<NuvioProfile>): NuvioProfile? {
         val currentProfileState = ProfileRepository.state.value
-        if (
-            !currentProfileState.rememberLastProfileEnabled ||
-            !currentProfileState.hasEverSelectedProfile
-        ) {
-            return null
-        }
-
-        return profiles
-            .find { it.profileIndex == ProfileRepository.activeProfileId }
-            ?.takeUnless { it.pinEnabled }
+        return com.kovelyx.app.features.profiles.resolveDeviceStartupProfile(
+            profiles = profiles,
+            fixedKey = currentProfileState.fixedStartupProfileKey,
+            rememberLast = currentProfileState.rememberLastProfileEnabled,
+            hasSelected = currentProfileState.hasEverSelectedProfile,
+            activeIndex = ProfileRepository.activeProfileId,
+        )
     }
 
     fun selectProfile(profile: NuvioProfile, sync: Boolean) {
@@ -278,7 +275,7 @@ internal fun AppGate(
         }
 
         autoSkipProfileSelection = true
-        if (profiles.size == 1) {
+        if (profiles.size == 1 && ProfileRepository.state.value.fixedStartupProfileKey == null) {
             val onlyProfile = profiles.first()
             if (onlyProfile.pinEnabled) {
                 gateScreen = AppGateScreen.ProfileSelection.name
@@ -338,6 +335,7 @@ internal fun AppGate(
         profileState.profiles,
         profileState.hasEverSelectedProfile,
         profileState.rememberLastProfileEnabled,
+        profileState.fixedStartupProfileKey,
         profileState.activeProfile?.profileIndex,
         profileState.activeProfile?.pinEnabled,
     ) {
@@ -352,7 +350,7 @@ internal fun AppGate(
                 return@LaunchedEffect
             }
 
-            if (profileState.profiles.size != 1) return@LaunchedEffect
+            if (profileState.fixedStartupProfileKey != null || profileState.profiles.size != 1) return@LaunchedEffect
 
             val onlyProfile = profileState.profiles.first()
             if (onlyProfile.pinEnabled) return@LaunchedEffect

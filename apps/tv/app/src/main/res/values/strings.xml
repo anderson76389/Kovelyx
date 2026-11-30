@@ -3390,4 +3390,9 @@
     <string name="autosync_label_synced">Auto synced</string>
     <string name="profile_media_sync_pending">Picture kept on this device. Synchronization pending: %1$s</string>
     <string name="mdblist_invalid_client">MDBList rejected the OAuth application. Use the client ID of a Device Code app from mdblist.com/developer/, not your API key.</string>
+    <string name="profile_fixed_startup_enable">Use this profile at startup</string>
+    <string name="profile_fixed_startup_disable">Disable fixed startup profile</string>
+    <string name="profile_fixed_startup_description">Always open %1$s on this device. PIN-protected profiles require manual selection.</string>
+    <string name="profile_last_startup_enable">Open last used profile</string>
+    <string name="profile_last_startup_disable">Stop opening last used profile</string>
 </resources>

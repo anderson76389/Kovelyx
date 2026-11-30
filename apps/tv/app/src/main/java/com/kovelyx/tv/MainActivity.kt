@@ -212,6 +212,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -432,12 +433,12 @@ open class MainActivity : ComponentActivity() {
             val startupSplashEnabled by profileManager.startupSplashEnabled.collectAsState()
             val startupLoadingState = remember(activeProfileId, startupSession) { StartupLoadingState() }
             val profiles by profileManager.profiles.collectAsState()
-            val hasEverSelectedProfile by profileManager.hasEverSelectedProfile.collectAsState()
-            val rememberLastProfileEnabled by profileManager.rememberLastProfileEnabled.collectAsState()
+            val startupProfilePreference by profileManager.startupProfilePreference.collectAsState()
+            val profileReady by profileManager.activeProfileReady.collectAsState()
             val activeProfile = remember(activeProfileId, profiles) {
                 profiles.firstOrNull { it.id == activeProfileId }
             }
-            var profilePinStates by remember { mutableStateOf<Map<Int, Boolean>>(emptyMap()) }
+            var profilePinStates by remember(authState, profiles) { mutableStateOf<Map<Int, Boolean>?>(null) }
 
             LaunchedEffect(authState, profiles) {
                 if (authState is AuthState.FullAccount) {
@@ -449,27 +450,27 @@ open class MainActivity : ComponentActivity() {
                 }
             }
 
-            val activeProfileHasPin = remember(activeProfileId, profilePinStates) {
-                profilePinStates[activeProfileId] == true
-            }
-
+            val activeProfileHasPin = profilePinStates?.get(activeProfileId) == true
+            val owner = (authState as? AuthState.FullAccount)?.userId
             var profileSwitchedManually by remember { mutableStateOf(false) }
-            val shouldAutoSelectProfile = rememberLastProfileEnabled &&
-                hasEverSelectedProfile && !activeProfileHasPin &&
+            val automaticStartupProfile = if (profileReady &&
+                authState !is AuthState.Loading &&
                 !hasSelectedProfileThisSession && !profileSwitchedManually
-            if (shouldAutoSelectProfile && !splashTriggered) {
+            ) com.kovelyx.tv.core.profile.resolveDeviceStartupProfile(
+                profiles, startupProfilePreference, activeProfileId, owner, profilePinStates,
+            ) else null
+            LaunchedEffect(automaticStartupProfile?.id, startupProfilePreference, owner) {
+                val target = automaticStartupProfile ?: return@LaunchedEffect
+                if (hasSelectedProfileThisSession || profileSwitchedManually) return@LaunchedEffect
                 splashTriggered = true
+                profileManager.setActiveProfile(target.id)
+                profileManager.activeProfileId.first { it == target.id }
+                if (authManager.authState.value is AuthState.FullAccount) {
+                    startupSyncService.requestSyncNow()
+                }
                 hasSelectedProfileThisSession = true
-            }
-            LaunchedEffect(shouldAutoSelectProfile) {
-                if (shouldAutoSelectProfile) {
-                    if (authManager.authState.value is AuthState.FullAccount) {
-                        startupSyncService.requestSyncNow()
-                    }
-                    // Preload profile background catalog so the splash can show it
-                    activeProfile?.profileBackgroundId?.let {
-                        profileBackgroundRepository.loadSelectedAndPreload(it)
-                    }
+                target.profileBackgroundId?.let {
+                    profileBackgroundRepository.loadSelectedAndPreload(it)
                 }
             }
 
@@ -728,7 +729,8 @@ open class MainActivity : ComponentActivity() {
 
                     var startupDestination = StartupDestination.Loading
                     val surfaceContentReady = hasSeenAuthQrOnFirstLaunch != null &&
-                        authState !is AuthState.Loading
+                        authState !is AuthState.Loading && profileReady && startupProfilePreference != null &&
+                        (owner == null || profilePinStates != null)
 
                     if (!surfaceContentReady) {
                         // Still loading auth state; nothing to show yet.
@@ -779,9 +781,13 @@ open class MainActivity : ComponentActivity() {
                     } else {
 
                     val shouldShowProfileSelection =
-                        !hasSelectedProfileThisSession && (profiles.size > 1 || activeProfileHasPin)
+                        !hasSelectedProfileThisSession && (profiles.size > 1 || activeProfileHasPin ||
+                            startupProfilePreference?.fixedKey != null ||
+                            (owner != null && profilePinStates?.get(activeProfileId) != false))
 
-                    if (shouldShowProfileSelection) {
+                    if (automaticStartupProfile != null && !hasSelectedProfileThisSession) {
+                        startupDestination = StartupDestination.Loading
+                    } else if (shouldShowProfileSelection) {
                         startupDestination = if (splashTriggered) StartupDestination.Loading else StartupDestination.ProfileSelection
                         ProfileSelectionScreen(
                             onProfileClicked = {

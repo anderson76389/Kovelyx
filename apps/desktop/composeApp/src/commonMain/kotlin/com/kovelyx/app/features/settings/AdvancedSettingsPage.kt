@@ -22,6 +22,9 @@ import com.kovelyx.app.core.ui.DialogSurface
 import com.kovelyx.app.core.ui.KovelyxTokens
 import com.kovelyx.app.core.ui.nuvio
 import com.kovelyx.app.features.profiles.ProfileRepository
+import com.kovelyx.app.features.profiles.deviceStartupKey
+import nuvio.composeapp.generated.resources.settings_fixed_startup_profile
+import nuvio.composeapp.generated.resources.settings_fixed_startup_profile_description
 import com.kovelyx.app.features.watchprogress.ContinueWatchingEnrichmentCache
 import com.kovelyx.app.features.watchprogress.WatchProgressRepository
 import kotlinx.coroutines.launch
@@ -86,6 +89,17 @@ internal fun LazyListScope.advancedSettingsContent(
                     checked = rememberLastProfileEnabled,
                     isTablet = isTablet,
                     onCheckedChange = ProfileRepository::setRememberLastProfileEnabled,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                val profiles by ProfileRepository.state.collectAsStateWithLifecycle()
+                val fixedProfile = profiles.profiles.singleOrNull { it.deviceStartupKey() == profiles.fixedStartupProfileKey }
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_fixed_startup_profile),
+                    description = stringResource(Res.string.settings_fixed_startup_profile_description,
+                        fixedProfile?.name ?: profiles.activeProfile?.name.orEmpty()),
+                    checked = profiles.fixedStartupProfileKey != null,
+                    isTablet = isTablet,
+                    onCheckedChange = ProfileRepository::setFixedStartupProfileEnabled,
                 )
             }
         }
