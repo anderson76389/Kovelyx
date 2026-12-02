@@ -210,7 +210,8 @@ object TmdbCollectionSourceResolver {
             endpoint = "list/$id",
             apiKey = apiKey,
             query = mapOf("language" to language, "page" to page.toString()),
-        ) ?: error(getString(Res.string.collections_tmdb_list_not_found))
+        ) ?: return resolveArchivedList(source, id, apiKey, language, page)
+            ?: error(getString(Res.string.collections_tmdb_list_not_found))
         val items = body.items.orEmpty()
             .mapNotNull { it.toPreview() }
             .sortedFor(source.sortBy)
@@ -220,6 +221,35 @@ object TmdbCollectionSourceResolver {
             rawItemCount = items.size,
             nextSkip = if ((body.page ?: page) < (body.totalPages ?: page) && items.isNotEmpty()) page + 1 else null,
         )
+    }
+
+    private suspend fun resolveArchivedList(
+        source: CollectionSource, id: Int, apiKey: String, language: String, page: Int,
+    ): CatalogPage? {
+        val offset = MaCollectionArchive.offset(id, page) ?: return null
+        return kotlinx.coroutines.withTimeoutOrNull(20_000L) {
+            val snapshot = try {
+                json.decodeFromString<MaCollectionArchivePage>(
+                    httpGetText("${MaCollectionArchive.BASE}/v1/tmdb/lists/$id?offset=$offset&limit=${MaCollectionArchive.PAGE_SIZE}")
+                )
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                return@withTimeoutOrNull null
+            }
+            if (!MaCollectionArchive.validate(id, offset, snapshot)) return@withTimeoutOrNull null
+            val hydrated = MaCollectionArchive.hydrate(snapshot) { item ->
+                fetch<TmdbListItem>("${item.mediaType}/${item.mediaId}", apiKey, mapOf("language" to language))
+                    ?.takeIf { it.id == item.mediaId }
+                    ?.copy(mediaType = item.mediaType)
+                    ?.toPreview()
+            } ?: return@withTimeoutOrNull null
+            CatalogPage(
+                items = hydrated.sortedFor(source.sortBy),
+                rawItemCount = snapshot.items.size,
+                nextSkip = if (snapshot.nextOffset != null) page + 1 else null,
+            )
+        }
     }
 
     private suspend fun resolveCollection(
@@ -365,6 +395,7 @@ object TmdbCollectionSourceResolver {
         return runCatching {
             json.decodeFromString<T>(httpGetText(url))
         }.onFailure { error ->
+            if (error is kotlinx.coroutines.CancellationException) throw error
             log.w(error) { "TMDB source request failed for $endpoint" }
         }.getOrNull()
     }
