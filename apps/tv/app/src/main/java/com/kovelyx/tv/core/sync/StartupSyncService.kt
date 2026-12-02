@@ -198,13 +198,14 @@ class StartupSyncService @Inject constructor(
 
     fun requestAddonSyncNow() {
         val profileId = profileManager.activeProfileId.value
+        val expectedOwner = CloudflareTvAccountClient.account?.id
         Log.d(TAG, "Manual addon sync enqueued for profile $profileId")
         scope.launch {
             Log.d(TAG, "Manual addon sync starting for profile $profileId")
 
             if (CloudflareTvAccountClient.enabled) {
                 try {
-                    addonSyncService.synchronizeCloudAddons(expectedActiveId = profileId)
+                    addonSyncService.synchronizeCloudAddons(expectedActiveId = profileId, expectedOwner = expectedOwner)
                     if (profileManager.activeProfileId.value == profileId) _manualAddonRefreshes.tryEmit(Unit)
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled

@@ -172,7 +172,7 @@ object CloudflareDataSync {
         val records = CloudflareAccountClient.synchronizeAll(cloudId)
         requireSameProfile()
         var addonsReady = true
-        try { com.kovelyx.app.features.addons.AddonRepository.synchronizeCloudAddons(cloudId, records) }
+        try { com.kovelyx.app.features.addons.AddonRepository.synchronizeCloudAddons(cloudId, records, expectedActiveId = profileId, expectedOwner = account.userId) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { addonsReady = false; log.w(error) { "Extensions Cloudflare différées, configuration locale conservée" } }
         requireSameProfile()

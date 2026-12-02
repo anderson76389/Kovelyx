@@ -150,6 +150,22 @@ object AddonRepository {
         _uiState.value = AddonsUiState()
     }
 
+    /** A newly allocated slot must not inherit a deleted profile's installed addons. */
+    internal fun resetUnusedProfileSlot(profileId: Int, owner: String?): Unit = synchronized(localStateLock) {
+        AddonStorage.saveInstalledAddonUrls(profileId, defaultsPolicy.seed(emptyList()).map { it.url })
+        AddonStorage.saveAddonNames(profileId, emptyMap())
+        AddonStorage.saveAddonEnabledStates(profileId, emptyMap())
+        AddonStorage.markDefaultsInitialized(profileId)
+        if (!owner.isNullOrBlank()) synchronized(localOutboxLock) {
+            SyncClientIdentityStorage.saveCloudflareAddons("$owner.local-addon-edit.$profileId", "")
+        }
+        if (currentProfileId == profileId) {
+            cancelActiveRefreshes()
+            initialized = false
+            _uiState.value = AddonsUiState()
+        }
+    }
+
     suspend fun pullFromServer(profileId: Int) {
         if (ProfileRepository.activeProfileId != profileId) return
         onProfileChanged(profileId)
@@ -173,6 +189,7 @@ object AddonRepository {
         initialize()
         val targetProfileId = ProfileRepository.activeProfileId
         val targetEffectiveId = currentProfileId
+        val targetCloudId = ProfileRepository.state.value.profiles.singleOrNull { it.profileIndex == targetEffectiveId }?.id
         val targetOwner = CloudflareAccountClient.currentSession?.userId
         log.i { "addAddon() — installation demandée (URL non journalisée)" }
         val manifestUrl = try {
@@ -202,6 +219,7 @@ object AddonRepository {
         return synchronized(localStateLock) {
         if (ProfileRepository.activeProfileId != targetProfileId || currentProfileId != targetEffectiveId ||
             resolveEffectiveProfileId(targetProfileId) != targetEffectiveId ||
+            ProfileRepository.state.value.profiles.singleOrNull { it.profileIndex == targetEffectiveId }?.id != targetCloudId ||
             CloudflareAccountClient.currentSession?.userId != targetOwner) {
             return@synchronized AddAddonResult.Error("Profil modifié pendant l'installation. Réessayez sur le profil souhaité.")
         }
