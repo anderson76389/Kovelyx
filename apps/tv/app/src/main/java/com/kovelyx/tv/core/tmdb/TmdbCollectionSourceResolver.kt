@@ -161,7 +161,7 @@ class TmdbCollectionSourceResolver @Inject constructor(
     private suspend fun resolveList(source: TmdbCollectionSource, language: String, page: Int): CatalogRow {
         val id = source.tmdbId ?: error(string(R.string.tmdb_error_missing_list_id))
         val body = try {
-            tmdbApi.getListDetails(id, BuildConfig.TMDB_API_KEY, language, page).body()
+            tmdbApi.getListDetails(id, BuildConfig.TMDB_API_KEY, language, page).body()?.takeIf { it.items != null }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (_: Exception) {

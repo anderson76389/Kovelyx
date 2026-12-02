@@ -210,7 +210,7 @@ object TmdbCollectionSourceResolver {
             endpoint = "list/$id",
             apiKey = apiKey,
             query = mapOf("language" to language, "page" to page.toString()),
-        ) ?: return resolveArchivedList(source, id, apiKey, language, page)
+        )?.takeIf { it.items != null } ?: return resolveArchivedList(source, id, apiKey, language, page)
             ?: error(getString(Res.string.collections_tmdb_list_not_found))
         val items = body.items.orEmpty()
             .mapNotNull { it.toPreview() }

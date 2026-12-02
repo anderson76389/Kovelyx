@@ -253,4 +253,31 @@ class TmdbCollectionSourceResolverTest {
         assertEquals("8|337", capturedWithoutWatchProviders)
         assertEquals("tmdb:99", result.data.items.single().id)
     }
+
+    @Test
+    fun `missing archived list resolves real movie and series IDs with no archive credential`() = runTest {
+        val api = mockk<TmdbApi>()
+        coEvery { api.getListDetails(8659010, any(), "en", 1) } returns
+            Response.error(404, okhttp3.ResponseBody.create(null, "{}"))
+        coEvery { api.getMaCollectionArchive(8659010, 0, 20) } returns Response.success(
+            MaCollectionArchivePage(1, 8659010, "a".repeat(64), true, 2, 0, 20, null,
+                listOf(MaCollectionArchiveItem(21, "tv"), MaCollectionArchiveItem(7, "movie")))
+        )
+        coEvery { api.getTvDetails(21, any(), "en") } returns Response.success(
+            com.kovelyx.tv.data.remote.api.TmdbDetailsResponse(id = 21, name = "Archived show")
+        )
+        coEvery { api.getMovieDetails(7, any(), "en") } returns Response.success(
+            com.kovelyx.tv.data.remote.api.TmdbDetailsResponse(id = 7, title = "Archived movie")
+        )
+        val resolver = TmdbCollectionSourceResolver(context, api, settings)
+        val result = resolver.resolve(TmdbCollectionSource(
+            sourceType = TmdbCollectionSourceType.LIST, title = "Archive", tmdbId = 8659010,
+            sortBy = "original"
+        )).first { it !is NetworkResult.Loading }
+        assertTrue(result is NetworkResult.Success)
+        val row = (result as NetworkResult.Success).data
+        assertEquals(listOf("tmdb:21", "tmdb:7"), row.items.map { it.id })
+        assertEquals(listOf("series", "movie"), row.items.map { it.apiType })
+        assertFalse(row.hasMore)
+    }
 }
