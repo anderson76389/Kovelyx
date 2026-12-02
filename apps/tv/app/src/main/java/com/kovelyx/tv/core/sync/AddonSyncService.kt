@@ -48,26 +48,28 @@ class AddonSyncService @Inject constructor(
         }
     }
 
-    suspend fun synchronizeCloudAddons(knownProfileId: String? = null, knownRows: List<JSONObject>? = null) = cloudMutex.withLock {
-        val account = CloudflareTvAccountClient.account ?: return@withLock
+    suspend fun synchronizeCloudAddons(
+        knownProfileId: String? = null,
+        knownRows: List<JSONObject>? = null,
+        expectedActiveId: Int = profileManager.activeProfileId.value,
+        expectedOwner: String? = CloudflareTvAccountClient.account?.id,
+    ): Unit = cloudMutex.withLock {
+        val account = CloudflareTvAccountClient.account ?: error("Compte Kovelyx non connecté")
         val activeId = profileManager.activeProfileId.value
+        check(activeId == expectedActiveId && account.id == expectedOwner) { "Compte ou profil modifié" }
         val effectiveId = if (profileManager.activeProfile?.usesPrimaryAddons == true) 1 else activeId
-        val profile = profileManager.profiles.value.firstOrNull { it.id == effectiveId } ?: return@withLock
-        val profiles = if (profile.cloudProfileId == knownProfileId && knownProfileId != null)
-            listOf(knownProfileId to profile.name) else CloudflareTvAccountClient.cloudProfiles()
-        val matching = profiles.filter { it.second.equals(profile.name, true) }
-        val uuid = if (profile.cloudProfileId != null) {
-            profiles.firstOrNull { it.first == profile.cloudProfileId }?.first ?: return@withLock
-        } else when {
-            matching.size == 1 -> matching.single().first
-            profiles.size == 1 && effectiveId == 1 -> profiles.single().first
-            matching.isEmpty() && profiles.size < 8 -> CloudflareTvAccountClient.createCloudProfile(profile.name)
-            else -> return@withLock
-        }
-        fun valid() = CloudflareTvAccountClient.account?.id == account.id && profileManager.activeProfileId.value == activeId
-        check(valid())
-        if (profile.cloudProfileId != uuid) profileManager.linkCloudProfile(effectiveId, uuid)
+        // Only the account/profile synchronizer may establish a UUID link.
+        // Never attach an addon list to a profile merely because its name matches.
+        val profile = profileManager.profiles.value.singleOrNull { it.id == effectiveId }
+            ?: error("Profil d'extensions introuvable")
+        val uuid = profile.cloudProfileId ?: error("Profil Cloudflare non lié")
+        fun valid() = CloudflareTvAccountClient.account?.id == account.id &&
+            profileManager.activeProfileId.value == activeId &&
+            (if (profileManager.activeProfile?.usesPrimaryAddons == true) 1 else activeId) == effectiveId &&
+            profileManager.profiles.value.singleOrNull { it.cloudProfileId == uuid }?.id == effectiveId
+        check(valid()) { "Compte ou profil modifié" }
         val captured = addonPreferences.cloudSnapshot(effectiveId)
+        var expected = captured
         val pendingKey = "${account.id}.local-addon-edit.$effectiveId"
         val pending = synchronized(localOutboxLock) { cloudStore.getString(pendingKey, "").orEmpty() }
         if (pending.isNotEmpty()) cloudEngine.edited("${account.id}.$uuid", captured)
@@ -85,7 +87,13 @@ class AddonSyncService @Inject constructor(
             val payload = buildJsonObject { put("items", cloudJson.encodeToJsonElement(items)); put("defaultsVersion", ADDON_DEFAULTS_VERSION) }.toString()
             require(payload.length <= 32000) { "Configuration des extensions trop volumineuse" }
             CloudflareTvAccountClient.writeSync(uuid, "addons", "installed", JSONObject(payload), revision)
-        }, apply = { items -> valid() && addonPreferences.applyCloudSnapshot(effectiveId, captured, items) })
+        }, apply = { items ->
+            if (!valid()) false else {
+                val applied = addonPreferences.applyCloudSnapshot(effectiveId, expected, items, ::valid)
+                if (applied) expected = items
+                applied
+            }
+        })
         check(synchronizedSuccessfully) { "Extensions TV modifiées ; nouvelle tentative" }
         synchronized(localOutboxLock) {
             if (cloudStore.getString(pendingKey, "").orEmpty() == pending) cloudStore.edit().remove(pendingKey).apply()

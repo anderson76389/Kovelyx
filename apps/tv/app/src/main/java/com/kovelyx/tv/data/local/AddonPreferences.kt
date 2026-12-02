@@ -197,18 +197,25 @@ class AddonPreferences @Inject constructor(
         val enabled = getCurrentEnabledStates(prefs)
         return getCurrentList(prefs).map { raw ->
             val url = canonicalizeUrl(raw)
-            val path = url.substringBefore('?').trimEnd('/')
-            val query = url.substringAfter('?', "")
-            CloudAddon(path + "/manifest.json" + if (query.isEmpty()) "" else "?$query",
+            CloudAddon(canonicalAddonManifestUrl(raw),
                 names[url].orEmpty(), enabled[url] ?: true)
         }
     }
 
     /** All fields change together; a concurrent local edit is never overwritten by a pull. */
-    suspend fun applyCloudSnapshot(profileId: Int, expected: List<CloudAddon>, next: List<CloudAddon>): Boolean {
+    suspend fun applyCloudSnapshot(
+        profileId: Int,
+        expected: List<CloudAddon>,
+        next: List<CloudAddon>,
+        isCurrent: () -> Boolean = { true },
+    ): Boolean {
         var applied = false
         store(profileId).edit { prefs ->
-            if (cloudSnapshot(prefs) != expected) return@edit
+            if (!isCurrent() || cloudSnapshot(prefs) != expected) return@edit
+            if (next == expected) {
+                applied = true
+                return@edit
+            }
             prefs[orderedUrlsKey] = gson.toJson(defaultsPolicy.clean(next).map { canonicalizeUrl(it.url) })
             prefs[defaultsMigratedKey] = true
             prefs[userSetNamesKey] = gson.toJson(next.associate { canonicalizeUrl(it.url) to it.name })

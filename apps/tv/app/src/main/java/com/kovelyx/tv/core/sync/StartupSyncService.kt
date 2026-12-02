@@ -202,6 +202,17 @@ class StartupSyncService @Inject constructor(
         scope.launch {
             Log.d(TAG, "Manual addon sync starting for profile $profileId")
 
+            if (CloudflareTvAccountClient.enabled) {
+                try {
+                    addonSyncService.synchronizeCloudAddons(expectedActiveId = profileId)
+                    if (profileManager.activeProfileId.value == profileId) _manualAddonRefreshes.tryEmit(Unit)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    cloudflareSync.request(profileId)
+                }
+                return@launch
+            }
             addonRepository.isSyncingFromRemote = true
             try {
                 val remoteAddonUrls = addonSyncService.getRemoteAddonUrls().getOrElse { throw it }

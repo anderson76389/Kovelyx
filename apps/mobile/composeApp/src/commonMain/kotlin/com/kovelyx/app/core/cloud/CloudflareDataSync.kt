@@ -171,6 +171,11 @@ object CloudflareDataSync {
         requireSameProfile()
         val records = CloudflareAccountClient.synchronizeAll(cloudId)
         requireSameProfile()
+        var addonsReady = true
+        try { com.kovelyx.app.features.addons.AddonRepository.synchronizeCloudAddons(cloudId, records) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (error: Exception) { addonsReady = false; log.w(error) { "Extensions Cloudflare différées, configuration locale conservée" } }
+        requireSameProfile()
         val remote = records.associateBy {
             it["category"]?.jsonPrimitive?.content.orEmpty() + "|" +
                 it["itemKey"]?.jsonPrimitive?.content.orEmpty()
@@ -207,10 +212,6 @@ object CloudflareDataSync {
         synchronizeWatched(profileId, cloudId, reconciled, suppressed)
         requireSameProfile()
         // Essential account state must not wait behind large photos or third-party manifests/code.
-        var addonsReady = true
-        try { com.kovelyx.app.features.addons.AddonRepository.synchronizeCloudAddons(cloudId, records) }
-        catch (cancelled: CancellationException) { throw cancelled }
-        catch (error: Exception) { addonsReady = false; log.w(error) { "Extensions Cloudflare différées, configuration locale conservée" } }
         val catalogueReady = CloudflareCatalogueSync.synchronize(profileId, cloudId, records)
         var pluginsReady = true
         try { pluginsReady = com.kovelyx.app.features.plugins.PluginRepository.synchronizeCloudPlugins(profileId, cloudId, records) }
