@@ -91,8 +91,10 @@ fun AddonsScreen(
 internal fun AddonsSettingsPageContent(
     modifier: Modifier = Modifier,
 ) {
-    LaunchedEffect(Unit) {
+    val profileState by com.kovelyx.app.features.profiles.ProfileRepository.state.collectAsStateWithLifecycle()
+    LaunchedEffect(profileState.activeProfile?.profileIndex, profileState.activeProfile?.id) {
         AddonRepository.initialize()
+        AddonRepository.requestCloudAddonSync()
     }
 
     val uiState by AddonRepository.uiState.collectAsStateWithLifecycle()
@@ -122,6 +124,13 @@ internal fun AddonsSettingsPageContent(
     ) {
         SectionHeader(stringResource(Res.string.addons_section_overview))
         OverviewCard(overview = overview)
+        if (com.kovelyx.app.core.cloud.CloudflareAccountClient.currentSession != null) {
+            TextButton(onClick = AddonRepository::requestCloudAddonSync) {
+                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Synchroniser les extensions")
+            }
+        }
 
         SectionHeader(stringResource(Res.string.addons_section_add_addon))
         AddAddonCard(

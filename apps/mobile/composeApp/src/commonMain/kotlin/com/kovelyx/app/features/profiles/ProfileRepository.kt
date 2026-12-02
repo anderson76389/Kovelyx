@@ -114,6 +114,9 @@ object ProfileRepository {
         com.kovelyx.app.features.library.LibraryStorage.savePayload(profileIndex, "")
         com.kovelyx.app.features.watchprogress.WatchProgressStorage.savePayload(profileIndex, "")
         com.kovelyx.app.features.watched.WatchedStorage.savePayload(profileIndex, "")
+        com.kovelyx.app.features.addons.AddonRepository.resetUnusedProfileSlot(
+            profileIndex, (AuthRepository.state.value as? AuthState.Authenticated)?.userId
+        )
     }
 
     fun loadCachedProfiles(): Boolean {

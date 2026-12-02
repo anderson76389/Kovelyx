@@ -201,6 +201,11 @@ class CloudflareTvDataSync @Inject constructor(
         if (CloudflareTvAccountClient.account?.id != owner ||
             profileManager.activeProfileId.value != profileId ||
             profileManager.profiles.value.singleOrNull { it.cloudProfileId == uuid }?.id != profileId) return@withLock
+        // Reconcile addons before any history or library upload can block the pull.
+        var addonsReady = true
+        try { addons.synchronizeCloudAddons(uuid, rows, expectedActiveId = profileId, expectedOwner = owner) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (error: Exception) { addonsReady = false; Log.w(TAG, "Extensions Cloudflare différées, configuration locale conservée", error) }
         val remote = rows.associateBy {
             it.optString("category") + "|" + it.optString("itemKey")
         }
@@ -227,11 +232,7 @@ class CloudflareTvDataSync @Inject constructor(
         syncWatched(profileId, uuid, remote.filterKeys {
             !it.startsWith("watched_items|") || it.removePrefix("watched_items|") !in deletedKeys.watched
         }, deletedKeys.watched)
-        // Sync watch state before external providers; install addons before applying their layout.
-        var addonsReady = true
-        try { addons.synchronizeCloudAddons(uuid, rows) }
-        catch (cancelled: CancellationException) { throw cancelled }
-        catch (error: Exception) { addonsReady = false; Log.w(TAG, "Extensions Cloudflare différées, configuration locale conservée", error) }
+        // Addons are already reconciled; apply their layout after watch state.
         val catalogueReady = try { catalogues.synchronize(profileId, uuid, rows) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { false }

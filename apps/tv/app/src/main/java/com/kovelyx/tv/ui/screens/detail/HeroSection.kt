@@ -45,6 +45,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -72,8 +73,7 @@ import com.kovelyx.tv.ui.components.SynopsisDescription
 import com.kovelyx.tv.ui.theme.KovelyxTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.CheckCircleOutline
+import com.kovelyx.tv.ui.components.watchedActionIcon
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.painter.Painter
 import coil3.request.ImageRequest
@@ -278,11 +278,8 @@ fun HeroContentSection(
 
                         if (meta.apiType == "movie") {
                             ActionIconButton(
-                                icon = if (isMovieWatched) {
-                                    Icons.Default.CheckCircle
-                                } else {
-                                    Icons.Default.CheckCircleOutline
-                                },
+                                icon = watchedActionIcon(isMovieWatched),
+                                iconSize = 28.dp,
                                 contentDescription = if (isMovieWatched) {
                                     stringResource(R.string.hero_mark_unwatched)
                                 } else {
@@ -291,8 +288,8 @@ fun HeroContentSection(
                                 onClick = onToggleMovieWatched,
                                 enabled = !isMovieWatchedPending,
                                 selected = isMovieWatched,
-                                selectedContainerColor = Color.White,
-                                selectedContentColor = Color.Black,
+                                selectedContainerColor = KovelyxTheme.colors.Secondary,
+                                selectedContentColor = KovelyxTheme.colors.OnSecondary,
                                 onFocused = onHeroActionFocused
                             )
                         }
@@ -549,7 +546,8 @@ private fun ActionIconButton(
     selectedContainerColor: Color = Color(0xFF7CFF9B),
     selectedContentColor: Color = Color.Black,
     onFocused: () -> Unit = {},
-    focusRequester: FocusRequester? = null
+    focusRequester: FocusRequester? = null,
+    iconSize: Dp = KovelyxTheme.spacing.xl,
 ) {
     var longPressTriggered by remember { mutableStateOf(false) }
     val longPressKeyTracker = rememberLongPressKeyTracker()
@@ -627,7 +625,7 @@ private fun ActionIconButton(
             icon != null -> Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                modifier = Modifier.size(KovelyxTheme.spacing.xl)
+                modifier = Modifier.size(iconSize)
             )
         }
     }
@@ -993,8 +991,8 @@ internal fun WholeSeriesWatchedButton(
         modifier = Modifier.onFocusChanged { if (it.isFocused) onFocused() }
             .focusProperties { up = FocusRequester.Cancel },
         colors = ButtonDefaults.colors(
-            containerColor = if (watched) Color.White else KovelyxTheme.colors.BackgroundCard,
-            contentColor = if (watched) Color.Black else KovelyxTheme.colors.TextPrimary,
+            containerColor = if (watched) KovelyxTheme.colors.Secondary else KovelyxTheme.colors.BackgroundCard,
+            contentColor = if (watched) KovelyxTheme.colors.OnSecondary else KovelyxTheme.colors.TextPrimary,
             focusedContainerColor = KovelyxTheme.colors.Secondary,
             focusedContentColor = KovelyxTheme.colors.OnSecondary,
         ),
@@ -1004,8 +1002,8 @@ internal fun WholeSeriesWatchedButton(
         ),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        Icon(if (watched) Icons.Default.CheckCircle else Icons.Default.CheckCircleOutline,
-            contentDescription = description, modifier = Modifier.size(18.dp))
+        Icon(watchedActionIcon(watched),
+            contentDescription = description, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(6.dp))
         Text(stringResource(if (watched) R.string.hero_all_watched_short else R.string.hero_mark_all_watched_short),
             maxLines = 1, style = MaterialTheme.typography.labelMedium)

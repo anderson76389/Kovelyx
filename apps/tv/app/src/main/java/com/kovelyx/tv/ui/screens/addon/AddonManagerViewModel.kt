@@ -102,6 +102,7 @@ class AddonManagerViewModel @Inject constructor(
 
     init {
         observeInstalledAddons()
+        if (com.kovelyx.tv.core.auth.CloudflareTvAccountClient.account != null) requestAddonSyncNow()
         observeCatalogPreferences()
         observeCollections()
         loadLogoBytes()

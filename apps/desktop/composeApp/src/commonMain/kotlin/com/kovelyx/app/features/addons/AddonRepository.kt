@@ -12,6 +12,7 @@ import com.kovelyx.cloud.addons.CloudAddonRow
 import com.kovelyx.app.core.cloud.CloudflareAccountClient
 import com.kovelyx.app.core.cloud.CloudflareDataSync
 import com.kovelyx.app.core.sync.SyncClientIdentityStorage
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.jsonPrimitive
@@ -72,6 +73,7 @@ object AddonRepository {
 
     private val cloudMutex = Mutex()
     private val localOutboxLock = SynchronizedObject()
+    private val localStateLock = SynchronizedObject()
     private val defaultsPolicy = AddonDefaultsPolicy(ProfilePinCrypto::sha256Hex)
     private val cloudEngine = CloudAddonEngine(SyncClientIdentityStorage::loadCloudflareAddons,
         SyncClientIdentityStorage::saveCloudflareAddons, defaultsPolicy)
@@ -81,9 +83,13 @@ object AddonRepository {
     private val activeRefreshJobs = mutableMapOf<String, Job>()
     private val pushJobsByProfile = mutableMapOf<Int, Job>()
 
-    fun initialize() {
+    fun initialize(): Unit = synchronized(localStateLock) {
         val effectiveProfileId = resolveEffectiveProfileId(ProfileRepository.activeProfileId)
-        if (initialized) return
+        if (initialized && currentProfileId == effectiveProfileId) return@synchronized
+        if (currentProfileId != effectiveProfileId) {
+            cancelActiveRefreshes()
+            _uiState.value = AddonsUiState()
+        }
         initialized = true
         currentProfileId = effectiveProfileId
         log.d { "initialize() — loading local addons for profile $currentProfileId" }
@@ -101,7 +107,10 @@ object AddonRepository {
         val enabledByUrl = loadLocalEnabledStates()
         val namesByUrl = AddonStorage.loadAddonNames(currentProfileId).mapKeys { canonicalAddonManifestUrl(it.key) }
         log.d { "initialize() — local addon count: ${storedUrls.size}" }
-        if (storedUrls.isEmpty()) return
+        if (storedUrls.isEmpty()) {
+            _uiState.value = AddonsUiState()
+            return@synchronized
+        }
 
         val existingByUrl = _uiState.value.addons.associateBy(ManagedAddon::manifestUrl)
         _uiState.value = AddonsUiState(
@@ -123,16 +132,16 @@ object AddonRepository {
         }
     }
 
-    fun onProfileChanged(profileId: Int) {
+    fun onProfileChanged(profileId: Int): Unit = synchronized(localStateLock) {
         val effectiveProfileId = resolveEffectiveProfileId(profileId)
-        if (effectiveProfileId == currentProfileId && initialized) return
+        if (effectiveProfileId == currentProfileId && initialized) return@synchronized
         cancelActiveRefreshes()
         currentProfileId = effectiveProfileId
         initialized = false
         _uiState.value = AddonsUiState()
     }
 
-    fun clearLocalState() {
+    fun clearLocalState(): Unit = synchronized(localStateLock) {
         cancelActiveRefreshes()
         pushJobsByProfile.values.forEach(Job::cancel)
         pushJobsByProfile.clear()
@@ -141,10 +150,27 @@ object AddonRepository {
         _uiState.value = AddonsUiState()
     }
 
+    /** A newly allocated slot must not inherit a deleted profile's installed addons. */
+    internal fun resetUnusedProfileSlot(profileId: Int, owner: String?): Unit = synchronized(localStateLock) {
+        AddonStorage.saveInstalledAddonUrls(profileId, defaultsPolicy.seed(emptyList()).map { it.url })
+        AddonStorage.saveAddonNames(profileId, emptyMap())
+        AddonStorage.saveAddonEnabledStates(profileId, emptyMap())
+        AddonStorage.markDefaultsInitialized(profileId)
+        if (!owner.isNullOrBlank()) synchronized(localOutboxLock) {
+            SyncClientIdentityStorage.saveCloudflareAddons("$owner.local-addon-edit.$profileId", "")
+        }
+        if (currentProfileId == profileId) {
+            cancelActiveRefreshes()
+            initialized = false
+            _uiState.value = AddonsUiState()
+        }
+    }
+
     suspend fun pullFromServer(profileId: Int) {
-        currentProfileId = resolveEffectiveProfileId(profileId)
+        if (ProfileRepository.activeProfileId != profileId) return
+        onProfileChanged(profileId)
         initialize()
-        if (CloudflareAccountClient.enabled) synchronizeCloudAddons()
+        if (CloudflareAccountClient.enabled && CloudflareAccountClient.currentSession != null) synchronizeCloudAddons(expectedActiveId = profileId)
     }
 
     suspend fun awaitManifestsLoaded() {
@@ -160,6 +186,11 @@ object AddonRepository {
         if (isUsingPrimaryAddonsFromSecondaryProfile()) {
             return AddAddonResult.Error(getString(Res.string.profile_primary_addons_required))
         }
+        initialize()
+        val targetProfileId = ProfileRepository.activeProfileId
+        val targetEffectiveId = currentProfileId
+        val targetCloudId = ProfileRepository.state.value.profiles.singleOrNull { it.profileIndex == targetEffectiveId }?.id
+        val targetOwner = CloudflareAccountClient.currentSession?.userId
         log.i { "addAddon() — installation demandée (URL non journalisée)" }
         val manifestUrl = try {
             normalizeManifestUrl(rawUrl)
@@ -179,10 +210,20 @@ object AddonRepository {
                     payload = payload,
                 )
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Throwable) {
             return AddAddonResult.Error(error.message ?: getString(Res.string.addon_load_manifest_failed))
         }
 
+        return synchronized(localStateLock) {
+        if (ProfileRepository.activeProfileId != targetProfileId || currentProfileId != targetEffectiveId ||
+            resolveEffectiveProfileId(targetProfileId) != targetEffectiveId ||
+            ProfileRepository.state.value.profiles.singleOrNull { it.profileIndex == targetEffectiveId }?.id != targetCloudId ||
+            CloudflareAccountClient.currentSession?.userId != targetOwner) {
+            return@synchronized AddAddonResult.Error("Profil modifié pendant l'installation. Réessayez sur le profil souhaité.")
+        }
+        if (_uiState.value.addons.any { it.manifestUrl == manifestUrl }) return@synchronized AddAddonResult.Success(manifest)
         _uiState.update { current ->
             current.copy(
                 addons = current.addons + ManagedAddon(
@@ -195,25 +236,28 @@ object AddonRepository {
         }
         persist()
         pushToServer()
-        return AddAddonResult.Success(manifest)
+        AddAddonResult.Success(manifest)
+        }
     }
 
-    fun removeAddon(manifestUrl: String) {
-        if (isUsingPrimaryAddonsFromSecondaryProfile()) return
-        log.i { "removeAddon() — $manifestUrl" }
+    fun removeAddon(manifestUrl: String): Unit = synchronized(localStateLock) {
+        initialize()
+        if (isUsingPrimaryAddonsFromSecondaryProfile()) return@synchronized
+        log.i { "removeAddon() — suppression demandée (URL non journalisée)" }
         var changed = false
         _uiState.update { current ->
             val updatedAddons = current.addons.filterNot { it.manifestUrl == manifestUrl }
             changed = updatedAddons.size != current.addons.size
             if (changed) current.copy(addons = updatedAddons) else current
         }
-        if (!changed) return
+        if (!changed) return@synchronized
         persist()
         pushToServer()
     }
 
-    fun moveAddon(fromIndex: Int, toIndex: Int) {
-        if (isUsingPrimaryAddonsFromSecondaryProfile()) return
+    fun moveAddon(fromIndex: Int, toIndex: Int): Unit = synchronized(localStateLock) {
+        initialize()
+        if (isUsingPrimaryAddonsFromSecondaryProfile()) return@synchronized
         var changed = false
         _uiState.update { current ->
             val addons = current.addons
@@ -231,13 +275,14 @@ object AddonRepository {
             changed = true
             current.copy(addons = reordered)
         }
-        if (!changed) return
+        if (!changed) return@synchronized
         persist()
         pushToServer()
     }
 
-    fun setAddonEnabled(manifestUrl: String, enabled: Boolean) {
-        if (isUsingPrimaryAddonsFromSecondaryProfile()) return
+    fun setAddonEnabled(manifestUrl: String, enabled: Boolean): Unit = synchronized(localStateLock) {
+        initialize()
+        if (isUsingPrimaryAddonsFromSecondaryProfile()) return@synchronized
         var shouldRefresh = false
         var changed = false
         _uiState.update { current ->
@@ -253,7 +298,7 @@ object AddonRepository {
                 },
             )
         }
-        if (!changed) return
+        if (!changed) return@synchronized
         persist()
         pushToServer()
         if (shouldRefresh) {
@@ -277,6 +322,8 @@ object AddonRepository {
         val existingJob = activeRefreshJobs[manifestUrl]
         if (existingJob?.isActive == true) return
 
+        val refreshProfileId = currentProfileId
+        val refreshOwner = CloudflareAccountClient.currentSession?.userId
         markRefreshing(manifestUrl)
         var refreshJob: Job? = null
         refreshJob = scope.launch {
@@ -292,6 +339,8 @@ object AddonRepository {
                     )
                 }
 
+                if (refreshProfileId != currentProfileId || refreshOwner != CloudflareAccountClient.currentSession?.userId ||
+                    resolveEffectiveProfileId(ProfileRepository.activeProfileId) != refreshProfileId) return@launch
                 _uiState.update { current ->
                     current.copy(
                         addons = current.addons.map { addon ->
@@ -326,6 +375,33 @@ object AddonRepository {
         activeRefreshJobs[manifestUrl] = refreshJob
     }
 
+    private data class AddonSyncRequest(val owner: String, val activeId: Int)
+    private val addonRequests = Channel<AddonSyncRequest>(Channel.CONFLATED)
+
+    init {
+        scope.launch {
+            for (request in addonRequests) {
+                delay(ADDON_PUSH_DEBOUNCE_MS)
+                if (CloudflareAccountClient.currentSession?.userId != request.owner ||
+                    ProfileRepository.activeProfileId != request.activeId) continue
+                try {
+                    synchronizeCloudAddons(expectedActiveId = request.activeId, expectedOwner = request.owner)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // The durable marker remains; the existing quota-aware worker retries.
+                    CloudflareDataSync.request(request.activeId)
+                }
+            }
+        }
+    }
+
+    /** Dedicated sync on addon edits and opening the addon settings. */
+    fun requestCloudAddonSync() {
+        val account = CloudflareAccountClient.currentSession ?: return
+        addonRequests.trySend(AddonSyncRequest(account.userId, ProfileRepository.activeProfileId))
+    }
+
     private fun pushToServer() {
         if (CloudflareAccountClient.enabled) {
             CloudflareAccountClient.currentSession?.let { account ->
@@ -334,29 +410,38 @@ object AddonRepository {
                     SyncClientIdentityStorage.saveCloudflareAddons(key, kotlin.random.Random.nextLong().toString())
                 }
             }
-            CloudflareDataSync.request(ProfileRepository.activeProfileId)
+            requestCloudAddonSync()
             return
         }
     }
 
     /** Shares exact manifest URLs (including personal configuration), order and enabled flags. */
-    suspend fun synchronizeCloudAddons(knownProfileId: String? = null, knownRows: List<kotlinx.serialization.json.JsonObject>? = null) = cloudMutex.withLock {
-        val account = CloudflareAccountClient.currentSession ?: return@withLock
-        initialize()
+    suspend fun synchronizeCloudAddons(
+        knownProfileId: String? = null,
+        knownRows: List<kotlinx.serialization.json.JsonObject>? = null,
+        expectedActiveId: Int = ProfileRepository.activeProfileId,
+        expectedOwner: String? = CloudflareAccountClient.currentSession?.userId,
+    ): Unit = cloudMutex.withLock {
+        val account = CloudflareAccountClient.currentSession ?: error("Compte Kovelyx non connecté")
         val activeId = ProfileRepository.activeProfileId
+        check(activeId == expectedActiveId && account.userId == expectedOwner) { "Compte ou profil modifié" }
+        initialize()
         val effectiveId = resolveEffectiveProfileId(activeId)
-        if (currentProfileId != effectiveId) return@withLock
-        val uuid = ProfileRepository.state.value.profiles.firstOrNull { it.profileIndex == effectiveId }?.id
-            ?.takeIf { it.matches(Regex("[a-fA-F0-9-]{36}")) } ?: return@withLock
+        check(currentProfileId == effectiveId) { "Profil d'extensions modifié" }
+        val uuid = ProfileRepository.state.value.profiles.singleOrNull { it.profileIndex == effectiveId }?.id
+            ?.takeIf { it.matches(Regex("[a-fA-F0-9-]{36}")) } ?: error("Profil Cloudflare non lié")
         fun snapshot() = _uiState.value.addons.map {
             CloudAddon(it.manifestUrl, it.userSetName.orEmpty(), it.enabled)
         }
-        val captured = snapshot()
+        val captured = synchronized(localStateLock) { snapshot() }
+        var expected = captured
         val pendingKey = "${account.userId}.local-addon-edit.$effectiveId"
         val pending = synchronized(localOutboxLock) { SyncClientIdentityStorage.loadCloudflareAddons(pendingKey).orEmpty() }
         if (pending.isNotEmpty()) cloudEngine.edited("${account.userId}.$uuid", captured)
         fun valid() = CloudflareAccountClient.currentSession?.userId == account.userId &&
-            ProfileRepository.activeProfileId == activeId && currentProfileId == effectiveId
+            ProfileRepository.activeProfileId == activeId && currentProfileId == effectiveId &&
+            resolveEffectiveProfileId(activeId) == effectiveId &&
+            ProfileRepository.state.value.profiles.singleOrNull { it.id == uuid }?.profileIndex == effectiveId
         val row = (if (knownProfileId == uuid && knownRows != null) knownRows else CloudflareAccountClient.synchronizeAll(uuid)).firstOrNull {
             it["category"]?.jsonPrimitive?.content == "addons" && it["itemKey"]?.jsonPrimitive?.content == "installed"
         }
@@ -366,26 +451,27 @@ object AddonRepository {
             CloudAddonRow(it["revision"]?.jsonPrimitive?.intOrNull ?: 0, items,
                 it["payload"]?.jsonObject?.get("defaultsVersion")?.jsonPrimitive?.intOrNull ?: 0)
         }
-        if (!valid()) return@withLock
+        check(valid()) { "Compte ou profil modifié" }
         val synchronizedSuccessfully = cloudEngine.synchronize("${account.userId}.$uuid", captured, remote, write = { items, revision ->
             check(valid()) { "Compte ou profil modifié" }
             val payload = buildJsonObject { put("items", json.encodeToJsonElement(items)); put("defaultsVersion", ADDON_DEFAULTS_VERSION) }
             require(payload.toString().length <= 32000) { "Configuration des extensions trop volumineuse" }
             CloudflareAccountClient.writeSync(uuid, "addons", "installed", payload, revision)
-        }, apply = { items ->
-            if (!valid() || snapshot() != captured) false else {
-                if (items != captured) {
+        }, apply = { items -> synchronized(localStateLock) {
+            if (!valid() || snapshot() != expected) false else {
+                if (items != expected) {
                     cancelActiveRefreshes()
                     val existing = _uiState.value.addons.associateBy { it.manifestUrl }
                     _uiState.value = AddonsUiState(addons = items.map { item ->
                         existing[item.url].toPendingAddon(item.url, item.name, item.enabled)
                     })
                     persist()
+                    expected = items
                     items.filter { it.enabled }.forEach { refreshAddon(it.url) }
                 }
                 true
             }
-        })
+        } })
         check(synchronizedSuccessfully) { "Extensions modifiées pendant la synchronisation ; nouvelle tentative" }
         synchronized(localOutboxLock) {
             if (SyncClientIdentityStorage.loadCloudflareAddons(pendingKey).orEmpty() == pending)

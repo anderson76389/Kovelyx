@@ -20,19 +20,19 @@ class ConfiguredAddonSyncTest {
         val engine = CloudAddonEngine({ state[it] }, { key, value -> state[key] = value }, policy)
         fun edit(next: List<CloudAddon>) { items = next; engine.edited("owner.profile", next) }
         suspend fun sync(): Boolean {
-            val before = items
+            var before = items
             return engine.synchronize("owner.profile", before, cloud, write = { value, revision ->
                 assertEquals(cloud?.revision ?: 0, revision)
                 cloud = CloudAddonRow(revision + 1, value, ADDON_DEFAULTS_VERSION)
                 writes++
                 if (loseReply) { loseReply = false; error("response lost after publication") }
-            }, apply = { value -> if (items != before) false else { items = value; true } })
+            }, apply = { value -> if (items != before) false else { items = value; before = value; true } })
         }
         suspend fun settle() { repeat(4) { if (sync()) return }; error("sync still pending") }
     }
     @Test fun opaqueConfigurationSurvivesThreeDifferentClientsAndRemovalsDoNotReturn() = runTest {
         cloud = CloudAddonRow(7, configured + CloudAddon("https://retired.example/manifest.json"))
-        val windows = Device(); windows.settle()
+        val windows = Device(); assertTrue(windows.sync())
         val mobile = Device(); mobile.settle()
         val television = Device(); television.settle()
         val expected = configured + CloudAddon(OPENSUBTITLES_V3_MANIFEST)
@@ -64,6 +64,55 @@ class ConfiguredAddonSyncTest {
         assertEquals(device.items, cloud!!.items)
         assertFalse(cloud!!.items.any { it.url == configured[1].url })
     }
+    @Test fun installationOnPcReachesMobileAndTvWithoutASecondEdit() = runTest {
+        val pc = Device(); val mobile = Device(); val tv = Device()
+        pc.settle(); mobile.settle(); tv.settle()
+        val lumio = CloudAddon("https://lumio.example/Config%2FAbC/manifest.json?token=Example%2BOnly&lang=fr", "Lumio", true)
+        pc.edit(pc.items + lumio)
+        assertTrue(pc.sync())
+        assertTrue(mobile.sync()); assertTrue(tv.sync())
+        assertEquals(pc.items, mobile.items); assertEquals(pc.items, tv.items)
+        val count = writes
+        assertTrue(pc.sync()); assertTrue(mobile.sync()); assertTrue(tv.sync())
+        assertEquals(count, writes)
+    }
+
+    @Test fun simultaneousAddsDoNotEraseTheOtherDevice() = runTest {
+        val pc = Device(); val mobile = Device()
+        pc.settle(); mobile.settle()
+        pc.edit(pc.items + configured[0])
+        mobile.edit(mobile.items + configured[1])
+        assertTrue(pc.sync()); assertTrue(mobile.sync()); assertTrue(pc.sync())
+        assertEquals(setOf(OPENSUBTITLES_V3_MANIFEST, configured[0].url, configured[1].url), pc.items.map { it.url }.toSet())
+        assertEquals(pc.items, mobile.items)
+    }
+
+    @Test fun staleBroadSnapshotCannotUndoAnAcknowledgedAddonUpload() = runTest {
+        val device = Device()
+        device.settle()
+        val stale = cloud
+        device.edit(device.items + configured[0]); assertTrue(device.sync())
+        var rejected = false
+        try {
+            device.engine.synchronize("owner.profile", device.items, stale,
+                write = { _, _ -> error("stale upload") },
+                apply = { error("stale application") })
+        } catch (_: IllegalStateException) { rejected = true }
+        assertTrue(rejected)
+        assertTrue(device.items.contains(configured[0]))
+    }
+
+    @Test fun oneProfileDoesNotReceiveAnotherProfilesAddons() = runTest {
+        val store = mutableMapOf<String, String>()
+        val engine = CloudAddonEngine({ store[it] }, { k, v -> store[k] = v })
+        var a: CloudAddonRow? = null
+        var b: CloudAddonRow? = null
+        assertTrue(engine.synchronize("owner.profileA", configured, a, { items, rev -> a = CloudAddonRow(rev + 1, items) }, { true }))
+        assertTrue(engine.synchronize("owner.profileB", emptyList(), b, { items, rev -> b = CloudAddonRow(rev + 1, items) }, { true }))
+        assertEquals(configured, a!!.items)
+        assertTrue(b!!.items.isEmpty())
+    }
+
     @Test fun canonicalUrlsKeepCaseSensitiveTokensAndTheEntireQuery() {
         assertEquals("https://addon.example/Config" to "?key=AbC%2Ftest&path=/", splitConfiguredAddonBaseUrl("https://addon.example/Config/?key=AbC%2Ftest&path=/"))
         val mixed = "https://STREAMFUSION.example/Config/AbC/manifest.json?key=aB%2Fcd%2B%3D&path=/"
