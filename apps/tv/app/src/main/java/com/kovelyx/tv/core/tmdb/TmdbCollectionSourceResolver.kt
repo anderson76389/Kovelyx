@@ -160,7 +160,13 @@ class TmdbCollectionSourceResolver @Inject constructor(
 
     private suspend fun resolveList(source: TmdbCollectionSource, language: String, page: Int): CatalogRow {
         val id = source.tmdbId ?: error(string(R.string.tmdb_error_missing_list_id))
-        val body = tmdbApi.getListDetails(id, BuildConfig.TMDB_API_KEY, language, page).body()
+        val body = try {
+            tmdbApi.getListDetails(id, BuildConfig.TMDB_API_KEY, language, page).body()?.takeIf { it.items != null }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        } ?: return resolveArchivedList(source, id, language, page)
             ?: error(string(R.string.tmdb_error_list_not_found))
         val items = body.items.orEmpty()
             .mapNotNull { it.toPreview() }
@@ -172,6 +178,36 @@ class TmdbCollectionSourceResolver @Inject constructor(
             hasMore = (body.page ?: page) < (body.totalPages ?: page),
             items = items
         )
+    }
+
+    private suspend fun resolveArchivedList(source: TmdbCollectionSource, id: Int, language: String, page: Int): CatalogRow? {
+        val offset = MaCollectionArchive.offset(id, page) ?: return null
+        return kotlinx.coroutines.withTimeoutOrNull(20_000L) {
+            try {
+                val snapshot = tmdbApi.getMaCollectionArchive(id, offset, MaCollectionArchive.PAGE_SIZE).body()
+                    ?: return@withTimeoutOrNull null
+                if (!MaCollectionArchive.validate(id, offset, snapshot)) return@withTimeoutOrNull null
+                val hydrated = MaCollectionArchive.hydrate(snapshot) { item ->
+                    val response = if (item.mediaType == "movie") {
+                        tmdbApi.getMovieDetails(item.mediaId, BuildConfig.TMDB_API_KEY, language)
+                    } else {
+                        tmdbApi.getTvDetails(item.mediaId, BuildConfig.TMDB_API_KEY, language)
+                    }
+                    val details = response.body()?.takeIf { it.id == item.mediaId } ?: return@hydrate null
+                    TmdbListItem(id = details.id, title = details.title, name = details.name,
+                        originalTitle = details.originalTitle, originalName = details.originalName,
+                        mediaType = item.mediaType, posterPath = details.posterPath, backdropPath = details.backdropPath,
+                        overview = details.overview, releaseDate = details.releaseDate,
+                        firstAirDate = details.firstAirDate, voteAverage = details.voteAverage,
+                        voteCount = details.voteCount).toPreview()
+                } ?: return@withTimeoutOrNull null
+                row(source, page, snapshot.nextOffset != null, hydrated.sortedFor(source.sortBy))
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+        }
     }
 
     private suspend fun resolveCollection(source: TmdbCollectionSource, language: String): CatalogRow {

@@ -214,6 +214,14 @@ interface TmdbApi {
         @Query("without_watch_providers") withoutWatchProviders: String? = null
     ): Response<TmdbDiscoverResponse>
 
+    // URL fixe, aucune clé API ni en-tête d'authentification ajouté.
+    @GET("https://ma-collection.mailpromahe.workers.dev/v1/tmdb/lists/{list_id}")
+    suspend fun getMaCollectionArchive(
+        @Path("list_id") listId: Int,
+        @Query("offset") offset: Int,
+        @Query("limit") limit: Int
+    ): Response<com.kovelyx.tv.core.tmdb.MaCollectionArchivePage>
+
     @GET("list/{list_id}")
     suspend fun getListDetails(
         @Path("list_id") listId: Int,
@@ -350,7 +358,8 @@ data class TmdbDetailsResponse(
     @Json(name = "poster_path") val posterPath: String? = null,
     @Json(name = "last_air_date") val lastAirDate: String? = null,
     @Json(name = "status") val status: String? = null,
-    @Json(name = "belongs_to_collection") val belongsToCollection: TmdbCollectionSummary? = null
+    @Json(name = "belongs_to_collection") val belongsToCollection: TmdbCollectionSummary? = null,
+    @Json(name = "vote_count") val voteCount: Int? = null
 )
 
 @JsonClass(generateAdapter = true)
