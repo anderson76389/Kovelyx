@@ -69,6 +69,34 @@ class VerifiedPreviewTests(unittest.TestCase):
         self.assertFalse(PREVIEW.android_jobs_succeeded(jobs))
 
 
+    def test_all_release_proofs_are_triggered_by_main_source_changes(self):
+        """Keep the five push filters aligned with the verified-release gate."""
+        import fnmatch
+        import re
+        workflows = Path(__file__).resolve().parents[2] / ".github/workflows"
+        paths = (
+            "apps/desktop/composeApp/src/commonMain/kotlin/com/kovelyx/cloud/addons/CloudAddonEngine.kt",
+            "apps/mobile/composeApp/src/commonMain/kotlin/com/kovelyx/cloud/addons/CloudAddonEngine.kt",
+            "apps/tv/app/src/main/java/com/kovelyx/cloud/addons/CloudAddonEngine.kt",
+            "scripts/tests/test_verified_preview.py",
+        )
+        for name in ("build.yml", "windows.yml", "linux.yml",
+                     "functional-verification.yml", "validate-french.yml"):
+            with self.subTest(workflow=name):
+                source = (workflows / name).read_text(encoding="utf-8")
+                push = re.search(r"(?m)^  push:\s*\n((?:^ {4}[^\n]*\n|^\n)+)", source)
+                self.assertIsNotNone(push, "Missing push trigger")
+                block = push.group(1)
+                self.assertRegex(block, r"(?m)^    branches: \[[^\n]*\bmain\b[^\n]*\]")
+                patterns = re.findall(r"(?m)^      - '([^']+)'\s*$", block)
+                self.assertTrue(patterns, "Missing push path filters")
+                for path in paths:
+                    included = False
+                    for pattern in patterns:
+                        if fnmatch.fnmatchcase(path, pattern.removeprefix("!")):
+                            included = not pattern.startswith("!")
+                    self.assertTrue(included, f"{name} does not trigger on {path}")
+
     def test_proofs_cannot_come_from_a_different_commit_repo_or_pull_request(self):
         correct = dict(name=PREVIEW.WINDOWS, head_sha="a" * 40, event="push", run_number=1,
                        head_repository={"full_name": PREVIEW.REPOSITORY})
