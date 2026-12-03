@@ -3,6 +3,11 @@ package com.kovelyx.tv.ui.components.posteroptions
 import com.kovelyx.tv.ui.theme.KovelyxTheme
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import com.kovelyx.tv.ui.components.watchedActionIcon
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -107,6 +112,9 @@ fun PosterOptionsDialog(
                     contentColor = KovelyxTheme.colors.TextPrimary
                 )
             ) {
+                Icon(watchedActionIcon(isWatched), contentDescription = null, modifier = Modifier.size(22.dp),
+                    tint = androidx.tv.material3.LocalContentColor.current)
+                Spacer(Modifier.width(10.dp))
                 Text(
                     if (isWatched) {
                         stringResource(R.string.hero_mark_unwatched)

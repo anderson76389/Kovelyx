@@ -1,5 +1,7 @@
 package com.kovelyx.app.features.streams
 
+import com.kovelyx.app.features.tmdb.originalTmdbImageUrl
+
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.animateColorAsState
@@ -165,7 +167,7 @@ internal fun TabletStreamsLayout(
         ) {
             if (tabletBackdrop != null) {
                 AsyncImage(
-                    model = tabletBackdrop,
+                    model = originalTmdbImageUrl(tabletBackdrop),
                     contentDescription = null,
                     modifier = artworkModifier,
                     alignment = BiasAlignment(0f, DesktopBackdropVerticalBias),
@@ -348,7 +350,7 @@ private fun LegacyTabletStreamsLayout(
         ) {
             if (tabletBackdrop != null) {
                 AsyncImage(
-                    model = tabletBackdrop,
+                    model = originalTmdbImageUrl(tabletBackdrop),
                     contentDescription = null,
                     modifier = Modifier
                         .fillMaxSize()

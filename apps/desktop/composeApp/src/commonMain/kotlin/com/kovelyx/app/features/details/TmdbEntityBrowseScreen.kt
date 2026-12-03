@@ -1,5 +1,7 @@
 package com.kovelyx.app.features.details
 
+import com.kovelyx.app.features.tmdb.originalTmdbImageUrl
+
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -198,7 +200,7 @@ private fun EntityBrowseContent(
     Box(modifier = Modifier.fillMaxSize()) {
         if (backgroundUrl != null) {
             AsyncImage(
-                model = backgroundUrl,
+                model = originalTmdbImageUrl(backgroundUrl),
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,

@@ -16,6 +16,10 @@ import com.kovelyx.app.features.profiles.ProfileRepository
 import com.kovelyx.app.features.settings.ThemeSettingsRepository
 import com.kovelyx.app.features.settings.ThemeSettingsStorage
 import com.kovelyx.app.features.home.HomeRepository
+import com.kovelyx.app.features.streams.StreamBadgeSettingsStorage
+import com.kovelyx.app.features.streams.StreamBadgeSettingsRepository
+import com.kovelyx.app.features.watchprogress.ContinueWatchingPreferencesStorage
+import com.kovelyx.app.features.watchprogress.ContinueWatchingPreferencesRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
@@ -36,6 +40,8 @@ object CloudflareVisualSettingsSync {
         fun text(value: String?) = buildJsonObject { put("value", value.orEmpty()) }
         return linkedMapOf(
             "visual_theme_v1" to ThemeSettingsStorage.exportToSyncPayload(),
+            "visual_stream_badges_v1" to StreamBadgeSettingsStorage.exportToSyncPayload(),
+            "visual_continue_watching_v1" to text(ContinueWatchingPreferencesStorage.loadPayload()),
             "visual_meta_v1" to text(MetaScreenSettingsStorage.loadPayload()),
             "visual_posters_v1" to text(PosterCardStyleStorage.loadPayload()),
             "visual_depth_v1" to text(CardDepthStyleStorage.loadPayload()),
@@ -56,13 +62,19 @@ object CloudflareVisualSettingsSync {
         // The engine detects changed features against their durable baseline.
         // A first edit before initial sync must also win over an older remote value.
         val current = snapshot()
-        val before = observed
-        observed = current
-        current.filter { before?.get(it.key) != it.value }.keys.forEach { engine.edited(account.userId, id, it) }
+        val identity = account.userId to id
+        val before = observed?.takeIf { it.first == identity }?.second
+        observed = identity to current
+        if (before == null || before == current) return
+        current.filter { before[it.key] != it.value }.keys.forEach { engine.edited(account.userId, id, it) }
         CloudflareDataSync.request(profileId)
     }
-    private var observed: Map<String, JsonObject>? = null
-    fun observeBaseline() { observed = snapshot() }
+    private var observed: Pair<Pair<String, String>, Map<String, JsonObject>>? = null
+    fun observeBaseline() {
+        val account = AuthRepository.state.value as? AuthState.Authenticated
+        val id = uuid(ProfileRepository.activeProfileId)
+        observed = if (account != null && id != null) (account.userId to id) to snapshot() else null
+    }
 
     suspend fun synchronize(profileId: Int, id: String, rows: List<JsonObject>): Boolean {
         val owner = (AuthRepository.state.value as? AuthState.Authenticated)?.userId ?: return true
@@ -70,14 +82,20 @@ object CloudflareVisualSettingsSync {
             CloudflareAccountClient.currentSession?.userId == owner &&
             (AuthRepository.state.value as? AuthState.Authenticated)?.userId == owner
         var ready = true
-        for (feature in snapshot().keys) {
+        for (feature in withContext(Dispatchers.Main.immediate) { check(current()); snapshot().keys }) {
             val ok = engine.synchronize(owner, id, feature, preferenceRow(rows, feature),
-                current = { check(current()); snapshot().getValue(feature) },
+                current = { withContext(Dispatchers.Main.immediate) { check(current()); snapshot().getValue(feature) } },
                 apply = { expected, next -> withContext(Dispatchers.Main.immediate) {
                     check(current())
                     if (snapshot()[feature] != expected) false else {
                         applying = true
-                        try { apply(feature, next); observed = snapshot() } finally { applying = false }
+                        try {
+                            apply(feature, next)
+                            val identity = owner to id
+                            observed?.takeIf { it.first == identity }?.let { (_, previous) ->
+                                observed = identity to (previous + (feature to snapshot().getValue(feature)))
+                            }
+                        } finally { applying = false }
                         true
                     }
                 } },
@@ -85,12 +103,20 @@ object CloudflareVisualSettingsSync {
                 isCurrent = ::current)
             if (!ok) ready = false
         }
-        observed = snapshot()
         return ready
     }
     private fun apply(feature: String, value: JsonObject) {
         val text = value["value"]?.jsonPrimitive?.content.orEmpty()
         when (feature) {
+            "visual_stream_badges_v1" -> {
+                StreamBadgeSettingsStorage.replaceFromSyncPayload(value)
+                StreamBadgeSettingsRepository.onProfileChanged()
+            }
+            "visual_continue_watching_v1" -> {
+                if (text.isNotBlank()) Json.parseToJsonElement(text).jsonObject
+                ContinueWatchingPreferencesStorage.savePayload(text)
+                ContinueWatchingPreferencesRepository.onProfileChanged()
+            }
             "visual_theme_v1" -> { ThemeSettingsStorage.replaceFromSyncPayload(value); ThemeSettingsRepository.onProfileChanged() }
             "visual_meta_v1" -> { if (text.isNotBlank()) Json.parseToJsonElement(text).jsonObject
                 MetaScreenSettingsStorage.savePayload(text); MetaScreenSettingsRepository.onProfileChanged() }
