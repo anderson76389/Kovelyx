@@ -195,6 +195,7 @@ internal fun LayoutStreamsSection(
 @Composable
 private fun episodeRatingsVisibilityLabel(visibility: DetailImdbRatingsVisibility): String =
     when (visibility) {
+        DetailImdbRatingsVisibility.IMDB_ONLY -> "IMDb"
         DetailImdbRatingsVisibility.SHOW_ALL -> stringResource(R.string.layout_ratings_show)
         DetailImdbRatingsVisibility.HIDE_UNWATCHED_EPISODES -> stringResource(R.string.layout_ratings_hide_unwatched)
         DetailImdbRatingsVisibility.HIDE_EPISODES,
@@ -267,6 +268,7 @@ private fun EpisodeRatingsDialog(
     onDismiss: () -> Unit
 ) {
     val options = listOf(
+        SettingsPickerOption(DetailImdbRatingsVisibility.IMDB_ONLY, "IMDb"),
         SettingsPickerOption(
             DetailImdbRatingsVisibility.SHOW_ALL,
             stringResource(R.string.layout_ratings_show)

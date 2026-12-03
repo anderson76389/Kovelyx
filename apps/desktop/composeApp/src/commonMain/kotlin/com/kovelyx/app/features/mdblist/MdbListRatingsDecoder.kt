@@ -1,5 +1,7 @@
 package com.kovelyx.app.features.mdblist
 
+import com.kovelyx.app.features.details.EpisodeRating
+import com.kovelyx.app.features.details.validEpisodeRating
 import com.kovelyx.app.features.details.MetaExternalRating
 import com.kovelyx.app.features.mdblist.MdbListMetadataService.PROVIDER_AUDIENCE
 import com.kovelyx.app.features.mdblist.MdbListMetadataService.PROVIDER_IMDB
@@ -80,3 +82,23 @@ private data class SourceRating(
     val value: Double? = null,
     val score: Double? = null,
 )
+
+@Serializable
+private data class EpisodeResponse(@SerialName("episode_ratings") val matrix: EpisodeMatrix? = null)
+@Serializable
+private data class EpisodeMatrix(val seasons: List<RatingSeason> = emptyList())
+@Serializable
+private data class RatingSeason(@SerialName("season_number") val number: Int?, val episodes: List<RatingEpisode> = emptyList())
+@Serializable
+private data class RatingEpisode(@SerialName("episode_number") val number: Int?, @SerialName("imdb_rating") val imdb: Double? = null)
+
+internal fun parseMdbListImdbEpisodes(payload: String): Map<Pair<Int, Int>, EpisodeRating> = buildMap {
+    for (season in ratingJson.decodeFromString<EpisodeResponse>(payload).matrix?.seasons.orEmpty()) {
+        val number = season.number ?: continue
+        for (episode in season.episodes) {
+            val index = episode.number ?: continue
+            val score = validEpisodeRating(episode.imdb?.div(10.0), "IMDb") ?: continue
+            put(number to index, score)
+        }
+    }
+}

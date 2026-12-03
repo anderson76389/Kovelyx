@@ -121,7 +121,7 @@ class ImdbEpisodeRatingsRepository @Inject constructor(
         return ratings
     }
 
-    private suspend fun fetchFromImdbTapframe(imdbId: String): Map<Pair<Int, Int>, EpisodeRating> {
+    internal suspend fun fetchFromImdbTapframe(imdbId: String): Map<Pair<Int, Int>, EpisodeRating> {
         return try {
             val response = imdbTapframeApi.getSeasonRatings(imdbId)
             if (!response.isSuccessful) {

@@ -44,13 +44,14 @@ class MdbListRatingsClient @Inject constructor(
         mediaProvider: String,
         mediaType: String,
         mediaId: String,
-        credential: MdbListRatingsCredential
+        credential: MdbListRatingsCredential,
+        append: String = "keyword"
     ): MDBListMediaResponseDto? = when (credential) {
-        is MdbListRatingsCredential.ApiKey -> api.getMedia(mediaProvider, mediaType, mediaId, credential.value).bodyOrThrow()
+        is MdbListRatingsCredential.ApiKey -> api.getMedia(mediaProvider, mediaType, mediaId, credential.value, append).bodyOrThrow()
         is MdbListRatingsCredential.Account -> mediaAdapter.fromJson(
             accountApi.get(
                 "/$mediaProvider/$mediaType/$mediaId/",
-                query = mapOf("append_to_response" to "keyword"),
+                query = mapOf("append_to_response" to append),
                 scope = credential.scope
             ).body
         )

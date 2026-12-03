@@ -8,6 +8,8 @@ import com.kovelyx.tv.data.mdblist.MdbListRatingsLoader
 import com.kovelyx.tv.domain.model.MDBListRatings
 import com.kovelyx.tv.domain.model.MDBListRatingsResult
 import com.kovelyx.tv.domain.model.MDBListSettings
+import com.kovelyx.tv.domain.model.EpisodeRating
+import com.kovelyx.tv.domain.model.validEpisodeRating
 import com.kovelyx.tv.domain.model.Meta
 import kotlinx.coroutines.flow.first
 import javax.inject.Inject
@@ -101,6 +103,31 @@ class MDBListRepository internal constructor(
         }?.takeUnless { it.isEmpty() } ?: return null
 
         return MDBListRatingsResult(ratings, hasImdbRating = ratings.imdb != null)
+    }
+
+    suspend fun imdbEpisodes(meta: Meta, itemId: String, itemType: String): Map<Pair<Int, Int>, EpisodeRating> {
+        val settings = settingsDataStore.settings.first()
+        if (!settings.enabled) return emptyMap()
+        val credential = api.credential(settings.apiKey) ?: return emptyMap()
+        val ref = resolveMediaRef(meta, itemId, itemType, "show") ?: return emptyMap()
+        return try {
+            val result = api.getMedia(ref.provider, ref.mediaType, ref.id, credential, "episode_ratings")
+            api.checkCredential(credential)
+            buildMap {
+                for (season in result?.episodeMatrix?.seasons.orEmpty()) {
+                    val number = season.number ?: continue
+                    for (episode in season.episodes.orEmpty()) {
+                        val index = episode.number ?: continue
+                        val score = validEpisodeRating(episode.imdb?.div(10.0), "IMDb") ?: continue
+                        put(number to index, score)
+                    }
+                }
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyMap()
+        }
     }
 
     private fun MDBListSettings.hasEnabledProviders(): Boolean =

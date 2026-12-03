@@ -73,7 +73,7 @@ import com.kovelyx.app.core.ui.posterCardClickable
 import com.kovelyx.app.features.details.MetaDetails
 import com.kovelyx.app.features.details.EpisodeRatingsVisibility
 import com.kovelyx.app.features.details.EpisodeRating
-import com.kovelyx.app.features.details.validEpisodeRating
+import com.kovelyx.app.features.details.displayEpisodeRating
 import com.kovelyx.app.features.details.MetaEpisodeCardStyle
 import com.kovelyx.app.features.details.MetaVideo
 import com.kovelyx.app.features.details.SeasonViewMode
@@ -252,7 +252,7 @@ fun DetailSeriesContent(
                                     video = episode,
                                     fallbackImage = meta.background ?: meta.poster,
                                     progressEntry = progressByVideoId[episodeVideoId],
-                                    imdbRating = episode.seasonEpisodeKey()?.let { episodeRatings[it] } ?: validEpisodeRating(episode.rating, "Addon"),
+                                    imdbRating = episode.displayEpisodeRating(episode.seasonEpisodeKey()?.let { episodeRatings[it] }),
                                     isWatched = progressByVideoId[episodeVideoId]?.isEffectivelyCompleted == true ||
                                         WatchingState.isEpisodeWatched(
                                             watchedKeys = watchedKeys,
@@ -337,7 +337,7 @@ internal fun DetailSeriesListEpisode(
             video = episode,
             fallbackImage = meta.background ?: meta.poster,
             progressEntry = progressByVideoId[episodeVideoId],
-            imdbRating = episode.seasonEpisodeKey()?.let { episodeRatings[it] } ?: validEpisodeRating(episode.rating, "Addon"),
+            imdbRating = episode.displayEpisodeRating(episode.seasonEpisodeKey()?.let { episodeRatings[it] }),
             isWatched = progressByVideoId[episodeVideoId]?.isEffectivelyCompleted == true ||
                 WatchingState.isEpisodeWatched(
                     watchedKeys = watchedKeys,
@@ -759,7 +759,7 @@ private fun EpisodeHorizontalRow(
                 video = episode,
                 fallbackImage = fallbackImage,
                 progressEntry = progressByVideoId[episodeVideoId],
-                imdbRating = episode.seasonEpisodeKey()?.let { episodeRatings[it] } ?: validEpisodeRating(episode.rating, "Addon"),
+                imdbRating = episode.displayEpisodeRating(episode.seasonEpisodeKey()?.let { episodeRatings[it] }),
                 isWatched = progressByVideoId[episodeVideoId]?.isEffectivelyCompleted == true ||
                     WatchingState.isEpisodeWatched(
                         watchedKeys = watchedKeys,
@@ -793,7 +793,7 @@ private fun EpisodeHorizontalCard(
 ) {
     val cardShape = RoundedCornerShape(metrics.cornerRadius)
     val ratingLabel = remember(imdbRating, episodeRatingsVisibility, isWatched) {
-        imdbRating?.takeIf { episodeRatingsVisibility.showRating(isWatched) }
+        imdbRating?.takeIf { episodeRatingsVisibility.showRating(isWatched, it.source) }
             ?.value?.let(::formatEpisodeRating)
     }
     val formattedDate = remember(video.released) { video.released?.let { formatReleaseDateForDisplay(it) } }
@@ -1183,7 +1183,7 @@ private fun EpisodeListCard(
     val cornerRadius = rememberPosterCardStyleUiState().cornerRadiusDp.dp
     val cardShape = RoundedCornerShape(cornerRadius)
     val ratingLabel = remember(imdbRating, episodeRatingsVisibility, isWatched) {
-        imdbRating?.takeIf { episodeRatingsVisibility.showRating(isWatched) }
+        imdbRating?.takeIf { episodeRatingsVisibility.showRating(isWatched, it.source) }
             ?.value?.let(::formatEpisodeRating)
     }
     val formattedDate = remember(video.released) { video.released?.let { formatReleaseDateForDisplay(it) } }

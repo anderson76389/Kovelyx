@@ -13,19 +13,20 @@ enum class HomeImdbRatingsVisibility {
 
 enum class DetailImdbRatingsVisibility {
     SHOW_ALL,
+    IMDB_ONLY,
     HIDE_UNWATCHED_EPISODES,
     HIDE_EPISODES,
     HIDE_ALL;
 
     val showEpisodeRatings: Boolean
-        get() = this == SHOW_ALL || this == HIDE_UNWATCHED_EPISODES
+        get() = this == SHOW_ALL || this == IMDB_ONLY || this == HIDE_UNWATCHED_EPISODES
 
     fun asEpisodeVisibility(): DetailImdbRatingsVisibility =
         if (this == HIDE_ALL) HIDE_EPISODES else this
 
     fun showEpisodeRating(isWatched: Boolean): Boolean =
         when (this) {
-            SHOW_ALL -> true
+            SHOW_ALL, IMDB_ONLY -> true
             HIDE_UNWATCHED_EPISODES -> isWatched
             HIDE_EPISODES,
             HIDE_ALL -> false

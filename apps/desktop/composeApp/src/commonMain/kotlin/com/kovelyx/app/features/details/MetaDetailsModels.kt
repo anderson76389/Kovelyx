@@ -100,6 +100,7 @@ data class MetaVideo(
     val runtime: Int? = null,
     val rating: Double? = null,
     val streams: List<StreamItem> = emptyList(),
+    val imdbRating: Double? = null,
 )
 
 data class MetaDetailsUiState(
@@ -107,3 +108,7 @@ data class MetaDetailsUiState(
     val meta: MetaDetails? = null,
     val errorMessage: String? = null,
 )
+
+internal fun MetaVideo.displayEpisodeRating(remote: EpisodeRating?): EpisodeRating? =
+    remote?.takeIf { it.source == "IMDb" } ?: validEpisodeRating(imdbRating, "IMDb")
+        ?: remote ?: validEpisodeRating(rating, "Addon")

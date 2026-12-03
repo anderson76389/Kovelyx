@@ -13,7 +13,8 @@ data class MDBListMediaResponseDto(
     val keywords: List<Any?>? = null,
     val ids: Map<String, Any?>? = null,
     @Json(name = "imdb_id") val imdbId: String? = null,
-    val imdbid: String? = null
+    val imdbid: String? = null,
+    @Json(name = "episode_ratings") val episodeMatrix: MdbEpisodeMatrix? = null
 ) {
     fun resolvedImdbId(): String? = imdbId ?: imdbid ?: ids?.get("imdb") as? String
 
@@ -63,3 +64,7 @@ data class MDBListMediaRatingDto(
     val value: Double? = null,
     val score: Double? = null
 )
+
+data class MdbEpisodeMatrix(val seasons: List<MdbRatingSeason>? = null)
+data class MdbRatingSeason(@Json(name = "season_number") val number: Int?, val episodes: List<MdbRatingEpisode>? = null)
+data class MdbRatingEpisode(@Json(name = "episode_number") val number: Int?, @Json(name = "imdb_rating") val imdb: Double?)

@@ -6,6 +6,17 @@ import kotlin.test.assertEquals
 
 class MdbListRatingsDecoderTest {
     @Test
+    fun onlyIncludesTheEpisodeImdbFieldOnItsOwnScale() {
+        val payload = """{"episode_ratings":{"seasons":[{"season_number":1,"episodes":[
+            {"episode_number":1,"imdb_rating":86,"rating":91,"tmdb_rating":94},
+            {"episode_number":2,"imdb_rating":null,"rating":82},
+            {"episode_number":3,"imdb_rating":104}
+        ]}]}}"""
+        assertEquals(mapOf((1 to 1) to com.kovelyx.app.features.details.EpisodeRating(8.6, "IMDb")), parseMdbListImdbEpisodes(payload))
+        assertEquals(emptyMap(), parseMdbListImdbEpisodes("{}"))
+    }
+
+    @Test
     fun invalidValuesAndUnknownSourcesAreSkippedWhileZeroAndNativeScalesArePreserved() {
         val ratings = parseMdbListRatings(
             """{"ratings":[
