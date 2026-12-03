@@ -41,7 +41,24 @@ class CloudflareTvPreferencesSync @Inject constructor(
     private val requests = Channel<Int>(Channel.CONFLATED)
     @Volatile private var applying = false
     private val pluginFeature = "plugin_repositories_v1"
+    private val resumeFeature = "visual_continue_watching_v1"
+    private val resumeKeys = setOf("use_episode_thumbnails_in_cw", "show_unaired_next_up", "blur_continue_watching_next_up")
+    private fun resumeSettings(preferences: Preferences) = buildJsonObject {
+        for (key in resumeKeys) preferences[booleanPreferencesKey(key)]?.let { put(key, it) }
+    }
+    private fun resumeFields(payload: JsonObject?): JsonObject {
+        val content = payload?.get("value")?.jsonPrimitive?.content.orEmpty()
+        return if (content.isBlank()) buildJsonObject {} else Json.parseToJsonElement(content).jsonObject
+    }
+
     init {
+        scope.launch {
+            profiles.activeProfileId.collectLatest { pid ->
+                factory.get(pid, "layout_settings").data.map(::resumeSettings).distinctUntilChanged().drop(1).collect {
+                    if (!applying) edited(resumeFeature, pid)
+                }
+            }
+        }
         scope.launch {
             profiles.activeProfileId.collectLatest { pid ->
                 factory.get(pid, "theme_settings").data.map { theme(it) }.distinctUntilChanged().drop(1).collect {
@@ -91,15 +108,23 @@ class CloudflareTvPreferencesSync @Inject constructor(
             profiles.profiles.value.firstOrNull { it.id == pid }?.cloudProfileId == uuid
         val rows = (knownRows ?: CloudflareTvAccountClient.syncRows(uuid)).map { Json.parseToJsonElement(it.toString()).jsonObject }
         val features = if (BuildConfig.FLAVOR.contains("full", true) && profiles.activeProfile?.usesPrimaryPlugins != true)
-            listOf("visual_theme_v1", pluginFeature) else listOf("visual_theme_v1")
+            listOf("visual_theme_v1", resumeFeature, pluginFeature) else listOf("visual_theme_v1", resumeFeature)
         var ready = true
         for (feature in features) {
-            suspend fun snapshot() = if (feature == pluginFeature) pluginSnapshot() else theme(factory.get(pid, "theme_settings").data.first())
+            suspend fun snapshot() = when (feature) {
+                pluginFeature -> pluginSnapshot()
+                resumeFeature -> resumeSettings(factory.get(pid, "layout_settings").data.first())
+                else -> theme(factory.get(pid, "theme_settings").data.first())
+            }
             val fullRow = preferenceRow(rows, feature)
             val themeKeys = setOf("selected_theme", "custom_theme_colors", "amoled_enabled")
-            val row = if (feature == "visual_theme_v1") fullRow?.let {
-                it.copy(payload = JsonObject(it.payload.filterKeys(themeKeys::contains)))
-            } else fullRow
+            val row = fullRow?.let {
+                when (feature) {
+                    "visual_theme_v1" -> it.copy(payload = JsonObject(it.payload.filterKeys(themeKeys::contains)))
+                    resumeFeature -> it.copy(payload = JsonObject(resumeFields(it.payload).filterKeys(resumeKeys::contains)))
+                    else -> it
+                }
+            }
             val done = engine.synchronize(owner, uuid, feature, row, current = { check(current()); snapshot() },
                 apply = { expected, next ->
                     check(current())
@@ -123,6 +148,15 @@ class CloudflareTvPreferencesSync @Inject constructor(
                                     plugins.setPluginsEnabled(next["enabled"]?.jsonPrimitive?.booleanOrNull ?: true)
                                     plugins.setGroupStreamsByRepository(next["group"]?.jsonPrimitive?.booleanOrNull ?: false)
                                 } finally { pluginManager.isSyncingFromRemote = false }
+                            } else if (feature == resumeFeature) {
+                                factory.get(pid, "layout_settings").edit { values ->
+                                    check(current())
+                                    for (key in resumeKeys) {
+                                        val preference = booleanPreferencesKey(key)
+                                        val flag = next[key]?.jsonPrimitive?.booleanOrNull
+                                        if (flag == null) values.remove(preference) else values[preference] = flag
+                                    }
+                                }
                             } else {
                                 factory.get(pid, "theme_settings").edit { values ->
                                     check(current())
@@ -141,7 +175,13 @@ class CloudflareTvPreferencesSync @Inject constructor(
                 }, publish = { value, revision ->
                     check(current())
                     // Retain mobile-only theme fields when this TV changes its common theme.
-                    val payload = if (feature == "visual_theme_v1") JsonObject((fullRow?.payload.orEmpty() - themeKeys) + value) else value
+                    val payload = when (feature) {
+                        "visual_theme_v1" -> JsonObject((fullRow?.payload.orEmpty() - themeKeys) + value)
+                        resumeFeature -> buildJsonObject {
+                            put("value", JsonObject((resumeFields(fullRow?.payload) - resumeKeys) + value).toString())
+                        }
+                        else -> value
+                    }
                     CloudflareTvAccountClient.writeSync(uuid, "profile_settings", feature, JSONObject(payload.toString()), revision)
                 }, isCurrent = ::current)
             if (!done) ready = false
