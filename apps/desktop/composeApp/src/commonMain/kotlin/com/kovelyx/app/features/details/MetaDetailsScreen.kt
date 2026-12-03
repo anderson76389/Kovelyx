@@ -1510,7 +1510,7 @@ fun MetaDetailsScreen(
                                     } else {
                                         metaScreenSettingsUiState
                                     },
-                                    isMdbListActive = mdbListSettings.enabled && mdbListSettings.hasApiKey,
+                                    isMdbListActive = mdbListSettings.isActive,
                                     meta = meta,
                                     isTablet = isTablet,
                                     contentHorizontalPadding = contentHorizontalPadding,
