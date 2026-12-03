@@ -27,6 +27,18 @@ object MdbListMetadataService {
     private val repository by ratingsRepository
     private val imdbRegex = Regex("tt\\d+")
 
+    private val catalogueId = Regex("""(tmdb|tvdb|mal):([0-9]+)(?::.*)?""", RegexOption.IGNORE_CASE)
+
+    private fun mediaId(meta: MetaDetails, fallback: String): String? {
+        val ids = listOf(meta.id, fallback, meta.imdbId)
+        ids.firstNotNullOfOrNull(::extractImdbId)?.let { return it }
+        return ids.filterNotNull().firstNotNullOfOrNull { id ->
+            catalogueId.matchEntire(id.trim())?.let { match ->
+                "${match.groupValues[1].lowercase()}:${match.groupValues[2]}"
+            }
+        }
+    }
+
     fun shouldFetchForMeta(
         meta: MetaDetails,
         fallbackItemId: String,
@@ -34,7 +46,7 @@ object MdbListMetadataService {
     ): Boolean {
         if (!settings.isActive) return false
         if (settings.enabledProvidersInPriorityOrder().isEmpty()) return false
-        return extractImdbId(meta.id) != null || extractImdbId(fallbackItemId) != null || extractImdbId(meta.imdbId) != null
+        return mediaId(meta, fallbackItemId) != null
     }
 
     suspend fun enrichMeta(
@@ -47,15 +59,13 @@ object MdbListMetadataService {
         }
         val credential = settings.credential ?: return meta.copy(externalRatings = emptyList())
 
-        val imdbId = extractImdbId(meta.id)
-            ?: extractImdbId(fallbackItemId)
-            ?: extractImdbId(meta.imdbId)
+        val id = mediaId(meta, fallbackItemId)
             ?: return meta.copy(externalRatings = emptyList())
-        val mediaType = toMdbListMediaType(meta.type)
+        val mediaType = if (id.startsWith("mal:")) "any" else toMdbListMediaType(meta.type)
         val enabledProviders = settings.enabledProvidersInPriorityOrder()
 
         val ratings = repository.getRatings(
-            imdbId = imdbId,
+            imdbId = id,
             mediaType = mediaType,
             credential = credential,
             providers = enabledProviders,

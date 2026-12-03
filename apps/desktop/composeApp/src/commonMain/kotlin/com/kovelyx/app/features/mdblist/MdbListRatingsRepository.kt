@@ -71,7 +71,9 @@ internal class MdbListRatingsRepository(
             batchScheduled = false
             pending.toList().also { pending.clear() }
         }
-        requests.groupBy { (key, _) -> key.mediaType to key.credential }.values.forEach { group ->
+        val (individual, batchable) = requests.partition { (key, _) -> ':' in key.imdbId }
+        individual.forEach { fetchBatch(listOf(it)) }
+        batchable.groupBy { (key, _) -> key.mediaType to key.credential }.values.forEach { group ->
             group.chunked(MAX_BATCH_SIZE).forEach { fetchBatch(it) }
         }
     }

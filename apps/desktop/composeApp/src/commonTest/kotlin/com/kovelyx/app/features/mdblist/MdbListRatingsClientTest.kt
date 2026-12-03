@@ -22,6 +22,20 @@ class MdbListRatingsClientTest {
     )
 
     @Test
+    fun catalogueIdsUseTheirOwnNamespace() = runTest {
+        harness.connected()
+        val credential = requireNotNull(settings().credential)
+        for ((type, id) in listOf("movie" to "tmdb:42", "show" to "tvdb:25", "any" to "mal:31")) {
+            harness.reply(body = METADATA)
+            client.getMedia(type, id, credential)
+        }
+        assertEquals(
+            listOf("/tmdb/movie/42/", "/tvdb/show/25/", "/mal/any/31/"),
+            harness.engine.requests.map { it.path },
+        )
+    }
+
+    @Test
     fun connectedAccountFetchesRatingsAndMetadataWithoutAnApiKey() = runTest {
         harness.connected()
         val credential = requireNotNull(settings().credential)
