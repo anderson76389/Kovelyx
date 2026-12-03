@@ -10,6 +10,8 @@ import re
 import subprocess
 import tempfile
 from datetime import datetime, timezone
+import time
+import urllib.error
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,6 +25,20 @@ def run_private(command, label):
         raise RuntimeError(label + ' a échoué (sortie masquée pour protéger les données).')
 
 
+def worker_metadata(request):
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(request, timeout=25) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            status = error.code
+            error.close()
+            if status not in (429, 500, 502, 503, 504) or attempt == 2:
+                # The response and URL can contain private identifiers.
+                raise RuntimeError(f'Lecture des paramètres du Worker refusée ou indisponible (HTTP {status}).') from None
+            time.sleep(2 ** attempt)
+
+
 def main():
     account = os.environ.get('CLOUDFLARE_ACCOUNT_ID', '').strip()
     database = os.environ.get('KOVELYX_D1_DATABASE_ID', '').strip()
@@ -31,8 +47,7 @@ def main():
         raise RuntimeError('Accès Cloudflare incomplet.')
     request = urllib.request.Request('https://api.cloudflare.com/client/v4/accounts/' + account + '/workers/scripts/kovelyx-cloud/settings',
         headers={'Authorization': 'Bearer ' + token, 'User-Agent': 'Kovelyx-private-backup', 'Accept': 'application/json'})
-    with urllib.request.urlopen(request, timeout=25) as response:
-        body = json.load(response)
+    body = worker_metadata(request)
     if not body.get('success'):
         raise RuntimeError('Métadonnées du Worker non confirmées.')
     bindings = body['result'].get('bindings', [])
