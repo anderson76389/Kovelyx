@@ -1,5 +1,7 @@
 package com.kovelyx.app.features.mdblist
 
+import kotlinx.coroutines.CancellationException
+import com.kovelyx.app.features.details.EpisodeRating
 import com.kovelyx.app.features.details.MetaDetails
 
 object MdbListMetadataService {
@@ -72,6 +74,22 @@ object MdbListMetadataService {
         )
 
         return meta.copy(externalRatings = ratings)
+    }
+
+    internal suspend fun imdbEpisodes(meta: MetaDetails, fallback: String, settings: MdbListSettings): Map<Pair<Int, Int>, EpisodeRating> {
+        val credential = settings.credential ?: return emptyMap()
+        if (!settings.enabled) return emptyMap()
+        val id = mediaId(meta, fallback) ?: return emptyMap()
+        val type = if (id.startsWith("mal:")) "any" else "show"
+        return try {
+            val payload = MdbListTracker.ratings.getMedia(type, id, credential, append = "episode_ratings")
+            MdbListTracker.ratings.checkCredential(credential)
+            parseMdbListImdbEpisodes(payload)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyMap()
+        }
     }
 
     fun clearCache() {

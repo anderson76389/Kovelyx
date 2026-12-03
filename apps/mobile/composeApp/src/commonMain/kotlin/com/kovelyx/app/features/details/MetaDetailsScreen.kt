@@ -112,6 +112,7 @@ import com.kovelyx.app.features.details.components.TabletDetailBackdrop
 import com.kovelyx.app.features.details.components.TabletDetailHero
 import com.kovelyx.app.features.details.components.TrailerPlayerPopup
 import com.kovelyx.app.features.home.MetaPreview
+import com.kovelyx.app.features.mdblist.MdbListMetadataService
 import com.kovelyx.app.features.mdblist.MdbListSettingsRepository
 import com.kovelyx.app.features.library.LibraryRepository
 import com.kovelyx.app.features.library.PendingTrackingMembershipRemoval
@@ -360,6 +361,7 @@ fun MetaDetailsScreen(
         displayedMeta?.id,
         displayedMeta?.videos,
         deferredMetaWorkAllowed,
+        mdbListSettings,
         metaScreenSettingsUiState.episodeRatingsVisibility,
     ) {
         if (!metaScreenSettingsUiState.episodeRatingsVisibility.showRatings) {
@@ -374,6 +376,20 @@ fun MetaDetailsScreen(
         }
 
         val imdbId = extractImdbId(metaForRatings.id) ?: extractImdbId(id) ?: metaForRatings.imdbId
+        if (metaScreenSettingsUiState.episodeRatingsVisibility == EpisodeRatingsVisibility.IMDB_ONLY) {
+            episodeImdbRatings = emptyMap()
+            val missing = metaForRatings.videos.filter { validEpisodeRating(it.imdbRating, "IMDb") == null }
+                .mapNotNull { video -> video.season?.let { season -> video.episode?.let { season to it } } }.toSet()
+            if (missing.isNotEmpty()) {
+                val matrix = MdbListMetadataService.imdbEpisodes(metaForRatings, id, mdbListSettings)
+                episodeImdbRatings = matrix
+                if (imdbId != null && !matrix.keys.containsAll(missing)) {
+                    episodeImdbRatings = ImdbEpisodeRatingsRepository.imdbRatings(imdbId) + matrix
+                }
+            }
+            return@LaunchedEffect
+        }
+
         val tmdbId = extractTmdbId(metaForRatings.id)
             ?: extractTmdbId(id)
             ?: imdbId?.let { TmdbService.ensureTmdbId(it, "series")?.toIntOrNull() }

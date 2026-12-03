@@ -1476,6 +1476,23 @@ class MetaDetailsViewModel @Inject constructor(
             }
             try {
                 val imdbId = listOf(meta.id, itemId, meta.imdbId).firstNotNullOfOrNull(::extractImdbId)
+                if (layoutPreferenceDataStore.detailImdbRatingsVisibility.first() == com.kovelyx.tv.domain.model.DetailImdbRatingsVisibility.IMDB_ONLY) {
+                    val catalogue = addonRatings.filterValues { it.source == "IMDb" }
+                    val missing = expectedEpisodes - catalogue.keys
+                    val matrix = if (missing.isEmpty()) emptyMap() else mdbListRepository.imdbEpisodes(meta, itemId, itemType)
+                    val extra = if (imdbId != null && !matrix.keys.containsAll(missing)) {
+                        imdbEpisodeRatingsRepository.fetchFromImdbTapframe(imdbId)
+                    } else emptyMap()
+                    val scores = (extra + matrix).filterKeys { it in expectedEpisodes } + catalogue
+                    _uiState.update { state ->
+                        if (state.meta?.id != meta.id) state else state.copy(
+                            episodeImdbRatings = scores,
+                            isEpisodeRatingsLoading = false,
+                            episodeRatingsError = if (scores.isEmpty()) localizedContext.getString(R.string.ratings_unavailable) else null
+                        )
+                    }
+                    return@launch
+                }
                 val tmdbId = listOf(meta.id, itemId).firstNotNullOfOrNull { raw ->
                     raw.takeIf { it.startsWith("tmdb:", ignoreCase = true) }
                         ?.substringAfter(':')?.substringBefore(':')?.toIntOrNull()?.takeIf { it > 0 }

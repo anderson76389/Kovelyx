@@ -77,6 +77,9 @@ object ImdbEpisodeRatingsRepository {
         return deferred.await()
     }
 
+    internal suspend fun imdbRatings(imdbId: String): Map<Pair<Int, Int>, EpisodeRating> =
+        toRatingsMap(ImdbTapframeApi.getSeasonRatings(imdbId), "IMDb")
+
     fun clearCache() {
         cache.clear()
         inFlight.clear()
@@ -89,7 +92,7 @@ object ImdbEpisodeRatingsRepository {
     ): Map<Pair<Int, Int>, EpisodeRating> {
         val ratings = linkedMapOf<Pair<Int, Int>, EpisodeRating>()
         if (!imdbId.isNullOrBlank()) {
-            ratings.putAll(toRatingsMap(ImdbTapframeApi.getSeasonRatings(imdbId), "IMDb"))
+            ratings.putAll(imdbRatings(imdbId))
         }
         if (tmdbId != null && (ratings.isEmpty() || !ratings.keys.containsAll(expectedEpisodes))) {
             toRatingsMap(SeriesGraphApi.getSeasonRatings(tmdbId), "SeriesGraph").forEach { (key, value) ->

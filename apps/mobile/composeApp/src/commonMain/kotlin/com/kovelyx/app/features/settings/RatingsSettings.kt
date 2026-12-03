@@ -7,6 +7,7 @@ import com.kovelyx.app.features.details.MetaScreenSettingsRepository
 import com.kovelyx.app.features.details.MetaScreenSettingsUiState
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.layout_episode_ratings
+import nuvio.composeapp.generated.resources.source_imdb
 import nuvio.composeapp.generated.resources.layout_episode_ratings_sub
 import nuvio.composeapp.generated.resources.layout_overall_ratings
 import nuvio.composeapp.generated.resources.layout_overall_ratings_sub_off
@@ -41,6 +42,7 @@ internal fun RatingsSettings(
             Chip(
                 label = stringResource(
                     when (visibility) {
+                        EpisodeRatingsVisibility.IMDB_ONLY -> Res.string.source_imdb
                         EpisodeRatingsVisibility.SHOW_ALL -> Res.string.layout_ratings_show
                         EpisodeRatingsVisibility.HIDE_EPISODES -> Res.string.layout_ratings_hide
                         EpisodeRatingsVisibility.HIDE_UNWATCHED_EPISODES -> Res.string.layout_ratings_hide_unwatched

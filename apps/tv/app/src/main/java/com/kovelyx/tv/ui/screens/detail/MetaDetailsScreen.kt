@@ -1876,10 +1876,11 @@ private fun MetaDetailsContent(
         episodeProgressMap,
         watchedEpisodes
     ) {
-        episodeImdbRatings.filterKeys { episodeKey ->
+        episodeImdbRatings.filter { (episodeKey, rating) ->
             val isWatched = episodeProgressMap[episodeKey]?.isCompleted() == true ||
                 watchedEpisodes.contains(episodeKey)
-            detailImdbRatingsVisibility.showEpisodeRating(isWatched)
+            detailImdbRatingsVisibility.showEpisodeRating(isWatched) &&
+                (detailImdbRatingsVisibility != DetailImdbRatingsVisibility.IMDB_ONLY || rating.source == "IMDb")
         }
     }
     val showStandardOverallRatings = overallRatingsVisibility

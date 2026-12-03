@@ -32,17 +32,18 @@ internal class MdbListRatingsClient(
         mediaType: String,
         imdbId: String,
         credential: MdbListRatingsCredential,
+        append: String = "keyword",
     ): String {
         val namespace = imdbId.substringBefore(':', "imdb")
         val id = imdbId.substringAfter(':')
         val path = "/$namespace/$mediaType/$id/"
         return when (credential) {
             is MdbListRatingsCredential.ApiKey -> getText(
-                "https://api.mdblist.com${path}?apikey=${credential.value.encodeURLParameter()}&append_to_response=keyword"
+                "https://api.mdblist.com${path}?apikey=${credential.value.encodeURLParameter()}&append_to_response=${append.encodeURLParameter()}"
             )
             is MdbListRatingsCredential.Account -> accountApi.get(
                 path,
-                query = mapOf("append_to_response" to "keyword"),
+                query = mapOf("append_to_response" to append),
                 scope = credential.scope,
             ).body
         }
