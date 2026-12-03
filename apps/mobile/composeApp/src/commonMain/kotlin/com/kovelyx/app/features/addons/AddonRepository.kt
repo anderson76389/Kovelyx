@@ -407,7 +407,9 @@ object AddonRepository {
             CloudflareAccountClient.currentSession?.let { account ->
                 val key = "${account.userId}.local-addon-edit.$currentProfileId"
                 synchronized(localOutboxLock) {
-                    SyncClientIdentityStorage.saveCloudflareAddons(key, kotlin.random.Random.nextLong().toString())
+                    val profile = ProfileRepository.state.value.profiles.singleOrNull { it.profileIndex == currentProfileId }
+                    val token = kotlin.random.Random.nextLong().toString()
+                    SyncClientIdentityStorage.saveCloudflareAddons(key, profile?.id?.takeIf { it.matches(Regex("[a-fA-F0-9-]{36}")) }?.let { "$it:$token" } ?: token)
                 }
             }
             requestCloudAddonSync()
@@ -437,7 +439,7 @@ object AddonRepository {
         var expected = captured
         val pendingKey = "${account.userId}.local-addon-edit.$effectiveId"
         val pending = synchronized(localOutboxLock) { SyncClientIdentityStorage.loadCloudflareAddons(pendingKey).orEmpty() }
-        if (pending.isNotEmpty()) cloudEngine.edited("${account.userId}.$uuid", captured)
+        if (pending.isNotEmpty() && (':' !in pending || pending.substringBefore(':') == uuid)) cloudEngine.edited("${account.userId}.$uuid", captured)
         fun valid() = CloudflareAccountClient.currentSession?.userId == account.userId &&
             ProfileRepository.activeProfileId == activeId && currentProfileId == effectiveId &&
             resolveEffectiveProfileId(activeId) == effectiveId &&

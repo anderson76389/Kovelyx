@@ -40,11 +40,15 @@ class AddonSyncService @Inject constructor(
         val owner = CloudflareTvAccountClient.account?.id ?: return
         val activeId = profileManager.activeProfileId.value
         val effectiveId = if (profileManager.activeProfile?.usesPrimaryAddons == true) 1 else activeId
+        val profile = profileManager.profiles.value.singleOrNull { it.id == effectiveId } ?: return
         // The snapshot call also makes local default migration durable before a queued push.
         addonPreferences.cloudSnapshot(effectiveId)
-        if (CloudflareTvAccountClient.account?.id != owner || profileManager.activeProfileId.value != activeId) return
+        if (CloudflareTvAccountClient.account?.id != owner || profileManager.activeProfileId.value != activeId ||
+            profileManager.profiles.value.singleOrNull { it.id == effectiveId }?.cloudProfileId != profile.cloudProfileId) return
         synchronized(localOutboxLock) {
-            cloudStore.edit().putString("$owner.local-addon-edit.$effectiveId", java.util.UUID.randomUUID().toString()).apply()
+            val token = java.util.UUID.randomUUID().toString()
+            val marker = profile.cloudProfileId?.let { "$it:$token" } ?: token
+            cloudStore.edit().putString("$owner.local-addon-edit.$effectiveId", marker).apply()
         }
     }
 
@@ -72,7 +76,7 @@ class AddonSyncService @Inject constructor(
         var expected = captured
         val pendingKey = "${account.id}.local-addon-edit.$effectiveId"
         val pending = synchronized(localOutboxLock) { cloudStore.getString(pendingKey, "").orEmpty() }
-        if (pending.isNotEmpty()) cloudEngine.edited("${account.id}.$uuid", captured)
+        if (pending.isNotEmpty() && (':' !in pending || pending.substringBefore(':') == uuid)) cloudEngine.edited("${account.id}.$uuid", captured)
         val row = (if (uuid == knownProfileId && knownRows != null) knownRows else CloudflareTvAccountClient.syncRows(uuid)).firstOrNull {
             it.optString("category") == "addons" && it.optString("itemKey") == "installed"
         }

@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -113,7 +114,7 @@ object ProfileSettingsSync {
 
     suspend fun pushCurrentProfileToRemote(): Boolean {
         if (!com.kovelyx.app.core.cloud.CloudflareAccountClient.enabled) return false
-        com.kovelyx.app.core.cloud.CloudflareVisualSettingsSync.edited()
+        withContext(Dispatchers.Main.immediate) { com.kovelyx.app.core.cloud.CloudflareVisualSettingsSync.edited() }
         return true
     }
 
@@ -147,7 +148,7 @@ object ProfileSettingsSync {
             combine(signatureFlows) { currentObservedStateSignature() }
                 .distinctUntilChanged()
                 .drop(1)
-                .onEach { if (com.kovelyx.app.core.cloud.CloudflareAccountClient.enabled) com.kovelyx.app.core.cloud.CloudflareVisualSettingsSync.edited() }
+                .onEach { if (com.kovelyx.app.core.cloud.CloudflareAccountClient.enabled) withContext(Dispatchers.Main.immediate) { com.kovelyx.app.core.cloud.CloudflareVisualSettingsSync.edited() } }
                 .debounce(PUSH_DEBOUNCE_MS)
                 .collect { signature ->
                     val authState = AuthRepository.state.value

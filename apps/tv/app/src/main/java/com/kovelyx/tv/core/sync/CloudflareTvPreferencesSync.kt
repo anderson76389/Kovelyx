@@ -95,7 +95,11 @@ class CloudflareTvPreferencesSync @Inject constructor(
         var ready = true
         for (feature in features) {
             suspend fun snapshot() = if (feature == pluginFeature) pluginSnapshot() else theme(factory.get(pid, "theme_settings").data.first())
-            val row = preferenceRow(rows, feature)
+            val fullRow = preferenceRow(rows, feature)
+            val themeKeys = setOf("selected_theme", "custom_theme_colors", "amoled_enabled")
+            val row = if (feature == "visual_theme_v1") fullRow?.let {
+                it.copy(payload = JsonObject(it.payload.filterKeys(themeKeys::contains)))
+            } else fullRow
             val done = engine.synchronize(owner, uuid, feature, row, current = { check(current()); snapshot() },
                 apply = { expected, next ->
                     check(current())
@@ -137,7 +141,7 @@ class CloudflareTvPreferencesSync @Inject constructor(
                 }, publish = { value, revision ->
                     check(current())
                     // Retain mobile-only theme fields when this TV changes its common theme.
-                    val payload = if (feature == "visual_theme_v1") JsonObject((row?.payload.orEmpty() - setOf("selected_theme", "custom_theme_colors", "amoled_enabled")) + value) else value
+                    val payload = if (feature == "visual_theme_v1") JsonObject((fullRow?.payload.orEmpty() - themeKeys) + value) else value
                     CloudflareTvAccountClient.writeSync(uuid, "profile_settings", feature, JSONObject(payload.toString()), revision)
                 }, isCurrent = ::current)
             if (!done) ready = false
