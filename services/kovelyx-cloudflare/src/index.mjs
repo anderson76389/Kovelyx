@@ -158,6 +158,18 @@ async function handleSync(request, env, user, url) {
     const filtered=kind!==null || hash!==null;
     if(filtered && (!catalogueKinds.has(kind)|| !/^[a-f0-9]{64}$/.test(hash||'')))
       return jsonResponse({error:'Version de catalogue invalide'},400);
+    if (!filtered && url.searchParams.get("mode") === "collection-settings") {
+      const result = await env.DB.prepare(
+        "SELECT category,item_key AS itemKey,payload,revision,deleted,updated_at AS updatedAt " +
+        "FROM kv_sync WHERE owner_id=? AND profile_id=? AND (category,item_key) IN " +
+        "(('preferences','catalogue_collections'),('profile_settings','visual_custom_poster_v1')) " +
+        "ORDER BY category,item_key LIMIT ? OFFSET ?"
+      ).bind(user.id,profileId,limit+1,offset).all();
+      const rows = result.results || [];
+      const partial = rows.length > limit;
+      return jsonResponse({items:rows.slice(0,limit).map(row=>({...row,payload:JSON.parse(row.payload),deleted:row.deleted===1})),
+        limit,offset,nextOffset:partial ? offset+limit : null,partial});
+    }
     if (!filtered && url.searchParams.has("profileCursor")) {
       const cursor = decodeProfileCursor(url.searchParams.get("profileCursor"));
       if (!cursor) return jsonResponse({error:"Curseur de profil invalide"},400);
