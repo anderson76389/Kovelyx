@@ -43,6 +43,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kovelyx.app.core.ui.KovelyxAsyncImage as AsyncImage
 import com.kovelyx.app.core.auth.AuthRepository
 import com.kovelyx.app.core.auth.AuthState
+import com.kovelyx.app.core.cloud.CloudflareAccountClient
+import com.kovelyx.app.features.settings.AccountProfileSharingCard
 import com.kovelyx.app.core.ui.KovelyxInputField
 import com.kovelyx.app.core.ui.KovelyxPrimaryButton
 import com.kovelyx.app.core.ui.KovelyxScreen
@@ -81,6 +83,7 @@ fun ProfileEditScreen(
     var selectedBackgroundUrl by rememberSaveable { mutableStateOf(currentProfile?.profileBackgroundUrl) }
     var usesPrimaryAddons by rememberSaveable { mutableStateOf(currentProfile?.usesPrimaryAddons ?: false) }
     var isSaving by remember { mutableStateOf(false) }
+    var showContentCopy by remember(currentProfile?.id, profileState.activeProfile?.id) { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showPinSetup by remember { mutableStateOf(false) }
     var showPinClear by remember { mutableStateOf(false) }
@@ -305,6 +308,22 @@ fun ProfileEditScreen(
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium,
                 )
+            }
+        }
+
+        if (currentProfile != null && currentProfile.id.length == 36 &&
+            profileState.activeProfile?.id?.length == 36 && CloudflareAccountClient.currentSession != null) {
+            item(key = "copy-profile-content-" + currentProfile.id) {
+                if (showContentCopy) {
+                    AccountProfileSharingCard(
+                        recipientId = currentProfile.id.takeUnless { it == profileState.activeProfile?.id },
+                    )
+                } else {
+                    KovelyxPrimaryButton(
+                        text = "Copier les extensions et les catalogues",
+                        onClick = { showContentCopy = true },
+                    )
+                }
             }
         }
 

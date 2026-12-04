@@ -9,6 +9,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.kovelyx.tv.core.auth.CloudflareTvAccountClient
+import com.kovelyx.tv.ui.components.KovelyxDialog
+import com.kovelyx.tv.ui.screens.account.AccountProfileSharingTv
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -28,6 +36,7 @@ internal fun ProfileSettingsContent(
     val preference by viewModel.startupPreference.collectAsStateWithLifecycle()
     val profiles by viewModel.profiles.collectAsStateWithLifecycle()
     val activeId by viewModel.activeProfileId.collectAsStateWithLifecycle()
+    var showSharing by remember { mutableStateOf(false) }
     val fixed = preference?.fixedKey != null
     val activeName = profiles.firstOrNull { it.id == activeId }?.name.orEmpty()
     Column(
@@ -60,6 +69,20 @@ internal fun ProfileSettingsContent(
                 subtitle = null,
                 onClick = { viewModel.setRememberLastProfileEnabled(preference?.rememberLast != true) },
             )
+            if (CloudflareTvAccountClient.account != null) {
+                SettingsActionRow(
+                    title = "Copier les extensions et les catalogues",
+                    subtitle = null,
+                    onClick = { showSharing = true },
+                )
+            }
+        }
+    }
+    if (showSharing) {
+        KovelyxDialog(onDismiss = { showSharing = false }, title = "Copie entre profils") {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                AccountProfileSharingTv()
+            }
         }
     }
 }
