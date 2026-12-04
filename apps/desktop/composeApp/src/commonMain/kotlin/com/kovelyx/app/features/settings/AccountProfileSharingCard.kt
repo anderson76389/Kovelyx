@@ -17,38 +17,41 @@ import kotlinx.coroutines.launch
 
 /** Cloud share: manual and opt-in; never copy library, playback, PINs or images. */
 @Composable
-internal fun AccountProfileSharingCard() {
+internal fun AccountProfileSharingCard(recipientId: String? = null) {
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val account = CloudflareAccountClient.currentSession
     val source = profileState.activeProfile?.id?.takeIf { it.length == 36 }
     val sourceName = profileState.activeProfile?.name.orEmpty()
     val scope = rememberCoroutineScope()
-    var profiles by remember(account?.userId, source) {
+    var profiles by remember(account?.userId, source, recipientId) {
         mutableStateOf<List<CloudflareProfileSharing.CloudProfile>>(emptyList())
     }
-    var selected by remember(account?.userId, source) { mutableStateOf(setOf<String>()) }
-    var includeExtensions by remember(account?.userId, source) { mutableStateOf(true) }
-    var includeCatalogues by remember(account?.userId, source) { mutableStateOf(true) }
-    var loading by remember(account?.userId, source) { mutableStateOf(false) }
-    var running by remember(account?.userId, source) { mutableStateOf(false) }
-    var confirmation by remember(account?.userId, source) { mutableStateOf(false) }
-    var feedback by remember(account?.userId, source) { mutableStateOf<String?>(null) }
-    var failed by remember(account?.userId, source) { mutableStateOf(false) }
+    var selected by remember(account?.userId, source, recipientId) { mutableStateOf(setOf<String>()) }
+    var includeExtensions by remember(account?.userId, source, recipientId) { mutableStateOf(true) }
+    var includeCatalogues by remember(account?.userId, source, recipientId) { mutableStateOf(true) }
+    var loading by remember(account?.userId, source, recipientId) { mutableStateOf(false) }
+    var running by remember(account?.userId, source, recipientId) { mutableStateOf(false) }
+    var confirmation by remember(account?.userId, source, recipientId) { mutableStateOf(false) }
+    var feedback by remember(account?.userId, source, recipientId) { mutableStateOf<String?>(null) }
+    var failed by remember(account?.userId, source, recipientId) { mutableStateOf(false) }
 
-    LaunchedEffect(account?.userId, source) {
+    LaunchedEffect(account?.userId, source, recipientId) {
         profiles = emptyList()
         selected = emptySet()
         if (account == null || source == null) return@LaunchedEffect
         loading = true
         try {
-            profiles = CloudflareProfileSharing.profiles().filter { it.id != source }
+            profiles = CloudflareProfileSharing.profiles().filter {
+                it.id != source && (recipientId == null || it.id == recipientId)
+            }
+            if (recipientId != null) selected = profiles.map { it.id }.toSet()
         } catch (error: Exception) {
             feedback = error.message ?: "Profils Cloudflare indisponibles"
             failed = true
         } finally { loading = false }
     }
     KovelyxSurfaceCard {
-        Text("Synchroniser avec d'autres profils", style = MaterialTheme.typography.titleMedium,
+        Text("Copier les extensions et les catalogues", style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(8.dp))
         Text("Copiez depuis « $sourceName » les extensions et les catalogues externes, " +
@@ -64,10 +67,10 @@ internal fun AccountProfileSharingCard() {
         } else if (profiles.isEmpty()) {
             Text("Aucun autre profil Cloudflare disponible.")
         } else {
-            Text("Profils destinataires", fontWeight = FontWeight.Medium)
+            Text(if (recipientId == null) "Profils destinataires" else "Profil destinataire", fontWeight = FontWeight.Medium)
             for (profile in profiles) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = profile.id in selected,
+                    if (recipientId == null) Checkbox(checked = profile.id in selected,
                         onCheckedChange = { checked ->
                             selected = if (checked) selected + profile.id else selected - profile.id
                             feedback = null
