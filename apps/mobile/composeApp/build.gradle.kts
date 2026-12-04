@@ -6,6 +6,7 @@ import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.testing.Test
 import org.gradle.api.tasks.TaskAction
 import org.gradle.process.CommandLineArgumentProvider
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -331,6 +332,13 @@ val generateRuntimeConfigs = tasks.register<GenerateRuntimeConfigsTask>("generat
             else -> "production"
         }
     )
+}
+
+// Robolectric resolves Android runtimes inside the test JVM, outside Gradle repositories.
+tasks.withType<Test>().matching { it.name == "testAndroidHostTest" }.configureEach {
+    val repository = providers.systemProperty("robolectric.dependency.repo.url")
+        .orElse("https://maven-central.storage-download.googleapis.com/maven2")
+    systemProperty("robolectric.dependency.repo.url", repository.get())
 }
 
 tasks.withType<KotlinCompilationTask<*>>().configureEach {
