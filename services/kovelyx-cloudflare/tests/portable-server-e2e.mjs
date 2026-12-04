@@ -110,6 +110,11 @@ test("portable Better Auth and profile sync survive restart",{timeout:90000},asy
     assert.equal((await call("/v1/catalogue-manifest","POST",{
       profileId,kind:"collections",sha256:sha,parts:1,
       utf8Bytes:Buffer.byteLength(snapshot),revision:0},token)).status,201);
+    const settings=await call("/v1/sync?profileId="+profileId+"&mode=collection-settings","GET",null,tvToken);
+    assert.equal(settings.status,200);
+    assert.deepEqual(settings.data.items.map(row=>row.itemKey),["catalogue_collections"]);
+    assert.equal(settings.data.items[0].payload.sha256,sha);
+    assert.equal(settings.data.nextOffset,null);
     const catalog=await call("/v1/sync?profileId="+profileId+
       "&snapshotKind=collections&snapshotHash="+sha,"GET",null,tvToken);
     assert.equal(catalog.status,200);
