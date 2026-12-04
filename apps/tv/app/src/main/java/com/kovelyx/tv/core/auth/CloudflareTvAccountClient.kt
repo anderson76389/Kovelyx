@@ -278,12 +278,14 @@ internal object CloudflareTvAccountClient {
             val changed = mutableListOf<JSONObject>()
             val all = mutableListOf<JSONObject>()
             var offset = 0
+            var profileCursor = if (snapshotKind == null) "start" else ""
             var resetOnce = false
             while (true) {
                 val query = if (delta) "&mode=delta&since=$cursor" else ""
+                val cursorQuery = if (profileCursor.isEmpty()) "" else "&profileCursor=$profileCursor"
                 val request = Request.Builder()
                     .url(BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/') +
-                        "/v1/sync?profileId=$profileId&offset=$offset&limit=25$catalogueQuery$query")
+                        "/v1/sync?profileId=$profileId&offset=$offset&limit=25$catalogueQuery$query$cursorQuery")
                     .header("Authorization", "Bearer ${active.bearerToken}").get().build()
                 val page = client.newCall(request).execute().use { response ->
                     check(response.isSuccessful && account == active) {
@@ -346,6 +348,8 @@ internal object CloudflareTvAccountClient {
                 val next = if (page.isNull("nextOffset")) -1 else page.getInt("nextOffset")
                 if (next == -1) return@withLock all
                 check(next == offset + 25 && rows.size == 25 && all.size <= 100000) { "Pagination Cloudflare invalide" }
+                profileCursor = page.optString("nextCursor", "")
+                check(profileCursor.isEmpty() || profileCursor.matches(Regex("[0-7]-(?:[0-9a-f]{2}){1,800}"))) { "Curseur de profil invalide" }
                 offset = next
             }
             @Suppress("UNREACHABLE_CODE")

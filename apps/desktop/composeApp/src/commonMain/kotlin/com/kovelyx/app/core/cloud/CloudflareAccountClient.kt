@@ -10,6 +10,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.intOrNull
@@ -315,11 +316,13 @@ object CloudflareAccountClient {
         val changed = mutableListOf<JsonObject>()
         val all = mutableListOf<JsonObject>()
         var offset = 0
+        var profileCursor = if (snapshotKind == null) "start" else ""
         var resetOnce = false
         while (true) {
             val query = if (delta) "&mode=delta&since=$cursor" else ""
+            val cursorQuery = if (profileCursor.isEmpty()) "" else "&profileCursor=$profileCursor"
             val response = httpRequestRaw(
-                method = "GET", url = base() + "/v1/sync?profileId=$profileId&offset=$offset&limit=25$catalogueQuery$query",
+                method = "GET", url = base() + "/v1/sync?profileId=$profileId&offset=$offset&limit=25$catalogueQuery$query$cursorQuery",
                 headers = mapOf("Authorization" to "Bearer ${active.bearerToken}"),
                 body = "", followRedirects = false, maxResponseBodyBytes = 1048576
             )
@@ -381,6 +384,8 @@ object CloudflareAccountClient {
             val next = page["nextOffset"]?.jsonPrimitive?.intOrNull
             if (next == null) return@withLock all
             check(next == offset + 25 && rows.size == 25 && all.size <= 100000) { "Kovelyx Cloud : pagination invalide" }
+            profileCursor = page["nextCursor"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            check(profileCursor.isEmpty() || profileCursor.matches(Regex("[0-7]-(?:[0-9a-f]{2}){1,800}"))) { "Curseur de profil invalide" }
             offset = next
         }
         @Suppress("UNREACHABLE_CODE")
