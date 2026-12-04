@@ -1,3 +1,4 @@
+import {decodeProfileCursor, readProfilePage} from "./profile-pages.mjs";
 import {handleProfileMedia,MAX_PROFILE_MEDIA_BYTES} from "./profile-media.mjs";
 import {handleProfilePin} from "./profile-pin.mjs";
 import {handleCatalogueManifest,handleCatalogueChunk,catalogueKinds,cataloguePrefix} from "./catalogue-sync.mjs";
@@ -114,29 +115,37 @@ async function handleSync(request, env, user, url) {
           url.searchParams.has("snapshotKind") || url.searchParams.has("snapshotHash"))
         return jsonResponse({error:"Curseur delta invalide"},400);
       const since = Number(raw);
-      const result = await env.DB.prepare(
-        "SELECT category,item_key AS itemKey,payload,revision,deleted,updated_at AS updatedAt,sync_seq AS syncSeq "+
-        "FROM kv_sync WHERE owner_id=? AND profile_id=? AND sync_seq>? "+
-        "AND category<>'catalogues' ORDER BY sync_seq LIMIT 26"
-      ).bind(user.id,profileId,since).all();
-      const rows = result.results || [];
-      // A restored database can have an older cursor. Force a full snapshot
-      // instead of leaving the client permanently above the current high-water.
-      if (!rows.length && since > 0) {
-        const high = await env.DB.prepare(
-          "SELECT COALESCE(MAX(sync_seq),0) AS seq FROM kv_sync WHERE owner_id=? AND profile_id=?"
-        ).bind(user.id,profileId).first();
-        if (Number(high?.seq || 0) < since)
-          return jsonResponse({syncVersion:1,items:[],nextSince:0,partial:false,reset:true});
+      let result;
+      try {
+        result = await env.DB.prepare(
+          "SELECT category,item_key AS itemKey,payload,revision,deleted,updated_at AS updatedAt,sync_seq AS syncSeq "+
+          "FROM kv_sync WHERE owner_id=? AND profile_id=? AND sync_seq>? "+
+          "AND category<>'catalogues' ORDER BY sync_seq LIMIT 26"
+        ).bind(user.id,profileId,since).all();
+      } catch (error) {
+        // Existing databases may still run the schema before migration 0006.
+        if (![error?.message, error?.cause?.message].some(message => /no such column: (?:kv_sync\.)?sync_seq\b/i.test(message))) throw error;
       }
-      const items = rows.slice(0,25).map(row => ({
-        ...row,payload:JSON.parse(row.payload),deleted:row.deleted===1
-      }));
-      return jsonResponse({
-        syncVersion:1,items,
-        nextSince:items.length ? items[items.length-1].syncSeq : since,
-        partial:rows.length>25
-      });
+      if (result) {
+        const rows = result.results || [];
+        // A restored database can have an older cursor. Force a full snapshot
+        // instead of leaving the client permanently above the current high-water.
+        if (!rows.length && since > 0) {
+          const high = await env.DB.prepare(
+            "SELECT COALESCE(MAX(sync_seq),0) AS seq FROM kv_sync WHERE owner_id=? AND profile_id=?"
+          ).bind(user.id,profileId).first();
+          if (Number(high?.seq || 0) < since)
+            return jsonResponse({syncVersion:1,items:[],nextSince:0,partial:false,reset:true});
+        }
+        const items = rows.slice(0,25).map(row => ({
+          ...row,payload:JSON.parse(row.payload),deleted:row.deleted===1
+        }));
+        return jsonResponse({
+          syncVersion:1,items,
+          nextSince:items.length ? items[items.length-1].syncSeq : since,
+          partial:rows.length>25
+        });
+      }
     }
     const requestedOffset = url.searchParams.get("offset") || "0";
     if (!validSyncOffset(requestedOffset)) return jsonResponse({error:"Curseur invalide"},400);
@@ -149,6 +158,15 @@ async function handleSync(request, env, user, url) {
     const filtered=kind!==null || hash!==null;
     if(filtered && (!catalogueKinds.has(kind)|| !/^[a-f0-9]{64}$/.test(hash||'')))
       return jsonResponse({error:'Version de catalogue invalide'},400);
+    if (!filtered && url.searchParams.has("profileCursor")) {
+      const cursor = decodeProfileCursor(url.searchParams.get("profileCursor"));
+      if (!cursor) return jsonResponse({error:"Curseur de profil invalide"},400);
+      const {rows, nextCursor} = await readProfilePage(env.DB, user.id, profileId, cursor, limit);
+      return jsonResponse({
+        items: rows.map(row => ({...row, payload: JSON.parse(row.payload), deleted: row.deleted === 1})),
+        limit, offset, nextCursor, nextOffset: nextCursor ? offset + limit : null, partial: !!nextCursor
+      });
+    }
     const condition=filtered ? " AND category='catalogues' AND deleted=0 AND item_key>=? AND item_key<?" :
       " AND category IN ('addons','favorites','library','plugins','preferences','profile_settings','watch_progress','watched_items')";
     // 25 x 32 KiB fits under the native clients' 1 MiB response ceiling.
@@ -275,10 +293,10 @@ async function productionReadiness(env) {
     const pins=await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='kv_profile_pins'").first();
     if(!pins)return unavailable();
     const cursor = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_kv_sync_cursor'").first();
-    if (!cursor) return unavailable();
+    if (!cursor && /\bsync_seq\b/i.test(sync.sql)) return unavailable();
     return jsonResponse({
       service:"Kovelyx Cloud",provider:env.KOVELYX_PROVIDER || "Cloudflare D1",
-      status:"ok",schema:"0004_profile_media_gifs",maxProfileMediaBytes:MAX_PROFILE_MEDIA_BYTES,catalogueSnapshotSchema:1,profilePinSchema:1,syncDeltaSchema:1
+      status:"ok",schema:"0004_profile_media_gifs",maxProfileMediaBytes:MAX_PROFILE_MEDIA_BYTES,catalogueSnapshotSchema:1,profilePinSchema:1,syncDeltaSchema:cursor ? 1 : 0
     });
   } catch {
     return unavailable();

@@ -809,6 +809,34 @@ try {
   console.log("PASS: 3 comptes distincts, 6 sessions, "+(rounds*3)+" écritures de progression, "+
     (rounds*3)+" lectures delta à une seule ligne, isolation et lectures à vide; D1 LOCAL uniquement");
 
+  // Recreate the pre-0006 schema on this disposable local DB.
+  cli(["d1","execute","DB","--local","--persist-to",testDir,"--command",
+    "DROP TRIGGER kv_sync_cursor_insert; DROP TRIGGER kv_sync_cursor_update; DROP INDEX idx_kv_sync_cursor; ALTER TABLE kv_sync DROP COLUMN sync_seq;"]);
+  assert.equal((await req("/ready")).data?.syncDeltaSchema,0);
+  const oldSchemaPath="/v1/sync?profileId="+profileId+"&limit=25";
+  async function snapshotPages(firstQuery, useCursor) {
+    const rows=[];
+    let query=firstQuery;
+    for (let pageNumber=0; pageNumber<1000; pageNumber++) {
+      const page=await req(oldSchemaPath+query,"GET",null,alice.token);
+      assert.equal(page.status,200);
+      rows.push(...page.data.items);
+      if (page.data.nextOffset===null) return rows;
+      query="&offset="+page.data.nextOffset;
+      if (useCursor) {
+        assert.match(page.data.nextCursor,/^[0-7]-[0-9a-f]+$/);
+        query+="&profileCursor="+page.data.nextCursor;
+      }
+    }
+    assert.fail("Snapshot did not terminate");
+  }
+  const expected=await snapshotPages("",false);
+  assert.ok(expected.length>25);
+  assert.deepEqual(await snapshotPages("&mode=delta&since=0&profileCursor=start",true),expected);
+  assert.deepEqual(await snapshotPages("&mode=delta&since=123",false),expected);
+  assert.equal((await req(oldSchemaPath+"&profileCursor=8-ff","GET",null,alice.token)).status,400);
+  assert.equal((await req(oldSchemaPath+"&profileCursor=start","GET",null,bob.token)).status,404);
+
   const signedOut=await req("/api/auth/sign-out","POST",{},alice.token);
   assert.ok(signedOut.status>=200&&signedOut.status<300);
   assert.equal((await req("/v1/me","GET",null,alice.token)).status,401,
