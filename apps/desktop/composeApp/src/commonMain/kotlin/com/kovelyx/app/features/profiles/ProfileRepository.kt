@@ -660,6 +660,19 @@ object ProfileRepository {
         return flags[profile.id]
     }
 
+    internal fun currentProfileIdentity(profile: NuvioProfile): NuvioProfile? =
+        _state.value.profiles.singleOrNull {
+            it.profileIndex == profile.profileIndex && it.id == profile.id && it.userId == profile.userId
+        }
+
+    suspend fun verifyPin(profile: NuvioProfile, pin: String): PinVerifyResult {
+        val account = AuthRepository.state.value
+        if (currentProfileIdentity(profile) == null) return PinVerifyResult(unlocked = false)
+        val result = verifyPin(profile.profileIndex, pin)
+        return if (AuthRepository.state.value == account && currentProfileIdentity(profile) != null) result
+        else PinVerifyResult(unlocked = false)
+    }
+
     suspend fun verifyPin(profileIndex: Int, pin: String): PinVerifyResult {
         if (CloudflareAccountClient.enabled) {
             val uuid = _state.value.profiles.firstOrNull { it.profileIndex == profileIndex }?.id.orEmpty()
