@@ -642,23 +642,47 @@ try {
   const websiteProfileId=websiteProfile.data.profile.id;
   const origin="https://anderson76389.github.io";
   const siteNodes=new Map();
+  // Minimal DOM for the published script's actual generated dialog. Do not
+  // invent elements on lookup: missing real markup must still fail the test.
   class FakeElement {
     constructor(tag="div") { this.tagName=tag;this.children=[];this.value="";this.textContent="";
-      this.disabled=false;this.hidden=true;this.dataset={};this.handlers={}; }
+      this.disabled=false;this.hidden=false;this.checked=false;this.dataset={};this.handlers={}; }
     setAttribute() {}
     addEventListener(event,handler) {this.handlers[event]=handler;}
     focus() {}
     replaceChildren() {this.children=[];this.value="";}
     appendChild(child) {
       this.children.push(child);
+      if(child.id) registerNode(child);
       if(this.tagName==="select" && this.children.length===1)this.value=child.value;
       return child;
     }
+    set innerHTML(markup) {
+      // The production dialog uses static HTML with quoted attributes. Keep
+      // this deliberately small adapter scoped to that markup (not a browser).
+      for(const match of markup.matchAll(/<([a-z][\w-]*)\b([^<>]*)>/gi)) {
+        const [,tag,attributes]=match;
+        const id=attributes.match(/(?:^|\s)id\s*=\s*["']([^"']+)["']/i)?.[1];
+        if(!id)continue;
+        const child=new FakeElement(tag.toLowerCase());
+        child.id=id;
+        child.hidden=/(?:^|\s)hidden(?:\s|=|$)/i.test(attributes);
+        child.checked=/(?:^|\s)checked(?:\s|=|$)/i.test(attributes);
+        child.disabled=/(?:^|\s)disabled(?:\s|=|$)/i.test(attributes);
+        if(child.tagName==="select") {
+          const content=markup.slice(match.index+match[0].length).split(/<\/select\s*>/i,1)[0];
+          const options=[...content.matchAll(/<option\b([^<>]*)>/gi)];
+          const first=options.find(option=>/(?:^|\s)selected(?:\s|=|$)/i.test(option[1]))||options[0];
+          child.value=first?.[1].match(/(?:^|\s)value\s*=\s*["']([^"']*)["']/i)?.[1]||"";
+        }
+        this.appendChild(child);
+      }
+    }
   }
-  for(const name of ["account","login","reload","profile","mode","status","cancel","send"])
-    siteNodes.set("mc-kovelyx-cloud-"+name,new FakeElement(
-      ["profile","mode"].includes(name)?"select":"div"));
-  siteNodes.get("mc-kovelyx-cloud-mode").value="merge";
+  function registerNode(node) {
+    assert.ok(!siteNodes.has(node.id),"Identifiant du dialogue Ma-Collection en double : "+node.id);
+    siteNodes.set(node.id,node);
+  }
   const fakeDocument={
     getElementById:id=>siteNodes.get(id)||null,
     createElement:tag=>new FakeElement(tag),
@@ -692,18 +716,26 @@ try {
   },{timeout:3000,filename:"Ma-Collection-deployed/kovelyx-cloud-push.js"});
   const sitePush=websiteApp.MaCollectionCloudPush;
   assert.equal(typeof sitePush?.publish,"function","Vraie fonctionnalité Push publiée sur GitHub Pages");
+  for(const id of ["profile","mode","status","send","launch","comparison","poster-provider"])
+    assert.ok(siteNodes.has("mc-kovelyx-cloud-"+id),"Élément du vrai dialogue publié manquant : "+id);
+  assert.equal(siteNodes.get("mc-kovelyx-cloud-mode").value,"merge","La fusion sans perte doit rester le choix par défaut");
+  assert.equal(siteNodes.get("mc-kovelyx-cloud-poster-provider").value,"keep","Ne pas modifier les affiches sans choix explicite");
+  assert.equal(siteNodes.get("mc-kovelyx-cloud-launch").hidden,true,"Ne pas proposer le lancement avant publication");
   const websiteCategory=(folders)=>[{
     ...liveCategory, folders:folders.map(folder=>structuredClone(folder))
   }];
   async function publishWebsite(folders) {
     websiteApp.MaCollectionKovelyx.buildExport=async()=>JSON.stringify(websiteCategory(folders));
     await sitePush.open();
+    assert.equal(siteNodes.get("mc-kovelyx-cloud-launch").hidden,true,"Réinitialiser le lien de lancement à chaque ouverture");
     siteNodes.get("mc-kovelyx-cloud-profile").value=websiteProfileId;
     await sitePush.publish();
     const state=siteNodes.get("mc-kovelyx-cloud-status");
     assert.equal(state.dataset.error,"false","Site -> Worker D1 local : "+state.textContent);
     assert.match(state.textContent,/publiés|déjà publiés/,
       "Une publication doit être confirmée seulement par le Worker : "+state.textContent);
+    assert.equal(siteNodes.get("mc-kovelyx-cloud-launch").hidden,false,
+      "Le lancement doit être proposé après publication confirmée");
   }
   async function readWebsiteSnapshot(token) {
     const response=await req("/v1/sync?profileId="+websiteProfileId+"&limit=25","GET",null,token);
