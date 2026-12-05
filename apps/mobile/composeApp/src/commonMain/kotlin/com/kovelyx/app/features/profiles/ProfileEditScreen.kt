@@ -274,6 +274,10 @@ fun ProfileEditScreen(
                         )
                         if (currentProfile?.pinEnabled == true) {
                             KovelyxPrimaryButton(
+                                text = stringResource(Res.string.profile_change_pin_lock),
+                                onClick = { showPinSetup = true },
+                            )
+                            KovelyxPrimaryButton(
                                 text = stringResource(Res.string.profile_remove_pin_lock),
                                 onClick = { showPinClear = true },
                             )
@@ -283,6 +287,32 @@ fun ProfileEditScreen(
                                 onClick = { showPinSetup = true },
                             )
                         }
+                    }
+                }
+            }
+        }
+
+        if (currentProfile != null && ProfileRepository.currentProfileIdentity(currentProfile) != null) {
+            item(key = "profile-device-startup") {
+                KovelyxSurfaceCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Text(
+                            text = stringResource(Res.string.settings_advanced_section_startup),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        ProfileOptionRow(
+                            title = stringResource(Res.string.settings_fixed_startup_profile),
+                            description = stringResource(Res.string.settings_fixed_startup_profile_description, currentProfile.name),
+                            checked = profileState.fixedStartupProfileKey == currentProfile.deviceStartupKey(),
+                            onCheckedChange = { ProfileRepository.setFixedStartupProfileFor(currentProfile, it) },
+                        )
+                        ProfileOptionRow(
+                            title = stringResource(Res.string.settings_advanced_remember_last_profile),
+                            description = stringResource(Res.string.settings_advanced_remember_last_profile_description),
+                            checked = profileState.rememberLastProfileEnabled,
+                            onCheckedChange = ProfileRepository::setRememberLastProfileEnabled,
+                        )
                     }
                 }
             }

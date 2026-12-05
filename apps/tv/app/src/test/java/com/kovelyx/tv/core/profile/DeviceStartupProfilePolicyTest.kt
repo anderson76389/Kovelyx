@@ -37,6 +37,17 @@ class DeviceStartupProfilePolicyTest {
             listOf(a, b.copy(cloudProfileId = a.cloudProfileId)), mapOf("uuid-a" to false)))
     }
 
+    @Test fun editingAnotherProfileChangesOnlyTheDevicePreference() {
+        val initial = DeviceStartupPreference(deviceStartupKey(a, "owner"), false, true)
+        val bKey = requireNotNull(deviceStartupKey(b, "owner"))
+        assertEquals(initial, initial.withFixedProfile(bKey, false))
+        val updated = initial.copy(rememberLast = true).withFixedProfile(bKey, true)
+        assertEquals(DeviceStartupPreference(bKey, false, true), updated)
+        assertEquals(DeviceStartupPreference(null, false, true), updated.withFixedProfile(bKey, false))
+        assertEquals(b, resolveDeviceStartupTarget(profiles, updated, 1, "owner"))
+        assertNull(resolveDeviceStartupProfile(profiles, updated, 1, "owner", mapOf(2 to true)))
+    }
+
     @Test fun staleIdentityAndDuplicateUuidNeverOpenAnotherProfile() {
         assertNull(resolveDeviceStartupProfile(listOf(b), fixed, 2, "owner", mapOf(2 to false)))
         assertNull(resolveDeviceStartupProfile(profiles, fixed, 2, "other", mapOf(1 to false)))

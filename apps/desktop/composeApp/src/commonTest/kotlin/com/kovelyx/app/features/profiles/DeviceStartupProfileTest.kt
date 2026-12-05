@@ -36,6 +36,20 @@ class DeviceStartupProfileTest {
         assertNull(resolveDeviceStartupTarget(listOf(a, duplicate, b), null, true, true, 1))
     }
 
+    @Test fun editingAnInactiveProtectedProfileSetsOnlyTheDevicePreference() {
+        val protected = b.copy(pinEnabled = true)
+        val state = ProfileState(profiles = listOf(a, protected), activeProfile = a, rememberLastProfileEnabled = true)
+        val updated = state.withFixedStartupProfileFor(protected, true)
+        assertEquals(protected.deviceStartupKey(), updated.fixedStartupProfileKey)
+        assertEquals(false, updated.rememberLastProfileEnabled)
+        assertEquals(a, updated.activeProfile)
+        assertEquals(state.profiles, updated.profiles)
+        assertEquals(updated, updated.withFixedStartupProfileFor(a, false))
+        assertNull(updated.withFixedStartupProfileFor(protected, false).fixedStartupProfileKey)
+        assertEquals(updated, updated.withFixedStartupProfileFor(protected.copy(id = "different"), true))
+        assertNull(resolveDeviceStartupProfile(updated.profiles, updated.fixedStartupProfileKey, false, true, a.profileIndex))
+    }
+
     @Test fun rememberLastRemainsOptional() {
         assertEquals(b, resolveDeviceStartupProfile(listOf(a, b), null, true, true, 2))
         assertNull(resolveDeviceStartupProfile(listOf(a, b), null, false, true, 2))

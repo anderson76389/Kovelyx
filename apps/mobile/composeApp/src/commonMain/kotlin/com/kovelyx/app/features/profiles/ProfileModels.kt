@@ -149,3 +149,15 @@ internal fun resolveDeviceStartupProfile(
     activeIndex: Int,
 ): NuvioProfile? = resolveDeviceStartupTarget(profiles, fixedKey, rememberLast, hasSelected, activeIndex)
     ?.takeUnless { it.pinEnabled }
+
+/** A profile editor changes only its own startup assignment, not the active workspace. */
+internal fun ProfileState.withFixedStartupProfileFor(profile: NuvioProfile, enabled: Boolean): ProfileState {
+    val target = profiles.singleOrNull {
+        it.profileIndex == profile.profileIndex && it.id == profile.id && it.userId == profile.userId
+    } ?: return this
+    val key = target.deviceStartupKey()
+    if (profiles.count { it.deviceStartupKey() == key } != 1) return this
+    return if (enabled) copy(fixedStartupProfileKey = key, rememberLastProfileEnabled = false)
+    else if (fixedStartupProfileKey == key) copy(fixedStartupProfileKey = null)
+    else this
+}

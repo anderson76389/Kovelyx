@@ -101,6 +101,15 @@ object ProfileRepository {
         persist()
     }
 
+    fun setFixedStartupProfileFor(profile: NuvioProfile, enabled: Boolean) {
+        val current = _state.value
+        val updated = current.withFixedStartupProfileFor(profile, enabled)
+        if (updated != current) {
+            _state.value = updated
+            persist()
+        }
+    }
+
     private fun clearRetiredStartupProfile(profileIndex: Int) {
         val profile = _state.value.profiles.firstOrNull { it.profileIndex == profileIndex } ?: return
         if (_state.value.fixedStartupProfileKey == profile.deviceStartupKey()) {

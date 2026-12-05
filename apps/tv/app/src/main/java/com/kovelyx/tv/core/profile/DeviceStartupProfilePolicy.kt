@@ -55,3 +55,9 @@ internal fun resolveOwnedProfilePinStates(
     remoteFlags[uuid]?.let { profile.id to it }
 }.toMap()
 
+
+/** Editing another profile must not disable the currently assigned profile. */
+internal fun DeviceStartupPreference.withFixedProfile(key: String, enabled: Boolean): DeviceStartupPreference =
+    if (enabled) copy(fixedKey = key, rememberLast = false)
+    else if (fixedKey == key) copy(fixedKey = null)
+    else this

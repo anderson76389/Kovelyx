@@ -457,7 +457,7 @@
     <string name="settings_advanced_section_diagnostics">DIAGNOSTICS</string>
     <string name="settings_advanced_section_cache">CACHE</string>
     <string name="settings_advanced_remember_last_profile">Mémoriser le dernier profil</string>
-    <string name="settings_advanced_remember_last_profile_description">Mémorise le dernier profil sélectionné au démarrage</string>
+    <string name="settings_advanced_remember_last_profile_description">Ouvrir le dernier profil utilisé sur cet appareil, au lieu du profil fixe. Le code PIN reste obligatoire.</string>
     <string name="settings_advanced_sentry_reports">Rapports de plantage Sentry</string>
     <string name="settings_advanced_sentry_reports_subtitle">Envoyer les rapports de plantage et d’ANR avec un contexte sûr. Activé par défaut.</string>
     <string name="sentry_enable_dialog_title">Activer les rapports de plantage ?</string>
@@ -1304,6 +1304,7 @@
     <string name="profile_primary_addons_on">Addons principaux activés</string>
     <string name="profile_remove_pin_for">Supprimer le code PIN pour %1$s</string>
     <string name="profile_remove_pin_lock">Supprimer le verrouillage PIN</string>
+    <string name="profile_change_pin_lock">Modifier le code PIN</string>
     <string name="profile_saving">Enregistrement…</string>
     <string name="profile_security">Sécurité</string>
     <string name="profile_security_pin_disabled">Ajoutez un code PIN si vous souhaitez que ce profil soit verrouillé avant d’y accéder.</string>
@@ -2597,5 +2598,5 @@
     <string name="library_watched_filter_watched">Vus</string>
     <string name="library_watched_filter_unwatched">Non vus</string>
     <string name="settings_fixed_startup_profile">Profil fixe au démarrage</string>
-    <string name="settings_fixed_startup_profile_description">Démarrer sur %1$s sur cet appareil, même après avoir changé de profil. Un profil avec PIN nécessite une sélection manuelle.</string>
+    <string name="settings_fixed_startup_profile_description">Ouvrir directement %1$s sur cet appareil, même après un changement de profil. Le code PIN reste obligatoire si le profil est protégé.</string>
 </resources>

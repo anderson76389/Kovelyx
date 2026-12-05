@@ -87,6 +87,20 @@ class ProfileManager @Inject constructor(
         profileDataStore.setFixedStartupProfile(key)
     }
 
+    internal fun startupKeyFor(profile: UserProfile): String? {
+        val current = profiles.value.singleOrNull { it.id == profile.id && it.cloudProfileId == profile.cloudProfileId }
+            ?: return null
+        val owner = com.kovelyx.tv.core.auth.CloudflareTvAccountClient.account?.id
+        val key = deviceStartupKey(current, owner) ?: return null
+        return key.takeIf { candidate -> profiles.value.count { deviceStartupKey(it, owner) == candidate } == 1 }
+    }
+
+    internal suspend fun setFixedStartupProfileFor(profile: UserProfile, enabled: Boolean): Boolean {
+        val key = startupKeyFor(profile) ?: return false
+        profileDataStore.setFixedStartupProfileFor(key, enabled)
+        return true
+    }
+
     suspend fun setRememberLastProfileEnabled(enabled: Boolean) {
         profileDataStore.setRememberLastProfileEnabled(enabled)
     }

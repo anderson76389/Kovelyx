@@ -13,6 +13,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.kovelyx.tv.R
 import com.kovelyx.tv.domain.model.UserProfile
 import com.kovelyx.tv.core.profile.DeviceStartupPreference
+import com.kovelyx.tv.core.profile.withFixedProfile
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -103,6 +104,23 @@ class ProfileDataStore @Inject constructor(
             else {
                 prefs[fixedStartupProfileKey] = key
                 prefs[rememberLastProfileEnabledKey] = false
+            }
+        }
+    }
+
+    internal suspend fun setFixedStartupProfileFor(key: String, enabled: Boolean) {
+        dataStore.edit { prefs ->
+            val current = DeviceStartupPreference(
+                fixedKey = prefs[fixedStartupProfileKey],
+                rememberLast = prefs[rememberLastProfileEnabledKey] ?: false,
+                hasSelected = prefs[hasEverSelectedProfileKey] ?: false,
+            )
+            val updated = current.withFixedProfile(key, enabled)
+            if (updated != current) {
+                val fixed = updated.fixedKey
+                if (fixed == null) prefs.remove(fixedStartupProfileKey)
+                else prefs[fixedStartupProfileKey] = fixed
+                prefs[rememberLastProfileEnabledKey] = updated.rememberLast
             }
         }
     }
