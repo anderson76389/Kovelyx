@@ -155,9 +155,18 @@ fun ProfileSwitcherTab(
                 }
             },
             onPinRequired = { pinProfile = it },
-            onProfileSelected = {
-                showPopup = false
-                onProfileSelected(it)
+            onProfileSelected = { selected ->
+                scope.launch {
+                    val requiresPin = ProfileRepository.entryPinRequired(selected)
+                    if (!showPopup) return@launch
+                    if (requiresPin == false) {
+                        val current = ProfileRepository.currentProfileIdentity(selected) ?: return@launch
+                        showPopup = false
+                        onProfileSelected(current)
+                    } else {
+                        pinProfile = selected
+                    }
+                }
             },
         )
     }
@@ -294,10 +303,13 @@ fun ProfileSwitcherTab(
                     onPinVerified = { profile ->
                         if (
                             showPopup && pinProfile?.profileIndex == profile.profileIndex &&
+                            pinProfile?.id == profile.id &&
                             profile.profileIndex != ProfileRepository.state.value.activeProfile?.profileIndex
                         ) {
-                            onProfileSelected(profile)
-                            showPopup = false
+                            ProfileRepository.currentProfileIdentity(profile)?.let {
+                                onProfileSelected(it)
+                                showPopup = false
+                            }
                         }
                     },
                 )
@@ -360,10 +372,19 @@ fun NativeProfileSwitcherPopup(
                 }
             },
             onPinRequired = { pinProfile = it },
-            onProfileSelected = {
-                showPopup = false
-                onDismissRequest()
-                onProfileSelected(it)
+            onProfileSelected = { selected ->
+                scope.launch {
+                    val requiresPin = ProfileRepository.entryPinRequired(selected)
+                    if (!showPopup) return@launch
+                    if (requiresPin == false) {
+                        val current = ProfileRepository.currentProfileIdentity(selected) ?: return@launch
+                        showPopup = false
+                        onDismissRequest()
+                        onProfileSelected(current)
+                    } else {
+                        pinProfile = selected
+                    }
+                }
             },
         )
     }
@@ -483,12 +504,12 @@ fun NativeProfileSwitcherPopup(
                                             showPopup = false
                                             onDismissRequest()
                                             if (profile.profileIndex != ProfileRepository.state.value.activeProfile?.profileIndex) {
-                                                onProfileSelected(profile)
+                                                ProfileRepository.currentProfileIdentity(profile)?.let(onProfileSelected)
                                             }
                                         },
                                         onCancel = { pinProfile = null },
                                         verifyPin = { pin ->
-                                            ProfileRepository.verifyPin(profile.profileIndex, pin)
+                                            ProfileRepository.verifyPin(profile, pin)
                                         },
                                     )
                                 }

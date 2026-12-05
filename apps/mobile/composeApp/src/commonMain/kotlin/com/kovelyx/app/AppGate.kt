@@ -24,6 +24,7 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kovelyx.app.core.auth.AuthRepository
 import com.kovelyx.app.core.auth.AuthState
+import com.kovelyx.app.core.auth.isAnonymous
 import com.kovelyx.app.core.auth.DeviceSessionRegistration
 import com.kovelyx.app.core.network.NetworkCondition
 import com.kovelyx.app.core.network.NetworkStatusRepository
@@ -143,13 +144,14 @@ internal fun AppGate(
         )
     }
 
-    var gateScreen by rememberSaveable { mutableStateOf(AppGateScreen.Loading.name) }
+    var gateScreen by remember { mutableStateOf(AppGateScreen.Loading.name) }
     var editingProfile by remember { mutableStateOf<NuvioProfile?>(null) }
-    var autoSkipProfileSelection by rememberSaveable { mutableStateOf(false) }
-    var profileSelectionLoading by rememberSaveable { mutableStateOf(false) }
-    var profileSelectionTransitionActive by rememberSaveable { mutableStateOf(false) }
+    var autoSkipProfileSelection by remember { mutableStateOf(false) }
+    var startupPinsVerified by remember { mutableStateOf(false) }
+    var profileSelectionLoading by remember { mutableStateOf(false) }
+    var profileSelectionTransitionActive by remember { mutableStateOf(false) }
     var skipProfileSelectionEnterAnimation by remember { mutableStateOf(false) }
-    var mainContentStarted by rememberSaveable { mutableStateOf(false) }
+    var mainContentStarted by remember { mutableStateOf(false) }
     val externalMainContentReady = if (!renderMainContent && appGateController != null) {
         val ready by appGateController.mainContentReady.collectAsStateWithLifecycle()
         ready
@@ -206,6 +208,13 @@ internal fun AppGate(
             val profile = ProfileRepository.state.value.profiles
                 .firstOrNull { it.profileIndex == profileIndex }
                 ?: return@collect
+            if (ProfileRepository.entryPinRequired(profile) != false) {
+                autoSkipProfileSelection = false
+                profileSelectionLoading = false
+                profileSelectionTransitionActive = false
+                gateScreen = AppGateScreen.ProfileSelection.name
+                return@collect
+            }
             autoSkipProfileSelection = false
             profileSelectionLoading = true
             profileSelectionTransitionActive = true
@@ -237,9 +246,9 @@ internal fun AppGate(
         }
     }
 
-    fun rememberedStartupProfile(profiles: List<NuvioProfile>): NuvioProfile? {
+    fun rememberedStartupTarget(profiles: List<NuvioProfile>): NuvioProfile? {
         val currentProfileState = ProfileRepository.state.value
-        return com.kovelyx.app.features.profiles.resolveDeviceStartupProfile(
+        return com.kovelyx.app.features.profiles.resolveDeviceStartupTarget(
             profiles = profiles,
             fixedKey = currentProfileState.fixedStartupProfileKey,
             rememberLast = currentProfileState.rememberLastProfileEnabled,
@@ -247,6 +256,10 @@ internal fun AppGate(
             activeIndex = ProfileRepository.activeProfileId,
         )
     }
+
+    fun rememberedStartupProfile(profiles: List<NuvioProfile>): NuvioProfile? =
+        rememberedStartupTarget(profiles)?.takeUnless { it.pinEnabled }
+
 
     fun selectProfile(profile: NuvioProfile, sync: Boolean) {
         if (!renderMainContent) {
@@ -261,7 +274,7 @@ internal fun AppGate(
     fun enterProfileGate(profiles: List<NuvioProfile>, syncOnEnter: Boolean) {
         profileSelectionLoading = false
         profileSelectionTransitionActive = false
-        if (profiles.isEmpty()) {
+        if (!startupPinsVerified || profiles.isEmpty()) {
             autoSkipProfileSelection = true
             gateScreen = AppGateScreen.ProfileSelection.name
             return
@@ -289,25 +302,16 @@ internal fun AppGate(
         }
     }
 
-    LaunchedEffect(authState, networkStatusUiState.condition, profileState.profiles) {
-        val cachedProfiles = profileState.profiles
-        val hasCachedProfileAccess =
-            cachedProfiles.isNotEmpty() &&
-                authState !is AuthState.Authenticated
-
-
+    LaunchedEffect(authState, networkStatusUiState.condition, profileState.profiles.map { it.profileIndex to it.id }) {
         when (authState) {
             is AuthState.Loading -> {
-                if (hasCachedProfileAccess) {
-                    enterProfileGate(cachedProfiles, syncOnEnter = false)
-                } else {
-                    gateScreen = AppGateScreen.Loading.name
-                }
+                // A cached profile can have acquired a PIN on another device.
+                // Do not mount content before the account/lock state is known.
+                startupPinsVerified = false
+                gateScreen = AppGateScreen.Loading.name
             }
             is AuthState.Unauthenticated -> {
-                // A deliberate sign-out MUST NOT reopen cached user profiles.
-                // Cached access is allowed while validation is Loading, never
-                // after the repository declares the user unauthenticated.
+                startupPinsVerified = false
                 ProfileRepository.clearInMemory()
                 profileSelectionLoading = false
                 profileSelectionTransitionActive = false
@@ -316,8 +320,14 @@ internal fun AppGate(
             is AuthState.Authenticated -> {
                 val authenticatedState = authState as AuthState.Authenticated
                 ProfileRepository.ensureLoaded(authenticatedState.userId)
-                if (gateScreen == AppGateScreen.Loading.name || gateScreen == AppGateScreen.Auth.name) {
-                    enterProfileGate(ProfileRepository.state.value.profiles, syncOnEnter = true)
+                val entering = gateScreen == AppGateScreen.Loading.name || gateScreen == AppGateScreen.Auth.name
+                if (entering || (autoSkipProfileSelection && gateScreen == AppGateScreen.ProfileSelection.name && !startupPinsVerified)) {
+                    val flags = ProfileRepository.refreshProfileEntryPinStates()
+                    if (AuthRepository.state.value != authenticatedState) return@LaunchedEffect
+                    val profiles = ProfileRepository.state.value.profiles
+                    startupPinsVerified = authenticatedState.isAnonymous ||
+                        (flags != null && profiles.all { it.id.isNotBlank() && flags.containsKey(it.id) })
+                    if (entering) enterProfileGate(profiles, syncOnEnter = true)
                 }
             }
         }
@@ -332,6 +342,7 @@ internal fun AppGate(
     LaunchedEffect(
         gateScreen,
         autoSkipProfileSelection,
+        startupPinsVerified,
         profileState.profiles,
         profileState.hasEverSelectedProfile,
         profileState.rememberLastProfileEnabled,
@@ -340,7 +351,7 @@ internal fun AppGate(
         profileState.activeProfile?.pinEnabled,
     ) {
         if (
-            autoSkipProfileSelection &&
+            autoSkipProfileSelection && startupPinsVerified &&
             gateScreen == AppGateScreen.ProfileSelection.name
         ) {
             rememberedStartupProfile(profileState.profiles)?.let { profile ->
@@ -530,6 +541,7 @@ internal fun AppGate(
                                 profile = profile,
                                 sync = authState is AuthState.Authenticated,
                             )
+                            autoSkipProfileSelection = false
                             gateScreen = AppGateScreen.Main.name
                             if (!renderMainContent) {
                                 onActivate?.invoke(AppScreenTab.Home)
@@ -550,6 +562,10 @@ internal fun AppGate(
                     onBack = onBack,
                     activeProfileIndex = if (autoSkipProfileSelection) null else profileState.activeProfile?.profileIndex,
                     contentVisible = !profileSelectionTransitionActive,
+                    initialPinProfileIndex = if (autoSkipProfileSelection && startupPinsVerified &&
+                        gateScreen == AppGateScreen.ProfileSelection.name)
+                        rememberedStartupTarget(profileState.profiles)?.takeIf { it.pinEnabled }?.profileIndex
+                    else null,
                     modifier = Modifier.fillMaxSize(),
                 )
                 androidx.compose.animation.AnimatedVisibility(

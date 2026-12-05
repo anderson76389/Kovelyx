@@ -56,6 +56,33 @@ class ProfileSelectionViewModel @Inject constructor(
     private val themeDataStore: com.kovelyx.tv.data.local.ThemeDataStore,
     private val cloudProfileMedia: CloudflareTvProfileMediaSync
 ) : ViewModel() {
+    internal val startupPreference = profileManager.startupProfilePreference
+    internal fun startupKeyFor(profile: UserProfile): String? = profileManager.startupKeyFor(profile)
+
+    internal fun setFixedStartupProfileFor(profile: UserProfile, enabled: Boolean, onFailure: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                if (!profileManager.setFixedStartupProfileFor(profile, enabled)) onFailure()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                onFailure()
+            }
+        }
+    }
+
+    internal fun setRememberLastProfileEnabled(enabled: Boolean, onFailure: () -> Unit) {
+        viewModelScope.launch {
+            try {
+                profileManager.setRememberLastProfileEnabled(enabled)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                onFailure()
+            }
+        }
+    }
+
     val activeProfileId: StateFlow<Int> = profileManager.activeProfileId
     val profiles: StateFlow<List<UserProfile>> = profileManager.profiles
 
@@ -168,12 +195,35 @@ class ProfileSelectionViewModel @Inject constructor(
     var isSelectingProfile = false
         private set
 
-    fun selectProfile(id: Int, onComplete: () -> Unit, onFailure: () -> Unit) {
+    fun selectProfile(
+        profile: UserProfile,
+        pinVerified: Boolean,
+        onComplete: () -> Unit,
+        onFailure: () -> Unit,
+        onPinRequired: () -> Unit,
+    ) {
         if (isSelectingProfile) return
         isSelectingProfile = true
         viewModelScope.launch {
             try {
-                profileManager.setActiveProfile(id)
+                val account = CloudflareTvAccountClient.account
+                val current = profileManager.profiles.value.singleOrNull { it.id == profile.id }
+                check(current != null && current.cloudProfileId == profile.cloudProfileId)
+                if (account != null && !pinVerified) {
+                    val states = profileSyncService.pullProfileLockStates().getOrThrow()
+                    profileLockStateDataStore.replaceAll(states)
+                    when (states[profile.id]) {
+                        true -> { onPinRequired(); return@launch }
+                        null -> { onFailure(); return@launch }
+                        false -> Unit
+                    }
+                } else if (account == null && current.cloudProfileId != null) {
+                    onFailure()
+                    return@launch
+                }
+                check(CloudflareTvAccountClient.account?.id == account?.id &&
+                    profileManager.profiles.value.singleOrNull { it.id == profile.id }?.cloudProfileId == profile.cloudProfileId)
+                profileManager.setActiveProfile(profile.id)
                 onComplete()
             } catch (error: CancellationException) {
                 throw error

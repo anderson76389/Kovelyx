@@ -390,7 +390,7 @@ open class MainActivity : ComponentActivity() {
         captureDeepLinkIntent(intent)
 
         setContent {
-            var hasSelectedProfileThisSession by rememberSaveable { mutableStateOf(false) }
+            var hasSelectedProfileThisSession by remember { mutableStateOf(false) }
             var startupSession by remember { mutableIntStateOf(0) }
             // Triggered immediately on profile click (before system confirms selection).
             var splashTriggered by remember { mutableStateOf(false) }
@@ -459,6 +459,11 @@ open class MainActivity : ComponentActivity() {
             ) com.kovelyx.tv.core.profile.resolveDeviceStartupProfile(
                 profiles, startupProfilePreference, activeProfileId, owner, profilePinStates,
             ) else null
+            val startupPinTarget = if (profileReady && owner != null &&
+                !hasSelectedProfileThisSession && !profileSwitchedManually
+            ) com.kovelyx.tv.core.profile.resolveDeviceStartupTarget(
+                profiles, startupProfilePreference, activeProfileId, owner,
+            )?.takeIf { profilePinStates?.get(it.id) == true } else null
             LaunchedEffect(automaticStartupProfile?.id, startupProfilePreference, owner) {
                 val target = automaticStartupProfile ?: return@LaunchedEffect
                 if (hasSelectedProfileThisSession || profileSwitchedManually) return@LaunchedEffect
@@ -790,6 +795,7 @@ open class MainActivity : ComponentActivity() {
                     } else if (shouldShowProfileSelection) {
                         startupDestination = if (splashTriggered) StartupDestination.Loading else StartupDestination.ProfileSelection
                         ProfileSelectionScreen(
+                            initialUnlockProfileId = startupPinTarget?.id,
                             onProfileClicked = {
                                 splashTriggered = true
                             },

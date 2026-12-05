@@ -39,11 +39,8 @@ class ProfileSyncService @Inject constructor(
         Result.failure(UnsupportedOperationException("Utiliser la suppression de profil Cloudflare confirmée"))
 
     suspend fun pullProfileLockStates(): Result<Map<Int, Boolean>> = runCatching {
-        val pins = CloudflareTvAccountClient.cloudProfilePinStates()
-        profileManager.profiles.value.mapNotNull { profile ->
-            val uuid = profile.cloudProfileId ?: return@mapNotNull null
-            pins[uuid]?.let { profile.id to it }
-        }.toMap()
+        val flags = CloudflareTvAccountClient.cloudProfilePinStates()
+        com.kovelyx.tv.core.profile.resolveOwnedProfilePinStates(profileManager.profiles.value, flags)
     }
 
     suspend fun setProfilePin(profileId: Int, pin: String, currentPin: String? = null): SetProfilePinResult =

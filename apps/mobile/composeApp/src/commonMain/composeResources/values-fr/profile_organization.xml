@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="profile_section_identity">Identité</string>
+    <string name="profile_section_security">Sécurité</string>
+    <string name="profile_section_startup">Démarrage sur cet appareil</string>
+    <string name="profile_section_content">Contenu et extensions</string>
+    <string name="profile_section_appearance">Apparence</string>
+    <string name="profile_section_delete">Suppression du profil</string>
+    <string name="profile_copy_extensions_catalogues">Copier les extensions et les catalogues</string>
+</resources>

@@ -44,6 +44,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -213,7 +215,8 @@ fun ProfileSelectionScreen(
     onProfileThemeFocused: ((com.kovelyx.tv.domain.model.AppTheme?) -> Unit)? = null,
     screenMode: ProfileSelectionMode = ProfileSelectionMode.Selection,
     onBackPress: (() -> Unit)? = null,
-    viewModel: ProfileSelectionViewModel = hiltViewModel()
+    viewModel: ProfileSelectionViewModel = hiltViewModel(),
+    initialUnlockProfileId: Int? = null,
 ) {
     val context = LocalContext.current
     LaunchedEffect(viewModel) {
@@ -224,6 +227,7 @@ fun ProfileSelectionScreen(
     }
     val profiles by viewModel.profiles.collectAsState()
     val activeProfileId by viewModel.activeProfileId.collectAsState()
+    val startupPreference by viewModel.startupPreference.collectAsState()
     val avatarCatalog by viewModel.avatarCatalog.collectAsState()
     val profileBackgroundCatalog by viewModel.profileBackgroundCatalog.collectAsState()
     val hasProfileBackgroundAccess by viewModel.hasProfileBackgroundAccess.collectAsState()
@@ -253,7 +257,20 @@ fun ProfileSelectionScreen(
     var profileToEdit by remember { mutableStateOf<UserProfile?>(null) }
     var settingsCopyTarget by remember { mutableStateOf<UserProfile?>(null) }
     var settingsCopyError by remember { mutableStateOf<String?>(null) }
-    var pinOverlayState by remember { mutableStateOf<ProfilePinOverlayState?>(null) }
+    var pinOverlayState by remember {
+        mutableStateOf<ProfilePinOverlayState?>(
+            profiles.singleOrNull { it.id == initialUnlockProfileId }?.let { ProfilePinOverlayState.Unlock(it) }
+        )
+    }
+    var initialUnlockPresented by remember(initialUnlockProfileId) { mutableStateOf(pinOverlayState != null) }
+    LaunchedEffect(initialUnlockProfileId, profiles) {
+        if (initialUnlockProfileId != null && !initialUnlockPresented) {
+            profiles.singleOrNull { it.id == initialUnlockProfileId }?.let { target ->
+                initialUnlockPresented = true
+                pinOverlayState = ProfilePinOverlayState.Unlock(target)
+            }
+        }
+    }
     var pinOverlayError by remember { mutableStateOf<String?>(null) }
     var profileActionMessage by remember { mutableStateOf<String?>(null) }
     val onProfileFocusedChange = remember(onProfileFocusChanged, onProfileThemeFocused) {
@@ -270,15 +287,21 @@ fun ProfileSelectionScreen(
         val theme = profileThemes[pid]
         theme?.brandWordmarkResource
     }
-    val selectProfile: (Int) -> Unit = { profileId ->
+    val selectProfile: (UserProfile, Boolean) -> Unit = { profile, pinVerified ->
         if (!viewModel.isSelectingProfile) {
             onProfileClicked()
             viewModel.selectProfile(
-                id = profileId,
+                profile = profile,
+                pinVerified = pinVerified,
                 onComplete = onProfileSelected,
                 onFailure = {
                     onProfileSelectionFailed()
                     profileActionMessage = context.getString(R.string.account_error_generic_retry)
+                },
+                onPinRequired = {
+                    onProfileSelectionFailed()
+                    pinOverlayError = null
+                    pinOverlayState = ProfilePinOverlayState.Unlock(profile)
                 }
             )
         }
@@ -421,7 +444,7 @@ fun ProfileSelectionScreen(
                                 pinOverlayError = null
                                 pinOverlayState = ProfilePinOverlayState.Unlock(profile)
                             } else {
-                                selectProfile(profile.id)
+                                selectProfile(profile, false)
                             }
                         }
                     },
@@ -474,7 +497,7 @@ fun ProfileSelectionScreen(
                                         if (verify.unlocked) {
                                             pinOverlayError = null
                                             pinOverlayState = null
-                                            selectProfile(activePinOverlay.profile.id)
+                                            selectProfile(activePinOverlay.profile, true)
                                         } else {
                                             pinOverlayError = if (verify.retryAfterSeconds > 0) {
                                                 context.getString(R.string.profile_pin_locked, verify.retryAfterSeconds)
@@ -635,6 +658,12 @@ fun ProfileSelectionScreen(
         // Long-press options dialog (Edit / Delete)
         longPressedProfile?.let { profile ->
             val primaryDialogFocusRequester = remember(profile.id) { FocusRequester() }
+            val startupKey = viewModel.startupKeyFor(profile)
+            val fixedForThisProfile = startupKey != null && startupPreference?.fixedKey == startupKey
+            val rememberLast = startupPreference?.rememberLast == true
+            val onStartupError = {
+                profileActionMessage = context.getString(R.string.account_error_generic_retry)
+            }
             LaunchedEffect(profile.id) {
                 repeat(2) { withFrameNanos { } }
                 runCatching { primaryDialogFocusRequester.requestFocus() }
@@ -642,18 +671,24 @@ fun ProfileSelectionScreen(
             KovelyxDialog(
                 onDismiss = { longPressedProfile = null },
                 title = stringResource(R.string.profile_selection_options_title),
-                width = 360.dp,
+                subtitle = profile.name,
+                width = 440.dp,
                 suppressFirstKeyUp = suppressOptionsDialogFirstKeyUp
             ) {
-                Text(stringResource(R.string.profile_custom_avatar_web_panel_note))
-
-
-                if (profiles.size > 1) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(KovelyxTheme.spacing.sm),
+                ) {
+                    ProfileOptionsSectionHeading(stringResource(R.string.profile_section_security))
                     Button(
                         onClick = {
                             longPressedProfile = null
-                            settingsCopyError = null
-                            settingsCopyTarget = profile
+                            pinOverlayError = null
+                            pinOverlayState = if (profilePinEnabled[profile.id] == true) {
+                                ProfilePinOverlayState.VerifyCurrentForChange(profile)
+                            } else {
+                                ProfilePinOverlayState.Set(profile)
+                            }
                         },
                         modifier = Modifier.fillMaxWidth().focusRequester(primaryDialogFocusRequester),
                         colors = ButtonDefaults.colors(
@@ -661,70 +696,109 @@ fun ProfileSelectionScreen(
                             contentColor = KovelyxTheme.colors.TextPrimary
                         )
                     ) {
-                        Text(stringResource(R.string.profile_copy_settings_label))
+                        Text(
+                            if (profilePinEnabled[profile.id] == true) {
+                                stringResource(R.string.profile_pin_change)
+                            } else {
+                                stringResource(R.string.profile_pin_set)
+                            }
+                        )
                     }
-                }
 
-                Button(
-                    onClick = {
-                        longPressedProfile = null
-                        pinOverlayError = null
-                        pinOverlayState = if (profilePinEnabled[profile.id] == true) {
-                            ProfilePinOverlayState.VerifyCurrentForChange(profile)
-                        } else {
-                            ProfilePinOverlayState.Set(profile)
+                    if (profilePinEnabled[profile.id] == true) {
+                        Button(
+                            onClick = {
+                                longPressedProfile = null
+                                pinOverlayError = null
+                                pinOverlayState = ProfilePinOverlayState.VerifyCurrentForRemove(profile)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.colors(
+                                containerColor = KovelyxTheme.colors.BackgroundCard,
+                                contentColor = KovelyxTheme.colors.TextPrimary
+                            )
+                        ) {
+                            Text(stringResource(R.string.profile_pin_remove))
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.colors(
-                        containerColor = KovelyxTheme.colors.BackgroundCard,
-                        contentColor = KovelyxTheme.colors.TextPrimary
-                    )
-                ) {
+                    }
+
+                    ProfileOptionsSectionHeading(stringResource(R.string.profile_section_startup))
                     Text(
-                        if (profilePinEnabled[profile.id] == true) {
-                            stringResource(R.string.profile_pin_change)
-                        } else {
-                            stringResource(R.string.profile_pin_set)
-                        }
+                        text = stringResource(R.string.profile_fixed_startup_description, profile.name),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = KovelyxTheme.colors.TextSecondary,
                     )
-                }
-
-                if (profilePinEnabled[profile.id] == true) {
                     Button(
-                        onClick = {
-                            longPressedProfile = null
-                            pinOverlayError = null
-                            pinOverlayState = ProfilePinOverlayState.VerifyCurrentForRemove(profile)
-                        },
+                        onClick = { viewModel.setFixedStartupProfileFor(profile, !fixedForThisProfile, onStartupError) },
+                        enabled = startupKey != null && startupPreference != null,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.colors(
                             containerColor = KovelyxTheme.colors.BackgroundCard,
-                            contentColor = KovelyxTheme.colors.TextPrimary
-                        )
+                            contentColor = KovelyxTheme.colors.TextPrimary,
+                        ),
                     ) {
-                        Text(stringResource(R.string.profile_pin_remove))
+                        Text(stringResource(if (fixedForThisProfile) R.string.profile_fixed_startup_disable
+                            else R.string.profile_fixed_startup_enable))
                     }
-                }
-
-                if (!profile.isPrimary) {
                     Button(
-                        onClick = {
-                            longPressedProfile = null
-                            if (profilePinEnabled[profile.id] == true) {
-                                pinOverlayError = null
-                                pinOverlayState = ProfilePinOverlayState.VerifyCurrentForDelete(profile)
-                            } else {
-                                profileToDelete = profile
-                            }
-                        },
+                        onClick = { viewModel.setRememberLastProfileEnabled(!rememberLast, onStartupError) },
+                        enabled = startupPreference != null,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.colors(
-                            containerColor = Color(0xFF4A2323),
-                            contentColor = KovelyxTheme.colors.TextPrimary
-                        )
+                            containerColor = KovelyxTheme.colors.BackgroundCard,
+                            contentColor = KovelyxTheme.colors.TextPrimary,
+                        ),
                     ) {
-                        Text(stringResource(R.string.profile_delete))
+                        Text(stringResource(if (rememberLast) R.string.profile_last_startup_disable
+                            else R.string.profile_last_startup_enable))
+                    }
+                    Text(
+                        text = stringResource(R.string.advanced_remember_last_profile_subtitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = KovelyxTheme.colors.TextSecondary,
+                    )
+
+                    if (profiles.size > 1) {
+                        ProfileOptionsSectionHeading(stringResource(R.string.profile_section_content))
+                        Button(
+                            onClick = {
+                                longPressedProfile = null
+                                settingsCopyError = null
+                                settingsCopyTarget = profile
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.colors(
+                                containerColor = KovelyxTheme.colors.BackgroundCard,
+                                contentColor = KovelyxTheme.colors.TextPrimary
+                            )
+                        ) {
+                            Text(stringResource(R.string.profile_copy_settings_label))
+                        }
+                    }
+
+                    ProfileOptionsSectionHeading(stringResource(R.string.profile_section_appearance))
+                    Text(stringResource(R.string.profile_custom_avatar_web_panel_note))
+
+                    if (!profile.isPrimary) {
+                        ProfileOptionsSectionHeading(stringResource(R.string.profile_section_delete))
+                        Button(
+                            onClick = {
+                                longPressedProfile = null
+                                if (profilePinEnabled[profile.id] == true) {
+                                    pinOverlayError = null
+                                    pinOverlayState = ProfilePinOverlayState.VerifyCurrentForDelete(profile)
+                                } else {
+                                    profileToDelete = profile
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.colors(
+                                containerColor = Color(0xFF4A2323),
+                                contentColor = KovelyxTheme.colors.TextPrimary
+                            )
+                        ) {
+                            Text(stringResource(R.string.profile_delete))
+                        }
                     }
                 }
             }
@@ -795,6 +869,17 @@ fun ProfileSelectionScreen(
             }
         }
     }
+}
+
+@Composable
+private fun ProfileOptionsSectionHeading(title: String) {
+    Text(
+        text = title,
+        modifier = Modifier.fillMaxWidth().padding(top = KovelyxTheme.spacing.sm),
+        style = MaterialTheme.typography.titleMedium,
+        color = KovelyxTheme.colors.TextPrimary,
+        fontWeight = FontWeight.SemiBold,
+    )
 }
 
 @Composable

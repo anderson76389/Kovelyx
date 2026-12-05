@@ -566,7 +566,7 @@
     <string name="settings_advanced_section_discord">DISCORD</string>
     <string name="settings_advanced_section_cache">CACHE</string>
     <string name="settings_advanced_remember_last_profile">Remember Last Profile</string>
-    <string name="settings_advanced_remember_last_profile_description">Remember last selected profile at startup</string>
+    <string name="settings_advanced_remember_last_profile_description">Open the last used profile on this device instead of a fixed profile. A PIN is still required.</string>
     <string name="settings_advanced_opengl_renderer">Use OpenGL renderer</string>
     <string name="settings_advanced_opengl_renderer_description">May fix interface stutter or flicker with NVIDIA G-SYNC and some high-refresh-rate displays. Restart Kovelyx to apply.</string>
     <string name="settings_advanced_opengl_renderer_external_description">The interface renderer is controlled by SKIKO_RENDER_API or skiko.renderApi. Remove that override to change it here.</string>
@@ -1708,6 +1708,7 @@
     <string name="profile_primary_addons_on">Primary addons on</string>
     <string name="profile_remove_pin_for">Remove PIN for %1$s</string>
     <string name="profile_remove_pin_lock">Remove PIN Lock</string>
+    <string name="profile_change_pin_lock">Change PIN</string>
     <string name="profile_saving">Saving...</string>
     <string name="profile_security">Security</string>
     <string name="profile_security_pin_disabled">Add a PIN if you want this profile locked before switching into it.</string>
@@ -2543,5 +2544,5 @@
     <string name="library_watched_filter_watched">Watched</string>
     <string name="library_watched_filter_unwatched">Unwatched</string>
     <string name="settings_fixed_startup_profile">Fixed startup profile</string>
-    <string name="settings_fixed_startup_profile_description">Always open %1$s on this device, even after switching profiles. PIN-protected profiles require manual selection.</string>
+    <string name="settings_fixed_startup_profile_description">Open %1$s directly on this device, even after switching profiles. A PIN is still required for protected profiles.</string>
 </resources>

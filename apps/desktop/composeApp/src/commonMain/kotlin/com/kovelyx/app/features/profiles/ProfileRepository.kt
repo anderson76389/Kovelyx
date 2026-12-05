@@ -97,12 +97,21 @@ object ProfileRepository {
 
     fun setFixedStartupProfileEnabled(enabled: Boolean) {
         val active = _state.value.activeProfile
-        if (enabled && (active == null || active.pinEnabled)) return
+        if (enabled && active == null) return
         _state.value = _state.value.copy(
             fixedStartupProfileKey = if (enabled) active?.deviceStartupKey() else null,
             rememberLastProfileEnabled = if (enabled) false else _state.value.rememberLastProfileEnabled,
         )
         persist()
+    }
+
+    fun setFixedStartupProfileFor(profile: NuvioProfile, enabled: Boolean) {
+        val current = _state.value
+        val updated = current.withFixedStartupProfileFor(profile, enabled)
+        if (updated != current) {
+            _state.value = updated
+            persist()
+        }
     }
 
     private fun clearRetiredStartupProfile(profileIndex: Int) {
@@ -292,7 +301,7 @@ object ProfileRepository {
         require(_state.value.profiles.any { it.profileIndex == profileIndex }) {
             "Profil Kovelyx introuvable"
         }
-        if (activeProfileIndex != profileIndex) selectProfile(profileIndex)
+        if (activeProfileIndex != profileIndex || !_state.value.hasEverSelectedProfile) selectProfile(profileIndex)
     }
 
     private fun selectProfile(profileIndex: Int) {
@@ -604,6 +613,75 @@ object ProfileRepository {
         persist()
     }
 
+    /**
+     * /v1/profiles contains explicit true AND false PIN flags. The older PIN
+     * listing contains only locked rows, so absence is not a trusted identity.
+     * A failed request never overwrites cached lock flags.
+     */
+    suspend fun refreshProfileEntryPinStates(): Map<String, Boolean>? {
+        val account = AuthRepository.state.value as? AuthState.Authenticated ?: return null
+        if (account.isAnonymous || !CloudflareAccountClient.enabled) return emptyMap()
+        val session = CloudflareAccountClient.currentSession ?: return null
+        return try {
+            val rows = CloudflareAccountClient.accountProfiles()["profiles"]?.jsonArray ?: return null
+            val flags = rows.mapNotNull { element ->
+                val row = element.jsonObject
+                val id = row["id"]?.jsonPrimitive?.content ?: return@mapNotNull null
+                val enabled = row["pinEnabled"]?.jsonPrimitive?.content?.toBooleanStrictOrNull()
+                    ?: return@mapNotNull null
+                id to enabled
+            }.groupBy { it.first }.mapNotNull { (id, entries) ->
+                entries.singleOrNull()?.let { id to it.second }
+            }.toMap()
+            if (AuthRepository.state.value != account ||
+                CloudflareAccountClient.currentSession?.bearerToken != session.bearerToken) return null
+            val current = _state.value
+            val updated = current.profiles.map { profile ->
+                flags[profile.id]?.let { profile.copy(pinEnabled = it) } ?: profile
+            }
+            if (updated != current.profiles) {
+                _state.value = current.copy(
+                    profiles = updated,
+                    activeProfile = updated.firstOrNull { it.profileIndex == activeProfileIndex },
+                )
+                persist()
+            }
+            flags
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Check the intended identity, not merely a reused profile slot. */
+    suspend fun entryPinRequired(profile: NuvioProfile): Boolean? {
+        val account = AuthRepository.state.value as? AuthState.Authenticated ?: return null
+        if (_state.value.profiles.none {
+                it.profileIndex == profile.profileIndex && it.id == profile.id && it.userId == profile.userId
+            }) return null
+        if (account.isAnonymous || !CloudflareAccountClient.enabled) return profile.pinEnabled
+        if (profile.id.isBlank()) return null
+        val flags = refreshProfileEntryPinStates() ?: return null
+        if (AuthRepository.state.value != account || _state.value.profiles.none {
+                it.profileIndex == profile.profileIndex && it.id == profile.id && it.userId == profile.userId
+            }) return null
+        return flags[profile.id]
+    }
+
+    internal fun currentProfileIdentity(profile: NuvioProfile): NuvioProfile? =
+        _state.value.profiles.singleOrNull {
+            it.profileIndex == profile.profileIndex && it.id == profile.id && it.userId == profile.userId
+        }
+
+    suspend fun verifyPin(profile: NuvioProfile, pin: String): PinVerifyResult {
+        val account = AuthRepository.state.value
+        if (currentProfileIdentity(profile) == null) return PinVerifyResult(unlocked = false)
+        val result = verifyPin(profile.profileIndex, pin)
+        return if (AuthRepository.state.value == account && currentProfileIdentity(profile) != null) result
+        else PinVerifyResult(unlocked = false)
+    }
+
     suspend fun verifyPin(profileIndex: Int, pin: String): PinVerifyResult {
         if (CloudflareAccountClient.enabled) {
             val uuid = _state.value.profiles.firstOrNull { it.profileIndex == profileIndex }?.id.orEmpty()
@@ -616,8 +694,9 @@ object ProfileRepository {
                 if (unlocked) rememberVerifiedPin(profileIndex = profileIndex, pin = pin)
                 PinVerifyResult(unlocked = unlocked, retryAfterSeconds = retry)
             }.getOrElse { error ->
-                log.w(error) { "Vérification PIN Cloudflare différée, cache local utilisé" }
-                verifyPinLocally(profileIndex, pin)
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                log.w(error) { "Vérification PIN Cloudflare indisponible" }
+                PinVerifyResult(unlocked = false, message = getString(Res.string.profile_pin_offline_verification_requires_online))
             }
         }
         return verifyPinLocally(profileIndex, pin)
@@ -754,7 +833,7 @@ object ProfileRepository {
     private fun verifyPinLocally(profileIndex: Int, pin: String): PinVerifyResult {
         val profile = _state.value.profiles.find { it.profileIndex == profileIndex }
         if (profile?.pinEnabled != true) {
-            return PinVerifyResult(unlocked = true)
+            return PinVerifyResult(unlocked = false)
         }
 
         val payload = ProfilePinCacheStorage.loadPayload(profileIndex).orEmpty().trim()

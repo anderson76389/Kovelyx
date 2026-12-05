@@ -115,7 +115,8 @@ fun profileAvatarImageUrl(profile: NuvioProfile, avatar: AvatarCatalogItem?): St
 internal fun NuvioProfile.deviceStartupKey(): String =
     if (id.isNotBlank()) "cloud:$id" else "local:$profileIndex"
 
-internal fun resolveDeviceStartupProfile(
+/** Resolve the device's intended identity, whether or not it needs a PIN. */
+internal fun resolveDeviceStartupTarget(
     profiles: List<NuvioProfile>,
     fixedKey: String?,
     rememberLast: Boolean,
@@ -127,5 +128,29 @@ internal fun resolveDeviceStartupProfile(
     } else if (rememberLast && hasSelected) {
         profiles.singleOrNull { it.profileIndex == activeIndex }
     } else null
-    return profile?.takeUnless { it.pinEnabled }
+    return profile?.takeIf { target ->
+        profiles.count { it.deviceStartupKey() == target.deviceStartupKey() } == 1
+    }
+}
+
+/** Automatic entry is reserved for an explicitly unlocked target. */
+internal fun resolveDeviceStartupProfile(
+    profiles: List<NuvioProfile>,
+    fixedKey: String?,
+    rememberLast: Boolean,
+    hasSelected: Boolean,
+    activeIndex: Int,
+): NuvioProfile? = resolveDeviceStartupTarget(profiles, fixedKey, rememberLast, hasSelected, activeIndex)
+    ?.takeUnless { it.pinEnabled }
+
+/** A profile editor changes only its own startup assignment, not the active workspace. */
+internal fun ProfileState.withFixedStartupProfileFor(profile: NuvioProfile, enabled: Boolean): ProfileState {
+    val target = profiles.singleOrNull {
+        it.profileIndex == profile.profileIndex && it.id == profile.id && it.userId == profile.userId
+    } ?: return this
+    val key = target.deviceStartupKey()
+    if (profiles.count { it.deviceStartupKey() == key } != 1) return this
+    return if (enabled) copy(fixedStartupProfileKey = key, rememberLastProfileEnabled = false)
+    else if (fixedStartupProfileKey == key) copy(fixedStartupProfileKey = null)
+    else this
 }

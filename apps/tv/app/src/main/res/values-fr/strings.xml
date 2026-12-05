@@ -432,7 +432,7 @@
     <string name="advanced_clear_cw_cache_subtitle">Supprimer les miniatures, titres et données d’enrichissement en cache pour Continuer à regarder</string>
     <string name="advanced_clear_cw_cache_done">Cache effacé</string>
     <string name="advanced_remember_last_profile">Se souvenir du dernier profil</string>
-    <string name="advanced_remember_last_profile_subtitle">Se souvenir du dernier profil sélectionné au démarrage</string>
+    <string name="advanced_remember_last_profile_subtitle">Ouvrir le dernier profil utilisé sur cet appareil, au lieu du profil fixe.</string>
     <string name="settings_debug">Débogage</string>
     <string name="settings_plugins_section_subtitle">Gérer les dépôts, fournisseurs et états des plugins</string>
     <string name="settings_account_section_subtitle">Compte et état de la synchronisation</string>
@@ -3483,7 +3483,7 @@
     <string name="mdblist_invalid_client">MDBList refuse l’application OAuth. Utilisez l’identifiant client d’une application Device Code créée sur mdblist.com/developer/, et non votre clé API.</string>
     <string name="profile_fixed_startup_enable">Utiliser ce profil au démarrage</string>
     <string name="profile_fixed_startup_disable">Désactiver le profil fixe</string>
-    <string name="profile_fixed_startup_description">Démarrer sur %1$s sur cet appareil. Un profil avec PIN nécessite une sélection manuelle.</string>
+    <string name="profile_fixed_startup_description">Ouvrir directement %1$s sur cet appareil. Le code PIN reste obligatoire si le profil est protégé.</string>
     <string name="profile_last_startup_enable">Reprendre le dernier profil utilisé</string>
     <string name="profile_last_startup_disable">Ne plus reprendre le dernier profil</string>
 </resources>

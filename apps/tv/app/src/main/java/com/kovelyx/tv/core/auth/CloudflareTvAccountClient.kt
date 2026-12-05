@@ -488,14 +488,17 @@ internal object CloudflareTvAccountClient {
 
     /** These PIN endpoints are owned by Better Auth and isolated from kv_sync. */
     suspend fun cloudProfilePinStates(): Map<String, Boolean> {
-        val (status, data) = profilePinRequest("/v1/profile-pins", "GET")
-        check(status == 200) { "État PIN Cloudflare indisponible (HTTP $status)" }
-        val values = data.optJSONArray("profiles") ?: return emptyMap()
-        return (0 until values.length()).mapNotNull { i ->
-            val row = values.optJSONObject(i) ?: return@mapNotNull null
-            val id = row.optString("profileId")
-            if (id.matches(Regex("[a-fA-F0-9-]{36}")))
-                id to row.optBoolean("pinEnabled", false) else null
+        // /v1/profile-pins lists only locked rows; /v1/profiles supplies
+        // explicit true/false flags for every profile belonging to the account.
+        val active = checkNotNull(account) { "Compte Kovelyx non connecté" }
+        val rows = cloudProfileDetails()
+        check(account?.bearerToken == active.bearerToken) { "Compte modifié" }
+        return rows.mapNotNull { row ->
+            val id = row.optString("id")
+            val enabled = row.opt("pinEnabled") as? Boolean ?: return@mapNotNull null
+            id.takeIf { it.matches(Regex("[a-fA-F0-9-]{36}")) }?.let { it to enabled }
+        }.groupBy { it.first }.mapNotNull { (id, entries) ->
+            entries.singleOrNull()?.let { id to it.second }
         }.toMap()
     }
 

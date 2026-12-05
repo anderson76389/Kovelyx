@@ -145,7 +145,7 @@ internal fun ProfilePopupContent(
                                 profileName = lockedProfile.name,
                                 onVerified = { onPinVerified(lockedProfile) },
                                 onCancel = onPinCancelled,
-                                verifyPin = { ProfileRepository.verifyPin(lockedProfile.profileIndex, it) },
+                                verifyPin = { ProfileRepository.verifyPin(lockedProfile, it) },
                             )
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
