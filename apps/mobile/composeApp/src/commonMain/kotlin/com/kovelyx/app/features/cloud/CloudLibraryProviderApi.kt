@@ -17,6 +17,7 @@ internal interface CloudLibraryProviderApi {
 
 internal object CloudLibraryProviderApis {
     private val registered = listOf(
+        AllDebridCloudLibraryProviderApi(),
         TorboxCloudLibraryProviderApi(),
         PremiumizeCloudLibraryProviderApi(),
     )

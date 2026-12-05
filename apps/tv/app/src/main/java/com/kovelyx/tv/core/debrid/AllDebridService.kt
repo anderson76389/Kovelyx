@@ -19,11 +19,12 @@ class AllDebridService @Inject constructor(
     @Named("directDebrid") private val http: OkHttpClient,
     private val settings: DebridSettingsDataStore,
 ) {
-    private val client = AllDebridClient(AllDebridTransport { endpoint, key, fields ->
+    internal val client = AllDebridClient(AllDebridTransport { endpoint, key, fields ->
         withContext(Dispatchers.IO) {
-            val request = Request.Builder().url("https://api.alldebrid.com/v4/$endpoint")
+            val version = if (endpoint == "magnet/status") "v4.1" else "v4"
+            val request = Request.Builder().url("https://api.alldebrid.com/$version/$endpoint")
                 .header("Authorization", "Bearer $key")
-            if (fields.isNotEmpty()) request.post(FormBody.Builder().apply { fields.forEach { (k, v) -> add(k, v) } }.build())
+            if (fields.isNotEmpty() || endpoint == "magnet/status") request.post(FormBody.Builder().apply { fields.forEach { (k, v) -> add(k, v) } }.build())
             http.newCall(request.build()).execute().use { response ->
                 DebridHttpReply(response.code, response.body?.string().orEmpty())
             }

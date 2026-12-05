@@ -286,6 +286,8 @@ object ProfileRepository {
 
     fun selectProfile(profileIndex: Int) {
         activeProfileIndex = profileIndex
+        com.kovelyx.app.features.cloud.CloudLibraryRepository.onProfileChanged()
+        com.kovelyx.app.features.debrid.DebridSettingsRepository.onProfileChanged()
         CustomPosterUrlRepository.onProfileChanged()
         val selectedProfile = _state.value.profiles.find { it.profileIndex == profileIndex }
         _state.value = _state.value.copy(

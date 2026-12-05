@@ -29,7 +29,8 @@ data class CloudLibraryFileProgress(
 /** Local-only Cloud file progress. It deliberately does not feed Continue Watching or sync. */
 @Singleton
 class CloudLibraryPlaybackProgressStore @Inject constructor(
-    @ApplicationContext context: Context
+    @ApplicationContext context: Context,
+    private val profileManager: com.kovelyx.tv.core.profile.ProfileManager
 ) {
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
@@ -64,7 +65,9 @@ class CloudLibraryPlaybackProgressStore @Inject constructor(
     }
 
     private fun progressKey(item: CloudLibraryItem, file: CloudLibraryFile): String {
-        val identity = "${item.stableKey}\u0000${file.stableKey}"
+        val identity = if (item.providerId == "alldebrid")
+            "${profileManager.activeProfileId.value}\u0000${item.stableKey}\u0000${file.stableKey}"
+        else "${item.stableKey}\u0000${file.stableKey}"
         return Base64.encodeToString(
             identity.toByteArray(Charsets.UTF_8),
             Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING

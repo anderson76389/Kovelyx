@@ -71,7 +71,11 @@ object DebridProviders {
         id = ALL_DEBRID_ID,
         displayName = "AllDebrid",
         shortName = "AD",
-        capabilities = setOf(DebridProviderCapability.ClientResolve, DebridProviderCapability.LocalTorrentResolve),
+        capabilities = setOf(
+            DebridProviderCapability.ClientResolve,
+            DebridProviderCapability.LocalTorrentResolve,
+            DebridProviderCapability.CloudLibrary,
+        ),
     )
 
     private val registered = listOf(AllDebrid, RealDebrid, Torbox)
