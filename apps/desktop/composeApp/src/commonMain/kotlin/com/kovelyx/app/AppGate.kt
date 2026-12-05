@@ -191,10 +191,10 @@ internal fun AppGate(
     var editingProfile by remember { mutableStateOf<NuvioProfile?>(null) }
     var autoSkipProfileSelection by remember { mutableStateOf(false) }
     var startupPinsVerified by remember { mutableStateOf(false) }
-    var profileSelectionLoading by rememberSaveable { mutableStateOf(false) }
-    var profileSelectionTransitionActive by rememberSaveable { mutableStateOf(false) }
+    var profileSelectionLoading by remember { mutableStateOf(false) }
+    var profileSelectionTransitionActive by remember { mutableStateOf(false) }
     var skipProfileSelectionEnterAnimation by remember { mutableStateOf(false) }
-    var mainContentStarted by rememberSaveable { mutableStateOf(false) }
+    var mainContentStarted by remember { mutableStateOf(false) }
     var switchingProfile by remember { mutableStateOf<NuvioProfile?>(null) }
     val gateScope = rememberCoroutineScope()
     val externalMainContentReady = if (!renderMainContent && appGateController != null) {
