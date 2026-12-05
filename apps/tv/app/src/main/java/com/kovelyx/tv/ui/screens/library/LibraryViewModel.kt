@@ -358,6 +358,8 @@ class LibraryViewModel @Inject constructor(
     fun refreshCloudLibrary() {
         val current = _uiState.value.cloudLibrary
         if (current.isRefreshing) return
+        val profileId = profileManager.activeProfileId.value
+        val version = _uiState.value.cloudLibrarySettingsVersion
         cloudRefreshJob = viewModelScope.launch {
             _uiState.update { state ->
                 state.copy(
@@ -370,11 +372,13 @@ class LibraryViewModel @Inject constructor(
             runCatching {
                 cloudLibraryRepository.refresh()
             }.onSuccess { refreshed ->
+                if (profileManager.activeProfileId.value != profileId || _uiState.value.cloudLibrarySettingsVersion != version) return@launch
                 _uiState.update { state ->
                     state.copy(cloudLibrary = refreshed).withVisibleCloudItems()
                 }
             }.onFailure { error ->
-                if (error is CancellationException) return@launch
+                if (error is CancellationException || profileManager.activeProfileId.value != profileId ||
+                    _uiState.value.cloudLibrarySettingsVersion != version) return@launch
                 setError(error.message ?: context.getString(R.string.cloud_library_play_failed))
                 _uiState.update { state ->
                     state.copy(cloudLibrary = state.cloudLibrary.copy(isLoaded = true, isRefreshing = false)).withVisibleCloudItems()
@@ -412,9 +416,12 @@ class LibraryViewModel @Inject constructor(
     ) {
         val resolveKey = "${item.stableKey}:${file.stableKey}"
         if (_uiState.value.resolvingCloudFileKey != null) return
+        val profileId = profileManager.activeProfileId.value
+        val version = _uiState.value.cloudLibrarySettingsVersion
         viewModelScope.launch {
             _uiState.update { it.copy(resolvingCloudFileKey = resolveKey, errorMessage = null) }
             val result = cloudLibraryRepository.resolvePlayback(item, file)
+            if (profileManager.activeProfileId.value != profileId || _uiState.value.cloudLibrarySettingsVersion != version) return@launch
             _uiState.update { it.copy(resolvingCloudFileKey = null) }
             when (result) {
                 is CloudLibraryPlaybackResult.Success -> {
@@ -775,9 +782,9 @@ class LibraryViewModel @Inject constructor(
 
     private fun observeCloudLibrarySettings() {
         viewModelScope.launch {
-            debridSettingsDataStore.settings
-                .map { settings ->
+            combine(profileManager.activeProfileId, debridSettingsDataStore.settings) { profileId, settings ->
                     CloudLibrarySettingsSnapshot(
+                        profileId = profileId,
                         enabled = settings.cloudLibraryEnabled,
                         connectionKeys = DebridProviders.configuredServices(settings)
                             .filter { credential -> credential.provider.supports(DebridProviderCapability.CloudLibrary) }
@@ -846,6 +853,7 @@ class LibraryViewModel @Inject constructor(
     )
 
     private data class CloudLibrarySettingsSnapshot(
+        val profileId: Int,
         val enabled: Boolean,
         val connectionKeys: List<String>
     )

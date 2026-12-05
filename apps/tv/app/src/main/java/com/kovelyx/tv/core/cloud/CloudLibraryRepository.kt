@@ -18,7 +18,8 @@ class CloudLibraryRepository @Inject constructor(
     private val dataStore: DebridSettingsDataStore,
     torboxApi: TorboxCloudLibraryProviderApi,
     premiumizeApi: PremiumizeCloudLibraryProviderApi,
-    allDebridApi: AllDebridCloudLibraryProviderApi
+    allDebridApi: AllDebridCloudLibraryProviderApi,
+    private val profileManager: com.kovelyx.tv.core.profile.ProfileManager
 ) {
     private val providerApis: List<CloudLibraryProviderApi> = listOf(allDebridApi, torboxApi, premiumizeApi)
 
@@ -73,6 +74,7 @@ class CloudLibraryRepository @Inject constructor(
         file: CloudLibraryFile
     ): CloudLibraryPlaybackResult {
         if (!file.playable) return CloudLibraryPlaybackResult.NotPlayable
+        val profileId = profileManager.activeProfileId.value
         val settings = dataStore.settings.first()
         if (!settings.cloudLibraryEnabled) {
             return CloudLibraryPlaybackResult.Failed(
@@ -84,11 +86,15 @@ class CloudLibraryRepository @Inject constructor(
             ?: return CloudLibraryPlaybackResult.MissingCredentials
         val api = providerApis.firstOrNull { it.provider.id == item.providerId }
             ?: return CloudLibraryPlaybackResult.Failed()
-        return api.resolvePlayback(
+        val result = api.resolvePlayback(
             apiKey = credential.apiKey,
             item = item,
             file = file
         )
+        val current = dataStore.settings.first()
+        if (profileManager.activeProfileId.value != profileId || !current.cloudLibraryEnabled ||
+            current.apiKeyFor(item.providerId) != credential.apiKey) return CloudLibraryPlaybackResult.MissingCredentials
+        return result
     }
 
     suspend fun connectedCloudCredentials(): List<DebridServiceCredential> {

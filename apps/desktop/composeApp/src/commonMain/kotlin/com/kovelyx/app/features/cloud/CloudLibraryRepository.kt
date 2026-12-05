@@ -5,12 +5,15 @@ import com.kovelyx.app.features.debrid.DebridProviders
 import com.kovelyx.app.features.debrid.DebridServiceCredential
 import com.kovelyx.app.features.debrid.DebridSettingsRepository
 import com.kovelyx.app.features.debrid.supports
+import com.kovelyx.app.features.profiles.ProfileRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.cloud_library_playback_disabled
@@ -21,8 +24,10 @@ internal class CloudLibraryStore(
     private val credentialsProvider: suspend () -> List<DebridServiceCredential>,
     private val providerApis: List<CloudLibraryProviderApi>,
 ) {
-    suspend fun refresh(): CloudLibraryUiState {
-        val credentials = credentialsProvider()
+    suspend fun refresh(): CloudLibraryUiState = refresh(credentialsProvider())
+
+    suspend fun refresh(connectionCredentials: List<DebridServiceCredential>): CloudLibraryUiState {
+        val credentials = connectionCredentials
             .filter { credential -> credential.provider.supports(DebridProviderCapability.CloudLibrary) }
 
         val providerStates = credentials.map { credential ->
@@ -96,43 +101,74 @@ object CloudLibraryRepository {
         providerApis = CloudLibraryProviderApis.all(),
     )
     private val _uiState = MutableStateFlow(CloudLibraryUiState())
-    private var loadedConnectionKeys: List<CloudConnectionKey> = emptyList()
+    private var loadedContext: CloudConnectionContext? = null
+    private var requestedContext: CloudConnectionContext? = null
+    private var refreshJob: Job? = null
+    private val requestRevision = MutableStateFlow(0L)
     val uiState = _uiState.asStateFlow()
 
+    /** Called when the local workspace switches; never display the preceding profile's files. */
+    fun onProfileChanged() {
+        requestRevision.update { it + 1 }
+        refreshJob?.cancel()
+        loadedContext = null
+        requestedContext = null
+        _uiState.value = CloudLibraryUiState()
+    }
+
     fun ensureLoaded() {
-        DebridSettingsRepository.ensureLoaded()
-        if (!DebridSettingsRepository.snapshot().cloudLibraryEnabled) {
-            loadedConnectionKeys = emptyList()
-            _uiState.value = CloudLibraryUiState(isLoaded = true, isEnabled = false)
+        val connection = connectionContext()
+        if (!connection.enabled) {
+            disableLibrary()
             return
         }
         val current = _uiState.value
-        if (current.isRefreshing) return
-        val connectedKeys = connectedCloudConnectionKeys()
-        if (!current.isLoaded || connectedKeys != loadedConnectionKeys) {
-            refresh()
-        }
+        if (current.isRefreshing && requestedContext == connection) return
+        if (!current.isLoaded || loadedContext != connection) refresh()
     }
 
     fun refresh() {
-        DebridSettingsRepository.ensureLoaded()
-        if (!DebridSettingsRepository.snapshot().cloudLibraryEnabled) {
-            loadedConnectionKeys = emptyList()
-            _uiState.value = CloudLibraryUiState(isLoaded = true, isEnabled = false)
+        val connection = connectionContext()
+        if (!connection.enabled) {
+            disableLibrary()
             return
         }
+        refreshJob?.cancel()
+        val revision = startRefresh(connection)
+        refreshJob = scope.launch {
+            val refreshed = store.refresh(connection.credentials)
+            acceptRefresh(connection, revision, refreshed)
+        }
+    }
+
+    private fun disableLibrary() {
+        onProfileChanged()
+        _uiState.value = CloudLibraryUiState(isLoaded = true, isEnabled = false)
+    }
+
+    private fun startRefresh(connection: CloudConnectionContext): Long {
+        val revision = requestRevision.updateAndGet { it + 1 }
+        requestedContext = connection
         _uiState.update { current ->
-            current.copy(
+            if (loadedContext != connection) CloudLibraryUiState(isEnabled = true, isRefreshing = true)
+            else current.copy(
                 isEnabled = true,
                 isRefreshing = true,
                 providers = current.providers.map { it.copy(isLoading = true, errorMessage = null) },
             )
         }
-        scope.launch {
-            val refreshed = store.refresh()
-            loadedConnectionKeys = connectedCloudConnectionKeys()
-            _uiState.value = refreshed
+        return revision
+    }
+
+    private fun acceptRefresh(
+        connection: CloudConnectionContext, revision: Long, refreshed: CloudLibraryUiState,
+    ): Boolean {
+        if (requestRevision.value != revision || connectionContext() != connection) return false
+        loadedContext = connection
+        _uiState.update { current ->
+            if (requestRevision.value == revision && connectionContext() == connection) refreshed else current
         }
+        return requestRevision.value == revision && connectionContext() == connection
     }
 
     suspend fun findPlaybackTargetForProgress(
@@ -151,16 +187,15 @@ object CloudLibraryRepository {
         contentId: String,
         videoId: String,
     ): CloudLibraryPlaybackTargetLookupResult {
-        DebridSettingsRepository.ensureLoaded()
-        if (!DebridSettingsRepository.snapshot().cloudLibraryEnabled) {
-            loadedConnectionKeys = emptyList()
-            _uiState.value = CloudLibraryUiState(isLoaded = true, isEnabled = false)
+        val connection = connectionContext()
+        if (!connection.enabled) {
+            disableLibrary()
             return CloudLibraryPlaybackTargetLookupResult.Disabled
         }
 
         val providerId = cloudLibraryProviderId(contentId)
             .ifBlank { cloudLibraryProviderId(videoId) }
-        val connectedCredentials = connectedCloudCredentials()
+        val connectedCredentials = connection.credentials
         if (connectedCredentials.isEmpty()) {
             return CloudLibraryPlaybackTargetLookupResult.NotConnected(
                 providerName = providerId.takeIf { it.isNotBlank() }?.let(DebridProviders::displayName),
@@ -175,12 +210,14 @@ object CloudLibraryRepository {
             )
         }
 
-        _uiState.value.findPlaybackTargetForProgress(
-            contentId = contentId,
-            videoId = videoId,
-        )?.let { target -> return CloudLibraryPlaybackTargetLookupResult.Found(target) }
+        if (loadedContext == connection) {
+            _uiState.value.findPlaybackTargetForProgress(
+                contentId = contentId,
+                videoId = videoId,
+            )?.let { target -> return CloudLibraryPlaybackTargetLookupResult.Found(target) }
+        }
 
-        val refreshed = refreshNow()
+        val refreshed = refreshNow(connection)
         val refreshedTarget = refreshed.findPlaybackTargetForProgress(
             contentId = contentId,
             videoId = videoId,
@@ -196,11 +233,15 @@ object CloudLibraryRepository {
         item: CloudLibraryItem,
         file: CloudLibraryFile,
     ): CloudLibraryPlaybackResult {
-        DebridSettingsRepository.ensureLoaded()
-        if (!DebridSettingsRepository.snapshot().cloudLibraryEnabled) {
+        val connection = connectionContext()
+        if (!connection.enabled) {
             return CloudLibraryPlaybackResult.Failed(getString(Res.string.cloud_library_playback_disabled))
         }
+        if (item.providerId == DebridProviders.ALL_DEBRID_ID && loadedContext != connection) {
+            return CloudLibraryPlaybackResult.MissingCredentials
+        }
         val result = store.resolvePlayback(item, file)
+        if (connectionContext() != connection) return CloudLibraryPlaybackResult.MissingCredentials
         if (result is CloudLibraryPlaybackResult.Success && item.providerId != DebridProviders.ALL_DEBRID_ID) {
             rememberResolvedPlaybackUrl(item = item, file = file, url = result.url)
         }
@@ -222,39 +263,31 @@ object CloudLibraryRepository {
         }
     }
 
-    private fun connectedCloudCredentials(): List<DebridServiceCredential> =
-        DebridSettingsRepository.snapshot()
-            .takeIf { settings -> settings.cloudLibraryEnabled }
-            ?.let(DebridProviders::configuredServices)
-            .orEmpty()
-            .filter { credential -> credential.provider.supports(DebridProviderCapability.CloudLibrary) }
-
-    private fun connectedCloudConnectionKeys(): List<CloudConnectionKey> =
-        connectedCloudCredentials().map { credential ->
-            CloudConnectionKey(
-                providerId = credential.provider.id,
-                apiKeyHash = credential.apiKey.hashCode(),
-            )
-        }.sortedBy { it.providerId }
-
-    private suspend fun refreshNow(): CloudLibraryUiState {
-        _uiState.update { current ->
-            current.copy(
-                isEnabled = true,
-                isRefreshing = true,
-                providers = current.providers.map { it.copy(isLoading = true, errorMessage = null) },
-            )
-        }
-        val refreshed = store.refresh()
-        loadedConnectionKeys = connectedCloudConnectionKeys()
-        _uiState.value = refreshed
-        return refreshed
+    private fun connectionContext(): CloudConnectionContext {
+        val settings = DebridSettingsRepository.snapshot()
+        return CloudConnectionContext(
+            profileId = ProfileRepository.activeProfileId,
+            enabled = settings.cloudLibraryEnabled,
+            credentials = DebridProviders.configuredServices(settings)
+                .filter { settings.cloudLibraryEnabled && it.provider.supports(DebridProviderCapability.CloudLibrary) },
+        )
     }
 
-    private data class CloudConnectionKey(
-        val providerId: String,
-        val apiKeyHash: Int,
+    private suspend fun refreshNow(connection: CloudConnectionContext): CloudLibraryUiState {
+        refreshJob?.cancel()
+        val revision = startRefresh(connection)
+        val refreshed = store.refresh(connection.credentials)
+        return if (acceptRefresh(connection, revision, refreshed)) refreshed
+        else CloudLibraryUiState(isLoaded = false)
+    }
+
+    // Private in-memory identity only; never serialized or logged.
+    private data class CloudConnectionContext(
+        val profileId: Int,
+        val enabled: Boolean,
+        val credentials: List<DebridServiceCredential>,
     )
+
 }
 
 internal fun CloudLibraryUiState.findPlaybackTargetForProgress(
