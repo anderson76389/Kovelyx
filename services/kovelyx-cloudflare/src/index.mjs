@@ -31,6 +31,7 @@ function makeAuth(request, env) {
     trustedOrigins: ["https://anderson76389.github.io", new URL(request.url).origin],
     emailAndPassword: {
       enabled: true,
+      disableSignUp: env.KOVELYX_REGISTRATION_OPEN !== "true",
       requireEmailVerification: false,
       minPasswordLength: 12,
       maxPasswordLength: 128
@@ -361,7 +362,7 @@ export default {
       if (url.pathname === "/v1/catalogue-chunk") return respond(await handleCatalogueChunk(request,env,user,await readJson(request)));
       return respond(jsonResponse({error:"Route inconnue"},404));
     } catch (error) {
-      console.error("Kovelyx Cloud request failed", {path:url.pathname,kind:error?.name || "Error"});
+      console.error("Kovelyx Cloud request failed");
       if (/quota|daily limit|rate limit|too many requests|D1_ERROR:.*limit/i.test(String(error?.message || "")))
         return respond(jsonResponse({error:"Quota temporairement atteint ; modifications locales conservées"},429,{"retry-after":"900"}));
       return respond(jsonResponse({error:"Erreur du serveur Kovelyx"},500));

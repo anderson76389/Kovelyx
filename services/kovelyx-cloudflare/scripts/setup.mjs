@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(fileURLToPath(new URL("../", import.meta.url)));
 process.chdir(root);
+process.umask(0o077);
 const wrangler = ["wrangler"];
 const name = "kovelyx-accounts";
 
@@ -71,6 +72,7 @@ if (updated !== config) {
 if (databaseAlreadyExists) {
   const safeDir = join(homedir(), "Kovelyx-sauvegardes-D1");
   mkdirSync(safeDir, { recursive: true, mode: 0o700 });
+  if (process.platform !== "win32") chmodSync(safeDir, 0o700);
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const backup = join(safeDir, `kovelyx-D1-${stamp}-${randomBytes(4).toString("hex")}.sql`);
   console.log("\nSauvegarde obligatoire de la base D1 existante avant migration.");

@@ -10,6 +10,22 @@
 **/*.keystore
 **/*.pem
 **/*.key
+*.p12
+*.pfx
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.wrangler/
+.wrangler-private-backup.toml
+.wrangler-verified-deploy.toml
+Kovelyx-sauvegardes-D1/
+kovelyx-D1-*.sql
+android-signing-bundle.txt
+bitwarden_export*.json
+bitwarden_export*.csv
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
 
 # Builds et caches (fichiers générés localement)
 **/.gradle/
