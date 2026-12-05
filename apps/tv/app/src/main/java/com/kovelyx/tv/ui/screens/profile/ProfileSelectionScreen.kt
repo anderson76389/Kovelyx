@@ -213,7 +213,8 @@ fun ProfileSelectionScreen(
     onProfileThemeFocused: ((com.kovelyx.tv.domain.model.AppTheme?) -> Unit)? = null,
     screenMode: ProfileSelectionMode = ProfileSelectionMode.Selection,
     onBackPress: (() -> Unit)? = null,
-    viewModel: ProfileSelectionViewModel = hiltViewModel()
+    viewModel: ProfileSelectionViewModel = hiltViewModel(),
+    initialUnlockProfileId: Int? = null,
 ) {
     val context = LocalContext.current
     LaunchedEffect(viewModel) {
@@ -253,7 +254,20 @@ fun ProfileSelectionScreen(
     var profileToEdit by remember { mutableStateOf<UserProfile?>(null) }
     var settingsCopyTarget by remember { mutableStateOf<UserProfile?>(null) }
     var settingsCopyError by remember { mutableStateOf<String?>(null) }
-    var pinOverlayState by remember { mutableStateOf<ProfilePinOverlayState?>(null) }
+    var pinOverlayState by remember {
+        mutableStateOf<ProfilePinOverlayState?>(
+            profiles.singleOrNull { it.id == initialUnlockProfileId }?.let { ProfilePinOverlayState.Unlock(it) }
+        )
+    }
+    var initialUnlockPresented by remember(initialUnlockProfileId) { mutableStateOf(pinOverlayState != null) }
+    LaunchedEffect(initialUnlockProfileId, profiles) {
+        if (initialUnlockProfileId != null && !initialUnlockPresented) {
+            profiles.singleOrNull { it.id == initialUnlockProfileId }?.let { target ->
+                initialUnlockPresented = true
+                pinOverlayState = ProfilePinOverlayState.Unlock(target)
+            }
+        }
+    }
     var pinOverlayError by remember { mutableStateOf<String?>(null) }
     var profileActionMessage by remember { mutableStateOf<String?>(null) }
     val onProfileFocusedChange = remember(onProfileFocusChanged, onProfileThemeFocused) {
@@ -270,15 +284,21 @@ fun ProfileSelectionScreen(
         val theme = profileThemes[pid]
         theme?.brandWordmarkResource
     }
-    val selectProfile: (Int) -> Unit = { profileId ->
+    val selectProfile: (UserProfile, Boolean) -> Unit = { profile, pinVerified ->
         if (!viewModel.isSelectingProfile) {
             onProfileClicked()
             viewModel.selectProfile(
-                id = profileId,
+                profile = profile,
+                pinVerified = pinVerified,
                 onComplete = onProfileSelected,
                 onFailure = {
                     onProfileSelectionFailed()
                     profileActionMessage = context.getString(R.string.account_error_generic_retry)
+                },
+                onPinRequired = {
+                    onProfileSelectionFailed()
+                    pinOverlayError = null
+                    pinOverlayState = ProfilePinOverlayState.Unlock(profile)
                 }
             )
         }
@@ -421,7 +441,7 @@ fun ProfileSelectionScreen(
                                 pinOverlayError = null
                                 pinOverlayState = ProfilePinOverlayState.Unlock(profile)
                             } else {
-                                selectProfile(profile.id)
+                                selectProfile(profile, false)
                             }
                         }
                     },
@@ -474,7 +494,7 @@ fun ProfileSelectionScreen(
                                         if (verify.unlocked) {
                                             pinOverlayError = null
                                             pinOverlayState = null
-                                            selectProfile(activePinOverlay.profile.id)
+                                            selectProfile(activePinOverlay.profile, true)
                                         } else {
                                             pinOverlayError = if (verify.retryAfterSeconds > 0) {
                                                 context.getString(R.string.profile_pin_locked, verify.retryAfterSeconds)

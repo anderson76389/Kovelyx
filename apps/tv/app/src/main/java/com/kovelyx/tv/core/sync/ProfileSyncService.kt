@@ -39,11 +39,19 @@ class ProfileSyncService @Inject constructor(
         Result.failure(UnsupportedOperationException("Utiliser la suppression de profil Cloudflare confirmée"))
 
     suspend fun pullProfileLockStates(): Result<Map<Int, Boolean>> = runCatching {
-        val pins = CloudflareTvAccountClient.cloudProfilePinStates()
-        profileManager.profiles.value.mapNotNull { profile ->
-            val uuid = profile.cloudProfileId ?: return@mapNotNull null
-            pins[uuid]?.let { profile.id to it }
+        // /v1/profile-pins lists only locked rows. Use /v1/profiles instead:
+        // it supplies explicit true/false flags for every profile owned by this account.
+        val account = checkNotNull(CloudflareTvAccountClient.account)
+        val rows = CloudflareTvAccountClient.cloudProfileDetails()
+        check(CloudflareTvAccountClient.account?.id == account.id) { "Compte modifié" }
+        val flags = rows.mapNotNull { row ->
+            val id = row.optString("id")
+            val enabled = row.opt("pinEnabled") as? Boolean ?: return@mapNotNull null
+            id.takeIf { it.isNotBlank() }?.let { it to enabled }
+        }.groupBy { it.first }.mapNotNull { (id, entries) ->
+            entries.singleOrNull()?.let { id to it.second }
         }.toMap()
+        com.kovelyx.tv.core.profile.resolveOwnedProfilePinStates(profileManager.profiles.value, flags)
     }
 
     suspend fun setProfilePin(profileId: Int, pin: String, currentPin: String? = null): SetProfilePinResult =

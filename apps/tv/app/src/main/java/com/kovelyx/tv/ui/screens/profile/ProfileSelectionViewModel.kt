@@ -168,12 +168,35 @@ class ProfileSelectionViewModel @Inject constructor(
     var isSelectingProfile = false
         private set
 
-    fun selectProfile(id: Int, onComplete: () -> Unit, onFailure: () -> Unit) {
+    fun selectProfile(
+        profile: UserProfile,
+        pinVerified: Boolean,
+        onComplete: () -> Unit,
+        onFailure: () -> Unit,
+        onPinRequired: () -> Unit,
+    ) {
         if (isSelectingProfile) return
         isSelectingProfile = true
         viewModelScope.launch {
             try {
-                profileManager.setActiveProfile(id)
+                val account = CloudflareTvAccountClient.account
+                val current = profileManager.profiles.value.singleOrNull { it.id == profile.id }
+                check(current != null && current.cloudProfileId == profile.cloudProfileId)
+                if (account != null && !pinVerified) {
+                    val states = profileSyncService.pullProfileLockStates().getOrThrow()
+                    profileLockStateDataStore.replaceAll(states)
+                    when (states[profile.id]) {
+                        true -> { onPinRequired(); return@launch }
+                        null -> { onFailure(); return@launch }
+                        false -> Unit
+                    }
+                } else if (account == null && current.cloudProfileId != null) {
+                    onFailure()
+                    return@launch
+                }
+                check(CloudflareTvAccountClient.account?.id == account?.id &&
+                    profileManager.profiles.value.singleOrNull { it.id == profile.id }?.cloudProfileId == profile.cloudProfileId)
+                profileManager.setActiveProfile(profile.id)
                 onComplete()
             } catch (error: CancellationException) {
                 throw error

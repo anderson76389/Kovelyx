@@ -122,7 +122,8 @@ fun profileAvatarImageUrl(profile: NuvioProfile, avatar: AvatarCatalogItem?): St
 internal fun NuvioProfile.deviceStartupKey(): String =
     if (id.isNotBlank()) "cloud:$id" else "local:$profileIndex"
 
-internal fun resolveDeviceStartupProfile(
+/** Resolve the device's intended identity, whether or not it needs a PIN. */
+internal fun resolveDeviceStartupTarget(
     profiles: List<NuvioProfile>,
     fixedKey: String?,
     rememberLast: Boolean,
@@ -134,5 +135,17 @@ internal fun resolveDeviceStartupProfile(
     } else if (rememberLast && hasSelected) {
         profiles.singleOrNull { it.profileIndex == activeIndex }
     } else null
-    return profile?.takeUnless { it.pinEnabled }
+    return profile?.takeIf { target ->
+        profiles.count { it.deviceStartupKey() == target.deviceStartupKey() } == 1
+    }
 }
+
+/** Automatic entry is reserved for an explicitly unlocked target. */
+internal fun resolveDeviceStartupProfile(
+    profiles: List<NuvioProfile>,
+    fixedKey: String?,
+    rememberLast: Boolean,
+    hasSelected: Boolean,
+    activeIndex: Int,
+): NuvioProfile? = resolveDeviceStartupTarget(profiles, fixedKey, rememberLast, hasSelected, activeIndex)
+    ?.takeUnless { it.pinEnabled }

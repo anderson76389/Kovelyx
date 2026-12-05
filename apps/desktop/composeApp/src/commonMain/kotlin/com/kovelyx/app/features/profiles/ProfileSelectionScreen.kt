@@ -83,10 +83,26 @@ fun ProfileSelectionScreen(
     activeProfileIndex: Int? = null,
     contentVisible: Boolean = true,
     modifier: Modifier = Modifier,
+    initialPinProfileIndex: Int? = null,
 ) {
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var pinDialogProfile by remember { mutableStateOf<NuvioProfile?>(null) }
+    var initialPinPresented by remember(initialPinProfileIndex) { mutableStateOf(false) }
+    var initialPinDismissed by remember(initialPinProfileIndex) { mutableStateOf(false) }
+    var checkingEntry by remember { mutableStateOf(false) }
+
+    LaunchedEffect(initialPinProfileIndex, profileState.profiles, interactionEnabled) {
+        if (!initialPinPresented && interactionEnabled && initialPinProfileIndex != null) {
+            val target = profileState.profiles.singleOrNull {
+                it.profileIndex == initialPinProfileIndex && it.pinEnabled
+            }
+            if (target != null) {
+                initialPinPresented = true
+                pinDialogProfile = target
+            }
+        }
+    }
     var isEditMode by remember { mutableStateOf(false) }
     var hoveredProfileIndex by remember { mutableStateOf<Int?>(null) }
 
@@ -94,7 +110,7 @@ fun ProfileSelectionScreen(
     val titleOffset = remember { Animatable(20f) }
     val manageAlpha = remember { Animatable(0f) }
     val onProfileClick: (NuvioProfile) -> Unit = { profile ->
-        if (interactionEnabled) {
+        if (interactionEnabled && !checkingEntry) {
             routeProfileSelection(
                 profile = profile,
                 isEditMode = isEditMode,
@@ -102,7 +118,19 @@ fun ProfileSelectionScreen(
                 onEditProfile = onEditProfile,
                 onActiveProfileSelected = { scope.launch { showAlreadyActiveProfileToast(it) } },
                 onPinRequired = { pinDialogProfile = it },
-                onProfileSelected = onProfileSelected,
+                onProfileSelected = { selected ->
+                    checkingEntry = true
+                    scope.launch {
+                        try {
+                            when (ProfileRepository.entryPinRequired(selected)) {
+                                false -> onProfileSelected(selected)
+                                true, null -> pinDialogProfile = selected
+                            }
+                        } finally {
+                            checkingEntry = false
+                        }
+                    }
+                },
             )
         }
     }
@@ -157,7 +185,7 @@ fun ProfileSelectionScreen(
         )
 
         AnimatedVisibility(
-            visible = contentVisible,
+            visible = contentVisible && (initialPinProfileIndex == null || initialPinDismissed),
             enter = fadeIn(tween(180)),
             exit = fadeOut(tween(180)),
             modifier = Modifier.fillMaxSize(),
@@ -342,14 +370,26 @@ fun ProfileSelectionScreen(
     pinDialogProfile?.let { profile ->
         PinEntryDialog(
             profileName = profile.name,
-            onVerify = { pin -> ProfileRepository.verifyPin(profile.profileIndex, pin) },
+            onVerify = { pin ->
+                val current = ProfileRepository.state.value.profiles.singleOrNull {
+                    it.profileIndex == profile.profileIndex && it.id == profile.id && it.userId == profile.userId
+                }
+                if (current == null) PinVerifyResult(unlocked = false)
+                else ProfileRepository.verifyPin(current.profileIndex, pin)
+            },
             onVerified = {
                 pinDialogProfile = null
-                if (interactionEnabled && profile.profileIndex != activeProfileIndex) {
-                    onProfileSelected(profile)
+                val current = ProfileRepository.state.value.profiles.singleOrNull {
+                    it.profileIndex == profile.profileIndex && it.id == profile.id && it.userId == profile.userId
+                }
+                if (interactionEnabled && current != null && current.profileIndex != activeProfileIndex) {
+                    onProfileSelected(current)
                 }
             },
-            onDismiss = { pinDialogProfile = null },
+            onDismiss = {
+                pinDialogProfile = null
+                initialPinDismissed = true
+            },
         )
     }
 }
