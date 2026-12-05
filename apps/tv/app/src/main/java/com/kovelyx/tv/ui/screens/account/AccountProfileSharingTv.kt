@@ -12,6 +12,7 @@ import androidx.tv.material3.Text
 import com.kovelyx.tv.core.auth.CloudflareTvAccountClient
 import com.kovelyx.tv.core.sync.CloudflareTvProfileSharing
 import com.kovelyx.tv.ui.theme.KovelyxTheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** TV D-pad friendly manual one-shot sharing; cloud profiles are never linked implicitly. */
@@ -33,8 +34,10 @@ internal fun AccountProfileSharingTv() {
             profiles = CloudflareTvAccountClient.cloudProfiles()
             source = profiles.firstOrNull()?.first.orEmpty()
             targets = emptySet()
-        } catch (error: Exception) {
-            status = error.message ?: "Profils Cloudflare indisponibles"
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            status = "Impossible de charger les profils du compte."
         }
     }
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -108,9 +111,10 @@ internal fun AccountProfileSharingTv() {
                                 status = "Terminé : " + result.profiles + " profil(s), " +
                                     result.addons + " listes d'extensions et " +
                                     result.catalogues + " ensembles de catalogues."
-                            } catch (error: Exception) {
-                                status = "Partage interrompu : " + (error.message ?: "Erreur Cloudflare") +
-                                    ". Aucun écrasement forcé."
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                status = "Copie interrompue. Vérifiez les profils destinataires avant de réessayer."
                             } finally { busy = false }
                         }
                     }

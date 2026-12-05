@@ -13,6 +13,7 @@ import com.kovelyx.app.core.cloud.CloudflareProfileSharing
 import com.kovelyx.app.core.ui.KovelyxStatusModal
 import com.kovelyx.app.core.ui.KovelyxSurfaceCard
 import com.kovelyx.app.features.profiles.ProfileRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** Cloud share: manual and opt-in; never copy library, playback, PINs or images. */
@@ -45,8 +46,10 @@ internal fun AccountProfileSharingCard(recipientId: String? = null) {
                 it.id != source && (recipientId == null || it.id == recipientId)
             }
             if (recipientId != null) selected = profiles.map { it.id }.toSet()
-        } catch (error: Exception) {
-            feedback = error.message ?: "Profils Cloudflare indisponibles"
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            feedback = "Impossible de charger les profils du compte."
             failed = true
         } finally { loading = false }
     }
@@ -128,10 +131,11 @@ internal fun AccountProfileSharingCard(recipientId: String? = null) {
                         feedback = "Terminé : " + result.profilesUpdated + " profil(s), " +
                             result.addonsUpdated + " liste(s) d'extensions, " +
                             result.cataloguesUpdated + " catalogue(s)."
-                    } catch (error: Exception) {
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
                         failed = true
-                        feedback = (error.message ?: "Partage interrompu") +
-                            ". Les données déjà présentes ne sont pas supprimées."
+                        feedback = "Copie interrompue. Vérifiez les profils destinataires avant de réessayer."
                     } finally { running = false; confirmation = false }
                 }
             }
