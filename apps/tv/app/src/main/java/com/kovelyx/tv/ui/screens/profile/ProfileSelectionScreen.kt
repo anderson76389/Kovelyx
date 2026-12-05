@@ -671,6 +671,7 @@ fun ProfileSelectionScreen(
             KovelyxDialog(
                 onDismiss = { longPressedProfile = null },
                 title = stringResource(R.string.profile_selection_options_title),
+                subtitle = profile.name,
                 width = 440.dp,
                 suppressFirstKeyUp = suppressOptionsDialogFirstKeyUp
             ) {
@@ -678,68 +679,7 @@ fun ProfileSelectionScreen(
                     modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(KovelyxTheme.spacing.sm),
                 ) {
-                    Text(stringResource(R.string.profile_custom_avatar_web_panel_note))
-                    Text(
-                        text = stringResource(R.string.advanced_section_startup),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = KovelyxTheme.colors.TextPrimary,
-                    )
-                    Text(
-                        text = stringResource(R.string.profile_fixed_startup_description, profile.name),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = KovelyxTheme.colors.TextSecondary,
-                    )
-                    Button(
-                        onClick = { viewModel.setFixedStartupProfileFor(profile, !fixedForThisProfile, onStartupError) },
-                        enabled = startupKey != null && startupPreference != null,
-                        modifier = Modifier.fillMaxWidth().then(
-                            if (startupKey != null) Modifier.focusRequester(primaryDialogFocusRequester) else Modifier
-                        ),
-                        colors = ButtonDefaults.colors(
-                            containerColor = KovelyxTheme.colors.BackgroundCard,
-                            contentColor = KovelyxTheme.colors.TextPrimary,
-                        ),
-                    ) {
-                        Text(stringResource(if (fixedForThisProfile) R.string.profile_fixed_startup_disable
-                            else R.string.profile_fixed_startup_enable))
-                    }
-                    Button(
-                        onClick = { viewModel.setRememberLastProfileEnabled(!rememberLast, onStartupError) },
-                        enabled = startupPreference != null,
-                        modifier = Modifier.fillMaxWidth().then(
-                            if (startupKey == null) Modifier.focusRequester(primaryDialogFocusRequester) else Modifier
-                        ),
-                        colors = ButtonDefaults.colors(
-                            containerColor = KovelyxTheme.colors.BackgroundCard,
-                            contentColor = KovelyxTheme.colors.TextPrimary,
-                        ),
-                    ) {
-                        Text(stringResource(if (rememberLast) R.string.profile_last_startup_disable
-                            else R.string.profile_last_startup_enable))
-                    }
-                    Text(
-                        text = stringResource(R.string.advanced_remember_last_profile_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = KovelyxTheme.colors.TextSecondary,
-                    )
-
-                    if (profiles.size > 1) {
-                        Button(
-                            onClick = {
-                                longPressedProfile = null
-                                settingsCopyError = null
-                                settingsCopyTarget = profile
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.colors(
-                                containerColor = KovelyxTheme.colors.BackgroundCard,
-                                contentColor = KovelyxTheme.colors.TextPrimary
-                            )
-                        ) {
-                            Text(stringResource(R.string.profile_copy_settings_label))
-                        }
-                    }
-
+                    ProfileOptionsSectionHeading(stringResource(R.string.profile_section_security))
                     Button(
                         onClick = {
                             longPressedProfile = null
@@ -750,7 +690,7 @@ fun ProfileSelectionScreen(
                                 ProfilePinOverlayState.Set(profile)
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().focusRequester(primaryDialogFocusRequester),
                         colors = ButtonDefaults.colors(
                             containerColor = KovelyxTheme.colors.BackgroundCard,
                             contentColor = KovelyxTheme.colors.TextPrimary
@@ -782,7 +722,65 @@ fun ProfileSelectionScreen(
                         }
                     }
 
+                    ProfileOptionsSectionHeading(stringResource(R.string.profile_section_startup))
+                    Text(
+                        text = stringResource(R.string.profile_fixed_startup_description, profile.name),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = KovelyxTheme.colors.TextSecondary,
+                    )
+                    Button(
+                        onClick = { viewModel.setFixedStartupProfileFor(profile, !fixedForThisProfile, onStartupError) },
+                        enabled = startupKey != null && startupPreference != null,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.colors(
+                            containerColor = KovelyxTheme.colors.BackgroundCard,
+                            contentColor = KovelyxTheme.colors.TextPrimary,
+                        ),
+                    ) {
+                        Text(stringResource(if (fixedForThisProfile) R.string.profile_fixed_startup_disable
+                            else R.string.profile_fixed_startup_enable))
+                    }
+                    Button(
+                        onClick = { viewModel.setRememberLastProfileEnabled(!rememberLast, onStartupError) },
+                        enabled = startupPreference != null,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.colors(
+                            containerColor = KovelyxTheme.colors.BackgroundCard,
+                            contentColor = KovelyxTheme.colors.TextPrimary,
+                        ),
+                    ) {
+                        Text(stringResource(if (rememberLast) R.string.profile_last_startup_disable
+                            else R.string.profile_last_startup_enable))
+                    }
+                    Text(
+                        text = stringResource(R.string.advanced_remember_last_profile_subtitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = KovelyxTheme.colors.TextSecondary,
+                    )
+
+                    if (profiles.size > 1) {
+                        ProfileOptionsSectionHeading(stringResource(R.string.profile_section_content))
+                        Button(
+                            onClick = {
+                                longPressedProfile = null
+                                settingsCopyError = null
+                                settingsCopyTarget = profile
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.colors(
+                                containerColor = KovelyxTheme.colors.BackgroundCard,
+                                contentColor = KovelyxTheme.colors.TextPrimary
+                            )
+                        ) {
+                            Text(stringResource(R.string.profile_copy_settings_label))
+                        }
+                    }
+
+                    ProfileOptionsSectionHeading(stringResource(R.string.profile_section_appearance))
+                    Text(stringResource(R.string.profile_custom_avatar_web_panel_note))
+
                     if (!profile.isPrimary) {
+                        ProfileOptionsSectionHeading(stringResource(R.string.profile_section_delete))
                         Button(
                             onClick = {
                                 longPressedProfile = null
@@ -871,6 +869,17 @@ fun ProfileSelectionScreen(
             }
         }
     }
+}
+
+@Composable
+private fun ProfileOptionsSectionHeading(title: String) {
+    Text(
+        text = title,
+        modifier = Modifier.fillMaxWidth().padding(top = KovelyxTheme.spacing.sm),
+        style = MaterialTheme.typography.titleMedium,
+        color = KovelyxTheme.colors.TextPrimary,
+        fontWeight = FontWeight.SemiBold,
+    )
 }
 
 @Composable

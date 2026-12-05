@@ -142,14 +142,16 @@ fun ProfileEditScreen(
             )
         }
 
-        item {
+        item(key = "profile_section_identity-heading") {
+            ProfileEditSectionHeading(stringResource(Res.string.profile_section_identity))
+        }
+        item(key = "profile-identity") {
             ProfileIdentityCard(
                 name = name,
                 isNew = isNew,
                 profileIndex = currentProfile?.profileIndex,
                 usesPrimaryAddons = usesPrimaryAddons,
                 onNameChange = { name = it },
-                onUsesPrimaryAddonsChange = { usesPrimaryAddons = it },
                 selectedAvatar = visibleAvatarItem,
                 customAvatarUrl = customAvatarUrl,
                 accentColor = previewAccent,
@@ -157,7 +159,102 @@ fun ProfileEditScreen(
             )
         }
 
-        item {
+        if (!isNew) {
+            item(key = "profile_section_security-heading") {
+                ProfileEditSectionHeading(stringResource(Res.string.profile_section_security))
+            }
+            item(key = "profile-security") {
+                KovelyxSurfaceCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Text(
+                            text = if (currentProfile?.pinEnabled == true) {
+                                stringResource(Res.string.profile_security_pin_enabled)
+                            } else {
+                                stringResource(Res.string.profile_security_pin_disabled)
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (currentProfile?.pinEnabled == true) {
+                            KovelyxPrimaryButton(
+                                text = stringResource(Res.string.profile_change_pin_lock),
+                                onClick = { showPinSetup = true },
+                            )
+                            KovelyxPrimaryButton(
+                                text = stringResource(Res.string.profile_remove_pin_lock),
+                                onClick = { showPinClear = true },
+                            )
+                        } else {
+                            KovelyxPrimaryButton(
+                                text = stringResource(Res.string.profile_set_pin_lock),
+                                onClick = { showPinSetup = true },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (currentProfile != null && ProfileRepository.currentProfileIdentity(currentProfile) != null) {
+            item(key = "profile_section_startup-heading") {
+                ProfileEditSectionHeading(stringResource(Res.string.profile_section_startup))
+            }
+            item(key = "profile-device-startup") {
+                KovelyxSurfaceCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        ProfileOptionRow(
+                            title = stringResource(Res.string.settings_fixed_startup_profile),
+                            description = stringResource(Res.string.settings_fixed_startup_profile_description, currentProfile.name),
+                            checked = profileState.fixedStartupProfileKey == currentProfile.deviceStartupKey(),
+                            onCheckedChange = { ProfileRepository.setFixedStartupProfileFor(currentProfile, it) },
+                        )
+                        ProfileOptionRow(
+                            title = stringResource(Res.string.settings_advanced_remember_last_profile),
+                            description = stringResource(Res.string.settings_advanced_remember_last_profile_description),
+                            checked = profileState.rememberLastProfileEnabled,
+                            onCheckedChange = ProfileRepository::setRememberLastProfileEnabled,
+                        )
+                    }
+                }
+            }
+        }
+
+        item(key = "profile_section_content-heading") {
+            ProfileEditSectionHeading(stringResource(Res.string.profile_section_content))
+        }
+        item(key = "profile-addon-preference") {
+            KovelyxSurfaceCard {
+                ProfileOptionRow(
+                    title = stringResource(Res.string.profile_use_primary_addons),
+                    description = stringResource(Res.string.profile_use_primary_addons_description),
+                    checked = usesPrimaryAddons,
+                    onCheckedChange = { usesPrimaryAddons = it },
+                )
+            }
+        }
+
+        if (currentProfile != null && currentProfile.id.length == 36 &&
+            profileState.activeProfile?.id?.length == 36 && CloudflareAccountClient.currentSession != null) {
+            item(key = "copy-profile-content-" + currentProfile.id) {
+                if (showContentCopy) {
+                    AccountProfileSharingCard(
+                        recipientId = currentProfile.id.takeUnless { it == profileState.activeProfile?.id },
+                    )
+                } else {
+                    KovelyxSurfaceCard {
+                        KovelyxPrimaryButton(
+                            text = stringResource(Res.string.profile_copy_extensions_catalogues),
+                            onClick = { showContentCopy = true },
+                        )
+                    }
+                }
+            }
+        }
+
+        item(key = "profile_section_appearance-heading") {
+            ProfileEditSectionHeading(stringResource(Res.string.profile_section_appearance))
+        }
+        item(key = "profile-avatar") {
             KovelyxSurfaceCard {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
@@ -212,7 +309,7 @@ fun ProfileEditScreen(
         }
 
         if (canChooseBackground) {
-            item {
+            item(key = "profile-background") {
                 KovelyxSurfaceCard {
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Text(
@@ -247,89 +344,6 @@ fun ProfileEditScreen(
                             },
                         )
                     }
-                }
-            }
-        }
-
-        // Le catalogue d'avatars Legacy n'appartient pas à Kovelyx.
-        // Les profils utilisent désormais une photo personnelle ou une URL.
-
-        if (!isNew) {
-            item {
-                KovelyxSurfaceCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text(
-                            text = stringResource(Res.string.profile_security),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = if (currentProfile?.pinEnabled == true) {
-                                stringResource(Res.string.profile_security_pin_enabled)
-                            } else {
-                                stringResource(Res.string.profile_security_pin_disabled)
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        if (currentProfile?.pinEnabled == true) {
-                            KovelyxPrimaryButton(
-                                text = stringResource(Res.string.profile_change_pin_lock),
-                                onClick = { showPinSetup = true },
-                            )
-                            KovelyxPrimaryButton(
-                                text = stringResource(Res.string.profile_remove_pin_lock),
-                                onClick = { showPinClear = true },
-                            )
-                        } else {
-                            KovelyxPrimaryButton(
-                                text = stringResource(Res.string.profile_set_pin_lock),
-                                onClick = { showPinSetup = true },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        if (currentProfile != null && ProfileRepository.currentProfileIdentity(currentProfile) != null) {
-            item(key = "profile-device-startup") {
-                KovelyxSurfaceCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Text(
-                            text = stringResource(Res.string.settings_advanced_section_startup),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        ProfileOptionRow(
-                            title = stringResource(Res.string.settings_fixed_startup_profile),
-                            description = stringResource(Res.string.settings_fixed_startup_profile_description, currentProfile.name),
-                            checked = profileState.fixedStartupProfileKey == currentProfile.deviceStartupKey(),
-                            onCheckedChange = { ProfileRepository.setFixedStartupProfileFor(currentProfile, it) },
-                        )
-                        ProfileOptionRow(
-                            title = stringResource(Res.string.settings_advanced_remember_last_profile),
-                            description = stringResource(Res.string.settings_advanced_remember_last_profile_description),
-                            checked = profileState.rememberLastProfileEnabled,
-                            onCheckedChange = ProfileRepository::setRememberLastProfileEnabled,
-                        )
-                    }
-                }
-            }
-        }
-
-        if (currentProfile != null && currentProfile.id.length == 36 &&
-            profileState.activeProfile?.id?.length == 36 && CloudflareAccountClient.currentSession != null) {
-            item(key = "copy-profile-content-" + currentProfile.id) {
-                if (showContentCopy) {
-                    AccountProfileSharingCard(
-                        recipientId = currentProfile.id.takeUnless { it == profileState.activeProfile?.id },
-                    )
-                } else {
-                    KovelyxPrimaryButton(
-                        text = "Copier les extensions et les catalogues",
-                        onClick = { showContentCopy = true },
-                    )
                 }
             }
         }
@@ -379,7 +393,10 @@ fun ProfileEditScreen(
         }
 
         if (!isNew && (currentProfile?.profileIndex ?: 0) > 1) {
-            item {
+            item(key = "profile_section_delete-heading") {
+                ProfileEditSectionHeading(stringResource(Res.string.profile_section_delete))
+            }
+            item(key = "profile-delete") {
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
                     onClick = { showDeleteConfirm = true },
@@ -454,7 +471,6 @@ private fun ProfileIdentityCard(
     profileIndex: Int?,
     usesPrimaryAddons: Boolean,
     onNameChange: (String) -> Unit,
-    onUsesPrimaryAddonsChange: (Boolean) -> Unit,
     selectedAvatar: AvatarCatalogItem?,
     customAvatarUrl: String?,
     accentColor: Color,
@@ -574,17 +590,21 @@ private fun ProfileIdentityCard(
                 onValueChange = onNameChange,
                 placeholder = stringResource(Res.string.profile_name_placeholder),
             )
-
-            ProfileOptionRow(
-                title = stringResource(Res.string.profile_use_primary_addons),
-                description = stringResource(Res.string.profile_use_primary_addons_description),
-                checked = usesPrimaryAddons,
-                onCheckedChange = onUsesPrimaryAddonsChange,
-            )
         }
     }
 }
 
+
+@Composable
+private fun ProfileEditSectionHeading(title: String) {
+    Text(
+        text = title,
+        modifier = Modifier.fillMaxWidth(),
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        fontWeight = FontWeight.SemiBold,
+    )
+}
 
 @Composable
 private fun ProfileOptionRow(
