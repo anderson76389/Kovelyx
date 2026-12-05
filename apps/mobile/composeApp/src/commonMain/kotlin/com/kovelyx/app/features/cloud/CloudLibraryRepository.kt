@@ -71,7 +71,7 @@ internal class CloudLibraryStore(
             ?: return CloudLibraryPlaybackResult.MissingCredentials
         val api = providerApis.firstOrNull { it.provider.id == item.providerId }
             ?: return CloudLibraryPlaybackResult.Failed()
-        file.playbackUrl?.takeIf { it.isNotBlank() }?.let { url ->
+        file.playbackUrl?.takeIf { item.providerId != DebridProviders.ALL_DEBRID_ID && it.isNotBlank() }?.let { url ->
             return CloudLibraryPlaybackResult.Success(
                 url = url,
                 filename = file.name.takeIf { it.isNotBlank() },
@@ -201,7 +201,7 @@ object CloudLibraryRepository {
             return CloudLibraryPlaybackResult.Failed(getString(Res.string.cloud_library_playback_disabled))
         }
         val result = store.resolvePlayback(item, file)
-        if (result is CloudLibraryPlaybackResult.Success) {
+        if (result is CloudLibraryPlaybackResult.Success && item.providerId != DebridProviders.ALL_DEBRID_ID) {
             rememberResolvedPlaybackUrl(item = item, file = file, url = result.url)
         }
         return result

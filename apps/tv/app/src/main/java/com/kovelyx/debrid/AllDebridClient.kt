@@ -8,6 +8,16 @@ fun interface AllDebridTransport {
 }
 data class AllDebridFile(val path: String, val size: Long, val link: String)
 data class AllDebridLink(val url: String, val filename: String?, val size: Long?)
+data class AllDebridAccountMagnet(
+    val id: String, val name: String, val status: String?, val ready: Boolean,
+    val size: Long?, val downloaded: Long?,
+)
+data class AllDebridSavedLink(
+    val name: String, val size: Long, val date: Long, val host: String, val link: String,
+) {
+    // Metadata only: never place the original protected URL in a library ID.
+    val identity: String get() = "$date:$size:${host.length}:$host:$name"
+}
 
 /** Direct official API; credentials never go through an application backend. */
 class AllDebridClient(private val transport: AllDebridTransport) {
@@ -22,6 +32,54 @@ class AllDebridClient(private val transport: AllDebridTransport) {
         return root["data"]?.jsonObject ?: error("Missing AllDebrid response data")
     }
     suspend fun validate(key: String): Boolean = call("user", key)["user"] is JsonObject
+    /** Existing account contents only: no upload, deletion or polling. */
+    suspend fun accountMagnets(key: String): List<AllDebridAccountMagnet> =
+        call("magnet/status", key)["magnets"]?.jsonArray?.mapNotNull { element ->
+            val item = element.jsonObject
+            val id = item["id"]?.jsonPrimitive?.contentOrNull
+                ?.takeIf { it.toLongOrNull()?.let { value -> value > 0 } == true } ?: return@mapNotNull null
+            val name = item["filename"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                ?: return@mapNotNull null
+            AllDebridAccountMagnet(
+                id, name, item["status"]?.jsonPrimitive?.contentOrNull,
+                item["statusCode"]?.jsonPrimitive?.intOrNull == 4,
+                item["size"]?.jsonPrimitive?.longOrNull,
+                item["downloaded"]?.jsonPrimitive?.longOrNull,
+            )
+        }?.distinctBy { it.id } ?: error("Missing AllDebrid account magnets")
+
+    /** Request files in small batches and ignore invalid/expired individual IDs. */
+    suspend fun accountFiles(key: String, ids: List<String>): Map<String, List<AllDebridFile>> {
+        require(ids.all { it.toLongOrNull()?.let { value -> value > 0 } == true })
+        val result = mutableMapOf<String, List<AllDebridFile>>()
+        for (batch in ids.distinct().chunked(10)) {
+            val magnets = call("magnet/files", key, batch.map { "id[]" to it })["magnets"]?.jsonArray
+                ?: error("Missing AllDebrid account files")
+            for (element in magnets) {
+                val item = element.jsonObject
+                val id = item["id"]?.jsonPrimitive?.contentOrNull ?: continue
+                if (id !in batch || item["error"] != null) continue
+                val files = item["files"] as? JsonArray ?: continue
+                result[id] = flattenAllDebridFiles(files)
+            }
+        }
+        return result
+    }
+
+    suspend fun savedLinks(key: String): List<AllDebridSavedLink> =
+        call("user/links", key)["links"]?.jsonArray?.mapNotNull { element ->
+            val item = element.jsonObject
+            val name = item["filename"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                ?: return@mapNotNull null
+            val link = item["link"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                ?: return@mapNotNull null
+            AllDebridSavedLink(
+                name, item["size"]?.jsonPrimitive?.longOrNull ?: 0,
+                item["date"]?.jsonPrimitive?.longOrNull ?: 0,
+                item["host"]?.jsonPrimitive?.contentOrNull.orEmpty(), link,
+            )
+        } ?: error("Missing AllDebrid saved links")
+
     suspend fun files(key: String, magnet: String): List<AllDebridFile> {
         val uploaded = call("magnet/upload", key, listOf("magnets[]" to magnet))["magnets"]?.jsonArray?.singleOrNull()?.jsonObject
             ?: error("Missing AllDebrid magnet")

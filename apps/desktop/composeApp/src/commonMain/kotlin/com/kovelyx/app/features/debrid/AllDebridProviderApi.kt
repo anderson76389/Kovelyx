@@ -5,17 +5,21 @@ import com.kovelyx.app.features.addons.httpRequestRaw
 import com.kovelyx.app.features.streams.StreamItem
 import kotlinx.coroutines.CancellationException
 
-internal class AllDebridProviderApi(private val baseUrl: String = "https://api.alldebrid.com/v4/") : DebridProviderApi {
-    override val provider = DebridProviders.AllDebrid
-    private val client = AllDebridClient(AllDebridTransport { endpoint, key, fields ->
+internal fun createAllDebridClient(baseUrl: String = "https://api.alldebrid.com/v4/"): AllDebridClient =
+    AllDebridClient(AllDebridTransport { endpoint, key, fields ->
         val response = httpRequestRaw(
-            method = if (fields.isEmpty()) "GET" else "POST",
-            url = "$baseUrl$endpoint",
+            method = if (fields.isEmpty() && endpoint != "magnet/status") "GET" else "POST",
+            url = if (endpoint == "magnet/status") baseUrl.removeSuffix("v4/") + "v4.1/magnet/status"
+                else "$baseUrl$endpoint",
             headers = mapOf("Authorization" to "Bearer $key", "Content-Type" to "application/x-www-form-urlencoded"),
             body = fields.joinToString("&") { (name, value) -> "${encodeFormValue(name)}=${encodeFormValue(value)}" },
         )
         DebridHttpReply(response.status, response.body)
     })
+
+internal class AllDebridProviderApi(baseUrl: String = "https://api.alldebrid.com/v4/") : DebridProviderApi {
+    override val provider = DebridProviders.AllDebrid
+    private val client = createAllDebridClient(baseUrl)
     override suspend fun validateApiKey(apiKey: String) = client.validate(apiKey)
     override suspend fun resolveClientStream(stream: StreamItem, apiKey: String, season: Int?, episode: Int?): DirectDebridResolveResult {
         val resolve = stream.clientResolve ?: return DirectDebridResolveResult.Error
