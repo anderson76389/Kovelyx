@@ -23,12 +23,21 @@ class HomeCatalogDefinitionTest {
 
     @Test
     fun `shows the type suffix by default`() {
-        assertEquals("Popular - Movie", definition.titleFor(showCatalogType = true))
+        assertEquals("Popular - Movie", definition.titleFor(showCatalogType = true, french = false))
     }
 
     @Test
     fun `omits the type suffix when disabled`() {
-        assertEquals("Popular", definition.titleFor(showCatalogType = false))
+        assertEquals("Popular", definition.titleFor(showCatalogType = false, french = false))
+    }
+
+    @Test
+    fun `translates generic titles in French without changing custom names`() {
+        assertEquals("Films populaires", definition.titleFor(showCatalogType = true, french = true))
+        assertEquals("Films populaires", definition.titleFor(showCatalogType = false, french = true))
+        assertEquals("Netflix", definition.copy(catalogName = "Netflix").titleFor(showCatalogType = false, french = true))
+        assertEquals("Animés à venir", frenchGenericCatalogName("Coming Soon Anime", "series"))
+        assertEquals("Top 25 séries", frenchGenericCatalogName("Top 25 Series", "series"))
     }
 
     @Test

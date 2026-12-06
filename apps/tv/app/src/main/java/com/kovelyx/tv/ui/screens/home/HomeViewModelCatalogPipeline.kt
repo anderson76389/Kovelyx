@@ -277,8 +277,9 @@ internal suspend fun HomeViewModel.loadAllCatalogsPipeline(
         fun displayTitle(addon: Addon, catalog: CatalogDescriptor): String {
             val key = catalogKey(addonId = addon.id, type = catalog.apiType, catalogId = catalog.id)
             val custom = titlesSnapshot[key]
-            val french = currentTmdbSettings.language.substringBefore('-').equals("fr", ignoreCase = true) ||
-                appContext.resources.configuration.locales[0].language.equals("fr", ignoreCase = true)
+            val language = currentTmdbSettings.language
+            val french = if (language.isBlank()) appContext.resources.configuration.locales[0].language.equals("fr", ignoreCase = true)
+                else language.substringBefore('-').equals("fr", ignoreCase = true)
             if (custom.isNullOrBlank() && french) frenchGenericCatalogName(catalog.name, catalog.apiType)?.let { return it }
             val baseName = if (!custom.isNullOrBlank()) custom else catalog.name
             val catalogName = baseName.replaceFirstChar { it.uppercase() }
@@ -1206,6 +1207,20 @@ internal fun frenchGenericCatalogName(name: String, type: String): String? {
     val series = type.equals("series", ignoreCase = true) || type.equals("tv", ignoreCase = true)
     return when (name.trim().lowercase()) {
         "new movies", "latest movies" -> "Nouveaux films"
+        "new anime", "latest anime" -> "Nouveaux animés"
+        "popular anime" -> "Animés populaires"
+        "trending anime" -> "Animés tendance"
+        "top rated anime" -> "Animés les mieux notés"
+        "top 25 movies" -> "Top 25 films"
+        "top 25 series", "top 25 tv shows" -> "Top 25 séries"
+        "top 25 anime" -> "Top 25 animés"
+        "coming soon movies", "upcoming movies" -> "Films à venir"
+        "coming soon series", "upcoming series", "coming soon tv shows" -> "Séries à venir"
+        "coming soon anime", "upcoming anime" -> "Animés à venir"
+        "watchlist" -> "Liste à regarder"
+        "for you" -> "Pour vous"
+        "recently added" -> "Ajouts récents"
+        "discover" -> "Découvrir"
         "new series", "latest series", "new tv shows" -> "Nouvelles séries"
         "popular movies" -> "Films populaires"
         "popular series", "popular tv shows" -> "Séries populaires"

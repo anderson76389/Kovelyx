@@ -9,7 +9,9 @@ import com.kovelyx.app.features.catalog.fetchCatalogPage
 import com.kovelyx.app.features.catalog.mergeCatalogItems
 import com.kovelyx.app.features.catalog.nextCatalogPaginationState
 import com.kovelyx.app.features.catalog.supportsPagination
-import com.kovelyx.app.core.poster.withCustomPosterUrls
+import com.kovelyx.app.core.poster.reapplyCustomPosterUrls
+import com.kovelyx.app.features.home.frenchGenericCatalogName
+import com.kovelyx.app.features.home.isFrenchCatalogLanguage
 import com.kovelyx.app.core.i18n.localizedMediaTypeLabel
 import com.kovelyx.app.features.home.HomeCatalogSettingsRepository
 import com.kovelyx.app.features.home.HomeCatalogSection
@@ -131,6 +133,9 @@ object FolderDetailRepository {
         val sources = folder.resolvedSources
         val showAll = collection.showAllTab && sources.size > 1
         val addons = AddonRepository.uiState.value.addons
+        val french = isFrenchCatalogLanguage()
+        fun localizedTitle(name: String, type: String): String =
+            if (french) frenchGenericCatalogName(name, type) ?: name else name
 
         val tabs = buildList {
             if (showAll) {
@@ -148,7 +153,7 @@ object FolderDetailRepository {
                     val type = if (mediaType == TmdbCollectionMediaType.TV) "series" else "movie"
                     add(
                         FolderTab(
-                            label = source.title?.takeIf { it.isNotBlank() } ?: "TMDB",
+                            label = localizedTitle(source.title?.takeIf { it.isNotBlank() } ?: "TMDB", type),
                             typeLabel = "TMDB",
                             source = source,
                             sourceKey = source.catalogRouteKey(),
@@ -176,7 +181,7 @@ object FolderDetailRepository {
                     }
                     add(
                         FolderTab(
-                            label = source.title?.takeIf { it.isNotBlank() } ?: "Trakt",
+                            label = localizedTitle(source.title?.takeIf { it.isNotBlank() } ?: "Trakt", type),
                             typeLabel = typeLabel,
                             source = source,
                             sourceKey = source.catalogRouteKey(),
@@ -191,7 +196,7 @@ object FolderDetailRepository {
                     val resolvedCatalog = addons.findCollectionCatalog(catalogSource)
                     val addon = resolvedCatalog?.addon
                     val catalog = resolvedCatalog?.catalog
-                    val label = catalog?.name ?: catalogSource.catalogId
+                    val label = localizedTitle(source.title?.takeIf { it.isNotBlank() } ?: catalog?.name ?: catalogSource.catalogId, catalogSource.type)
                     val typeLabel = localizedMediaTypeLabel(catalogSource.type)
                     val genreSuffix = if (catalogSource.genre != null) " · ${catalogSource.genre}" else ""
                     add(
@@ -352,7 +357,7 @@ object FolderDetailRepository {
                         page.items
                     } else {
                         mergeCatalogItems(tab.items, page.items)
-                    }.withCustomPosterUrls(posterPattern)
+                    }.reapplyCustomPosterUrls(posterPattern)
                     val supportsPagination = tab.supportsPagination || page.rawItemCount >= CATALOG_PAGE_SIZE
                     val loadedNewItems = reset || mergedItems.size > tab.items.size
                     val paginationState = nextCatalogPaginationState(
@@ -426,6 +431,17 @@ object FolderDetailRepository {
             )
         }
         _uiState.value = current.copy(tabs = updatedTabs)
+    }
+
+    // Reapply only to the currently loaded items; no extra metadata request.
+    fun applyCurrentPosterSettings() {
+        val pattern = com.kovelyx.app.core.poster.CustomPosterUrlRepository
+            .patternForScreen(com.kovelyx.app.core.poster.CustomPosterScreen.COLLECTIONS)
+        _uiState.update { state ->
+            state.copy(tabs = state.tabs.map { tab ->
+                tab.copy(items = tab.items.reapplyCustomPosterUrls(pattern))
+            })
+        }
     }
 
     fun getCatalogSectionsForRows(): List<HomeCatalogSection> {

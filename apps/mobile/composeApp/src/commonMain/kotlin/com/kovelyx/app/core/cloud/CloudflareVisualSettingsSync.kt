@@ -138,6 +138,7 @@ object CloudflareVisualSettingsSync {
                 CustomPosterUrlStorage.saveEnabledScreens(if (value["allScreens"]?.jsonPrimitive?.booleanOrNull == true) null
                     else value["screens"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content }.toSet())
                 CustomPosterUrlRepository.onProfileChanged()
+                com.kovelyx.app.features.collection.FolderDetailRepository.applyCurrentPosterSettings()
             }
         }
         HomeRepository.applyCurrentSettings()

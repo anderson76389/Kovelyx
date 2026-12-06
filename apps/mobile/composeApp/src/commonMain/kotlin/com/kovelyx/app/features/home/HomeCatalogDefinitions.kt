@@ -27,13 +27,16 @@ data class HomeCatalogDefinition(
     val cacheKey: String
         get() = "$key|$descriptorSignature"
 
-    fun titleFor(showCatalogType: Boolean): String {
-        val french = com.kovelyx.app.features.tmdb.TmdbSettingsRepository.snapshot().language
-            .substringBefore('-').equals("fr", ignoreCase = true) ||
-            localizedMediaTypeLabel("movie").startsWith("film", ignoreCase = true)
+    fun titleFor(showCatalogType: Boolean, french: Boolean = isFrenchCatalogLanguage()): String {
         if (french) frenchGenericCatalogName(catalogName, type)?.let { return it }
         return if (showCatalogType) defaultTitle else catalogName
     }
+}
+
+internal fun isFrenchCatalogLanguage(): Boolean {
+    val language = com.kovelyx.app.features.tmdb.TmdbSettingsRepository.snapshot().language
+    return if (language.isBlank()) localizedMediaTypeLabel("movie").startsWith("film", ignoreCase = true)
+    else language.substringBefore('-').equals("fr", ignoreCase = true)
 }
 
 internal fun frenchGenericCatalogName(name: String, type: String): String? {
@@ -41,6 +44,20 @@ internal fun frenchGenericCatalogName(name: String, type: String): String? {
     val series = type.equals("series", ignoreCase = true) || type.equals("tv", ignoreCase = true)
     return when (name.trim().lowercase()) {
         "new movies", "latest movies" -> "Nouveaux films"
+        "new anime", "latest anime" -> "Nouveaux animés"
+        "popular anime" -> "Animés populaires"
+        "trending anime" -> "Animés tendance"
+        "top rated anime" -> "Animés les mieux notés"
+        "top 25 movies" -> "Top 25 films"
+        "top 25 series", "top 25 tv shows" -> "Top 25 séries"
+        "top 25 anime" -> "Top 25 animés"
+        "coming soon movies", "upcoming movies" -> "Films à venir"
+        "coming soon series", "upcoming series", "coming soon tv shows" -> "Séries à venir"
+        "coming soon anime", "upcoming anime" -> "Animés à venir"
+        "watchlist" -> "Liste à regarder"
+        "for you" -> "Pour vous"
+        "recently added" -> "Ajouts récents"
+        "discover" -> "Découvrir"
         "new series", "latest series", "new tv shows" -> "Nouvelles séries"
         "popular movies" -> "Films populaires"
         "popular series", "popular tv shows" -> "Séries populaires"
