@@ -70,6 +70,7 @@ object TmdbSettingsRepository {
         publish()
         TmdbSettingsStorage.saveLanguage(normalized)
         invalidateMetadata()
+        com.kovelyx.app.core.cloud.CloudflareVisualSettingsSync.edited()
     }
 
     fun setUseTrailers(value: Boolean) = setBoolean(

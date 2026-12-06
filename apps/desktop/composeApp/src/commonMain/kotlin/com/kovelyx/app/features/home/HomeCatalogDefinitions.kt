@@ -27,8 +27,33 @@ data class HomeCatalogDefinition(
     val cacheKey: String
         get() = "$key|$descriptorSignature"
 
-    fun titleFor(showCatalogType: Boolean): String =
-        if (showCatalogType) defaultTitle else catalogName
+    fun titleFor(showCatalogType: Boolean): String {
+        val french = com.kovelyx.app.features.tmdb.TmdbSettingsRepository.snapshot().language
+            .substringBefore('-').equals("fr", ignoreCase = true) ||
+            localizedMediaTypeLabel("movie").startsWith("film", ignoreCase = true)
+        if (french) frenchGenericCatalogName(catalogName, type)?.let { return it }
+        return if (showCatalogType) defaultTitle else catalogName
+    }
+}
+
+internal fun frenchGenericCatalogName(name: String, type: String): String? {
+    val movie = type.equals("movie", ignoreCase = true)
+    val series = type.equals("series", ignoreCase = true) || type.equals("tv", ignoreCase = true)
+    return when (name.trim().lowercase()) {
+        "new movies", "latest movies" -> "Nouveaux films"
+        "new series", "latest series", "new tv shows" -> "Nouvelles séries"
+        "popular movies" -> "Films populaires"
+        "popular series", "popular tv shows" -> "Séries populaires"
+        "trending movies" -> "Films tendance"
+        "trending series", "trending tv shows" -> "Séries tendance"
+        "top rated movies" -> "Films les mieux notés"
+        "top rated series", "top rated tv shows" -> "Séries les mieux notées"
+        "new", "latest", "new releases" -> when { movie -> "Nouveaux films"; series -> "Nouvelles séries"; else -> null }
+        "popular" -> when { movie -> "Films populaires"; series -> "Séries populaires"; else -> null }
+        "trending" -> when { movie -> "Films tendance"; series -> "Séries tendance"; else -> null }
+        "top rated" -> when { movie -> "Films les mieux notés"; series -> "Séries les mieux notées"; else -> null }
+        else -> null
+    }
 }
 
 fun buildAddonCatalogRefreshSignature(addons: List<ManagedAddon>): List<String> =

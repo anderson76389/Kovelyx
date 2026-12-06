@@ -7,6 +7,7 @@ import com.kovelyx.cloud.preferences.*
 import com.kovelyx.tv.BuildConfig
 import com.kovelyx.tv.core.auth.CloudflareTvAccountClient
 import com.kovelyx.tv.core.plugin.PluginManager
+import com.kovelyx.tv.core.poster.CustomPosterScreen
 import com.kovelyx.tv.core.profile.ProfileManager
 import com.kovelyx.tv.data.local.PluginDataStore
 import com.kovelyx.tv.data.local.ProfileDataStoreFactory
@@ -42,6 +43,21 @@ class CloudflareTvPreferencesSync @Inject constructor(
     @Volatile private var applying = false
     private val pluginFeature = "plugin_repositories_v1"
     private val resumeFeature = "visual_continue_watching_v1"
+    private val posterFeature = "visual_custom_poster_v1"
+    private val metadataFeature = "metadata_language_v1"
+    private val posterPatternKey = stringPreferencesKey("custom_poster_url_pattern")
+    private val posterScreensKey = stringPreferencesKey("custom_poster_enabled_screens")
+    private val metadataLanguageKey = stringPreferencesKey("tmdb_language")
+    private fun posterSettings(preferences: Preferences) = buildJsonObject {
+        put("pattern", preferences[posterPatternKey].orEmpty())
+        val raw = preferences[posterScreensKey]
+        val screens = CustomPosterScreen.fromStorageValue(raw)
+        put("screens", JsonArray(if (raw == null) emptyList() else CustomPosterScreen.toKeys(screens).sorted().map(::JsonPrimitive)))
+        put("allScreens", raw == null)
+    }
+    private fun metadataSettings(preferences: Preferences) = buildJsonObject {
+        put("language", preferences[metadataLanguageKey] ?: "en")
+    }
     private val resumeKeys = setOf("use_episode_thumbnails_in_cw", "show_unaired_next_up", "blur_continue_watching_next_up")
     private fun resumeSettings(preferences: Preferences) = buildJsonObject {
         for (key in resumeKeys) preferences[booleanPreferencesKey(key)]?.let { put(key, it) }
@@ -63,6 +79,20 @@ class CloudflareTvPreferencesSync @Inject constructor(
             profiles.activeProfileId.collectLatest { pid ->
                 factory.get(pid, "theme_settings").data.map { theme(it) }.distinctUntilChanged().drop(1).collect {
                     if (!applying) edited("visual_theme_v1", pid)
+                }
+            }
+        }
+        scope.launch {
+            profiles.activeProfileId.collectLatest { pid ->
+                factory.get(pid, "layout_settings").data.map(::posterSettings).distinctUntilChanged().drop(1).collect {
+                    if (!applying) edited(posterFeature, pid)
+                }
+            }
+        }
+        scope.launch {
+            profiles.activeProfileId.collectLatest { pid ->
+                factory.get(pid, "tmdb_settings").data.map(::metadataSettings).distinctUntilChanged().drop(1).collect {
+                    if (!applying) edited(metadataFeature, pid)
                 }
             }
         }
@@ -108,12 +138,15 @@ class CloudflareTvPreferencesSync @Inject constructor(
             profiles.profiles.value.firstOrNull { it.id == pid }?.cloudProfileId == uuid
         val rows = (knownRows ?: CloudflareTvAccountClient.syncRows(uuid)).map { Json.parseToJsonElement(it.toString()).jsonObject }
         val features = if (BuildConfig.FLAVOR.contains("full", true) && profiles.activeProfile?.usesPrimaryPlugins != true)
-            listOf("visual_theme_v1", resumeFeature, pluginFeature) else listOf("visual_theme_v1", resumeFeature)
+            listOf("visual_theme_v1", resumeFeature, posterFeature, metadataFeature, pluginFeature)
+            else listOf("visual_theme_v1", resumeFeature, posterFeature, metadataFeature)
         var ready = true
         for (feature in features) {
             suspend fun snapshot() = when (feature) {
                 pluginFeature -> pluginSnapshot()
                 resumeFeature -> resumeSettings(factory.get(pid, "layout_settings").data.first())
+                posterFeature -> posterSettings(factory.get(pid, "layout_settings").data.first())
+                metadataFeature -> metadataSettings(factory.get(pid, "tmdb_settings").data.first())
                 else -> theme(factory.get(pid, "theme_settings").data.first())
             }
             val fullRow = preferenceRow(rows, feature)
@@ -148,6 +181,24 @@ class CloudflareTvPreferencesSync @Inject constructor(
                                     plugins.setPluginsEnabled(next["enabled"]?.jsonPrimitive?.booleanOrNull ?: true)
                                     plugins.setGroupStreamsByRepository(next["group"]?.jsonPrimitive?.booleanOrNull ?: false)
                                 } finally { pluginManager.isSyncingFromRemote = false }
+                            } else if (feature == posterFeature) {
+                                val pattern = next["pattern"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                                require(pattern.length <= 8192)
+                                val all = next["allScreens"]?.jsonPrimitive?.booleanOrNull == true
+                                val keys = next["screens"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content }.toSet()
+                                factory.get(pid, "layout_settings").edit { values ->
+                                    check(current())
+                                    if (pattern.isBlank()) values.remove(posterPatternKey) else values[posterPatternKey] = pattern
+                                    val stored = if (all) null else CustomPosterScreen.toStorageValue(CustomPosterScreen.fromKeys(keys))
+                                    if (stored == null) values.remove(posterScreensKey) else values[posterScreensKey] = stored
+                                }
+                            } else if (feature == metadataFeature) {
+                                val language = next["language"]?.jsonPrimitive?.contentOrNull ?: error("Langue absente")
+                                require(language.length <= 35 && (language.isEmpty() || language.matches(Regex("[A-Za-z0-9-]+"))))
+                                factory.get(pid, "tmdb_settings").edit { values ->
+                                    check(current())
+                                    values[metadataLanguageKey] = language
+                                }
                             } else if (feature == resumeFeature) {
                                 factory.get(pid, "layout_settings").edit { values ->
                                     check(current())

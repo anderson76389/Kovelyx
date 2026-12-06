@@ -13,6 +13,7 @@ import com.kovelyx.app.features.collection.CollectionMobileSettingsStorage
 import com.kovelyx.app.features.details.MetaScreenSettingsRepository
 import com.kovelyx.app.features.details.MetaScreenSettingsStorage
 import com.kovelyx.app.features.profiles.ProfileRepository
+import com.kovelyx.app.features.tmdb.TmdbSettingsRepository
 import com.kovelyx.app.features.settings.ThemeSettingsRepository
 import com.kovelyx.app.features.settings.ThemeSettingsStorage
 import com.kovelyx.app.features.home.HomeRepository
@@ -46,6 +47,9 @@ object CloudflareVisualSettingsSync {
             "visual_posters_v1" to text(PosterCardStyleStorage.loadPayload()),
             "visual_depth_v1" to text(CardDepthStyleStorage.loadPayload()),
             "visual_collection_v1" to text(CollectionMobileSettingsStorage.loadPayload()),
+            "metadata_language_v1" to buildJsonObject {
+                put("language", TmdbSettingsRepository.snapshot().language)
+            },
             "visual_custom_poster_v1" to buildJsonObject {
                 put("pattern", CustomPosterUrlStorage.loadPattern().orEmpty())
                 put("screens", JsonArray(CustomPosterUrlStorage.loadEnabledScreens().orEmpty().sorted().map(::JsonPrimitive)))
@@ -123,6 +127,12 @@ object CloudflareVisualSettingsSync {
             "visual_posters_v1" -> { PosterCardStyleStorage.savePayload(text); PosterCardStyleRepository.onProfileChanged() }
             "visual_depth_v1" -> { CardDepthStyleStorage.savePayload(text); CardDepthStyleRepository.onProfileChanged() }
             "visual_collection_v1" -> { CollectionMobileSettingsStorage.savePayload(text); CollectionMobileSettingsRepository.onProfileChanged() }
+            "metadata_language_v1" -> {
+                val language = value["language"]?.jsonPrimitive?.contentOrNull
+                    ?: error("Langue des métadonnées manquante")
+                require(language.length <= 35 && (language.isEmpty() || language.matches(Regex("[A-Za-z0-9-]+"))))
+                TmdbSettingsRepository.setLanguage(language)
+            }
             "visual_custom_poster_v1" -> {
                 CustomPosterUrlStorage.savePattern(value["pattern"]?.jsonPrimitive?.content?.ifBlank { null })
                 CustomPosterUrlStorage.saveEnabledScreens(if (value["allScreens"]?.jsonPrimitive?.booleanOrNull == true) null

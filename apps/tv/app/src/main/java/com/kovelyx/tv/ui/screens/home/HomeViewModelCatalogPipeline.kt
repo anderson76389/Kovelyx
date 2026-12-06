@@ -277,6 +277,9 @@ internal suspend fun HomeViewModel.loadAllCatalogsPipeline(
         fun displayTitle(addon: Addon, catalog: CatalogDescriptor): String {
             val key = catalogKey(addonId = addon.id, type = catalog.apiType, catalogId = catalog.id)
             val custom = titlesSnapshot[key]
+            val french = currentTmdbSettings.language.substringBefore('-').equals("fr", ignoreCase = true) ||
+                appContext.resources.configuration.locales[0].language.equals("fr", ignoreCase = true)
+            if (custom.isNullOrBlank() && french) frenchGenericCatalogName(catalog.name, catalog.apiType)?.let { return it }
             val baseName = if (!custom.isNullOrBlank()) custom else catalog.name
             val catalogName = baseName.replaceFirstChar { it.uppercase() }
             if (!showTypeSuffix) return catalogName
@@ -1195,5 +1198,25 @@ internal fun HomeViewModel.refreshVisibleCatalogsPipeline(requestedByUser: Boole
     pendingCatalogLoads += toRefresh.size
     toRefresh.forEach { (addon, catalog) ->
         loadCatalogPipeline(addon, catalog, generation, isRefresh = true, requestedByUser = requestedByUser, forceReplace = forceReplace)
+    }
+}
+
+internal fun frenchGenericCatalogName(name: String, type: String): String? {
+    val movie = type.equals("movie", ignoreCase = true)
+    val series = type.equals("series", ignoreCase = true) || type.equals("tv", ignoreCase = true)
+    return when (name.trim().lowercase()) {
+        "new movies", "latest movies" -> "Nouveaux films"
+        "new series", "latest series", "new tv shows" -> "Nouvelles séries"
+        "popular movies" -> "Films populaires"
+        "popular series", "popular tv shows" -> "Séries populaires"
+        "trending movies" -> "Films tendance"
+        "trending series", "trending tv shows" -> "Séries tendance"
+        "top rated movies" -> "Films les mieux notés"
+        "top rated series", "top rated tv shows" -> "Séries les mieux notées"
+        "new", "latest", "new releases" -> when { movie -> "Nouveaux films"; series -> "Nouvelles séries"; else -> null }
+        "popular" -> when { movie -> "Films populaires"; series -> "Séries populaires"; else -> null }
+        "trending" -> when { movie -> "Films tendance"; series -> "Séries tendance"; else -> null }
+        "top rated" -> when { movie -> "Films les mieux notés"; series -> "Séries les mieux notées"; else -> null }
+        else -> null
     }
 }
