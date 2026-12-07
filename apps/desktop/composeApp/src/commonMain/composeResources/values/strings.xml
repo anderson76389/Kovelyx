@@ -375,6 +375,7 @@
     <string name="compose_auth_sign_up_subtitle">Sign up to sync your data across devices</string>
     <string name="compose_auth_sign_up">Sign Up</string>
     <string name="compose_auth_store_locally">Your data will only be stored locally</string>
+    <string name="compose_auth_cloud_unconfigured">This installation has no Kovelyx Cloud address configured. Update the app or continue without an account.</string>
     <string name="compose_auth_tagline">Watch your library, anywhere</string>
     <string name="compose_auth_terms_prefix">By signing up, I agree to the</string>
     <string name="compose_auth_terms_link">Terms</string>

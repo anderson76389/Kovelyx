@@ -28,6 +28,18 @@ RESOURCE = re.compile(r'<string\s+name="([^"]+)"[^>]*>(.*?)</string>', re.DOTALL
 
 
 class RetiredAccountTranslationsTest(unittest.TestCase):
+    def test_native_account_form_uses_better_auth_configuration(self) -> None:
+        for platform in ("desktop", "mobile"):
+            path = ROOT / f"apps/{platform}/composeApp/src/commonMain/kotlin/com/kovelyx/app/features/auth/AuthScreen.kt"
+            source = path.read_text(encoding="utf-8")
+            self.assertIn("val remoteAuthAvailable = CloudflareAccountClient.enabled", source)
+            self.assertIn("enabled = !isLoading && remoteAuthAvailable", source)
+            self.assertIn("|| !CloudflareAccountClient.enabled) return", source)
+            self.assertNotIn("config.publishableKey.isNotBlank()", source)
+            self.assertIn("stringResource(Res.string.compose_auth_cloud_unconfigured)", source)
+            config = (path.parents[2] / "core/network/ServerConfiguration.kt").read_text(encoding="utf-8")
+            self.assertIn('publishableKey = ""', config)
+
     def test_account_labels_have_no_retired_server_links(self) -> None:
         inspected = 0
         for directory in SOURCE_ROOTS:

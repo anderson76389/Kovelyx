@@ -206,6 +206,17 @@ class CloudflareTvDataSync @Inject constructor(
         try { addons.synchronizeCloudAddons(uuid, rows, expectedActiveId = profileId, expectedOwner = owner) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { addonsReady = false; Log.w(TAG, "Extensions Cloudflare différées, configuration locale conservée", error) }
+        // Apply the visual settings and collection snapshot before history uploads can fail.
+        var preferencesReady = true
+        try { preferencesReady = preferences.synchronize(profileId, uuid, rows) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (error: Exception) { preferencesReady = false; Log.w(TAG, "Préférences TV différées", error) }
+        val catalogueReady = try { catalogues.synchronize(profileId, uuid, rows) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { false }
+        if (CloudflareTvAccountClient.account?.id != owner ||
+            profileManager.activeProfileId.value != profileId ||
+            profileManager.profiles.value.singleOrNull { it.cloudProfileId == uuid }?.id != profileId) return@withLock
         val remote = rows.associateBy {
             it.optString("category") + "|" + it.optString("itemKey")
         }
@@ -232,14 +243,6 @@ class CloudflareTvDataSync @Inject constructor(
         syncWatched(profileId, uuid, remote.filterKeys {
             !it.startsWith("watched_items|") || it.removePrefix("watched_items|") !in deletedKeys.watched
         }, deletedKeys.watched)
-        // Addons are already reconciled; apply their layout after watch state.
-        val catalogueReady = try { catalogues.synchronize(profileId, uuid, rows) }
-        catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { false }
-        var preferencesReady = true
-        try { preferencesReady = preferences.synchronize(profileId, uuid, rows) }
-        catch (cancelled: CancellationException) { throw cancelled }
-        catch (error: Exception) { preferencesReady = false; Log.w(TAG, "Préférences TV différées", error) }
         try { profileMedia.synchronize(reportFailure = true) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { imagesReady = false; Log.w(TAG, "Images Cloudflare différées", error) }

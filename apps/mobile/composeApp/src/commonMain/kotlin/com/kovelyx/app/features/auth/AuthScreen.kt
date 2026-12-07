@@ -106,6 +106,8 @@ import nuvio.composeapp.generated.resources.compose_auth_sign_in_subtitle
 import nuvio.composeapp.generated.resources.compose_auth_sign_up
 import nuvio.composeapp.generated.resources.compose_auth_sign_up_subtitle
 import nuvio.composeapp.generated.resources.compose_auth_store_locally
+import nuvio.composeapp.generated.resources.compose_auth_cloud_unconfigured
+import com.kovelyx.app.core.cloud.CloudflareAccountClient
 import nuvio.composeapp.generated.resources.compose_auth_tagline
 import nuvio.composeapp.generated.resources.compose_auth_terms_link
 import nuvio.composeapp.generated.resources.compose_auth_terms_prefix
@@ -204,7 +206,7 @@ fun AuthScreen(
     var showOfficialServerDialog by rememberSaveable { mutableStateOf(false) }
 
     fun submitAuth() {
-        if (email.isBlank() || password.length < 6 || isLoading) return
+        if (email.isBlank() || password.length < 6 || isLoading || !CloudflareAccountClient.enabled) return
         DeviceLinkAuthRepository.cancel()
         isLoading = true
         focusManager.clearFocus(force = true)
@@ -714,9 +716,18 @@ private fun AuthForm(
     onPasswordBoundsChange: (Rect) -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
+    val remoteAuthAvailable = CloudflareAccountClient.enabled
     Column(
         modifier = Modifier.fillMaxWidth(),
     ) {
+        if (!remoteAuthAvailable) {
+            Text(
+                text = stringResource(Res.string.compose_auth_cloud_unconfigured),
+                style = MaterialTheme.typography.bodyMedium,
+                color = AuthTextSecondary,
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+        }
         AuthTextField(
             value = email,
             onValueChange = onEmailChange,
@@ -783,7 +794,7 @@ private fun AuthForm(
             text = if (isSignUp) stringResource(Res.string.compose_auth_create_account)
             else stringResource(Res.string.compose_auth_sign_in),
             isLoading = isLoading,
-            enabled = !isLoading,
+            enabled = !isLoading && remoteAuthAvailable,
             height = metrics.primaryHeight,
             scale = scale,
             onClick = onSubmit,

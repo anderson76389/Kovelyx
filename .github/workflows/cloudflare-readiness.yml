@@ -42,6 +42,8 @@ jobs:
           assert result.get('catalogueSnapshotSchema') == 1, 'Protocole de synchronisation des catalogues absent'
           assert result.get('profilePinSchema') == 1, 'Migration D1 PIN 0005 absente'
           print('OK : Better Auth, D1 0004, PIN 0005 et protocole catalogues vérifiés en production.')
+          print('Langue Cloud : '+('disponible' if result.get('metadataLanguageSchema') == 1 else 'Worker à mettre à jour'))
+          print('Disposition Cloud : '+('disponible' if result.get('collectionLayoutSchema') == 1 else 'Worker à mettre à jour'))
           print('Ce diagnostic ne prouve pas encore la synchronisation entre appareils physiques.')
           PY
           echo '✅ Production : Worker, D1 0004/0005 et catalogues vérifiés en lecture seule. Tests sur appareils physiques toujours nécessaires.' >> "$GITHUB_STEP_SUMMARY"
