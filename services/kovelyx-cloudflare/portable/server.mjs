@@ -108,6 +108,7 @@ async function main() {
     DB:createLocalD1(db),AUTH_DB:db,
     BETTER_AUTH_SECRET:secret,
     KOVELYX_PROVIDER:"SQLite portable",
+    KOVELYX_OWNER_USER_ID:process.env.KOVELYX_OWNER_USER_ID || "",
     KOVELYX_REGISTRATION_OPEN:process.env.KOVELYX_REGISTRATION_OPEN==="true" ? "true" : "false"
   };
   const server=createServer((req,res)=>{void serveRequest(req,res,env,origin)});
