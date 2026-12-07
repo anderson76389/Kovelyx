@@ -24,10 +24,11 @@ test("portable Better Auth and profile sync survive restart",{timeout:90000},asy
   assert.equal(prep.status,0,"DB preparation: "+prep.stderr);
   const port=await freePort(),base="http://127.0.0.1:"+port;
   let child,log="";
-  async function start(){
+  async function start(ownerId=""){
     child=spawn(process.execPath,["portable/server.mjs"],{
       cwd:root,env:{...process.env,KOVELYX_DB_FILE:db,
         KOVELYX_AUTH_SECRET_FILE:secretPath,KOVELYX_PORT:String(port),
+        KOVELYX_OWNER_USER_ID:ownerId,
         KOVELYX_REGISTRATION_OPEN:"true"},stdio:["ignore","pipe","pipe"]});
     for(const stream of [child.stdout,child.stderr])
       stream.on("data",data=>{log=(log+data).slice(-2500)});
@@ -136,5 +137,29 @@ test("portable Better Auth and profile sync survive restart",{timeout:90000},asy
     const forbidden=await fetch(base+"/v1/profiles",{
       headers:{origin:"https://evil.example",authorization:"Bearer "+token}});
     assert.equal(forbidden.status,403);
+    // Simulate deployment after the owner's existing account has been selected.
+    const owner=(await call("/v1/me","GET",null,token)).data.id;
+    assert.ok(owner);
+    await stop();await start(owner);
+    const privateReady=await call("/ready");
+    assert.equal(privateReady.data.ownerOnly,true);
+    assert.equal(privateReady.data.registrationOpen,false);
+    assert.equal((await call("/api/auth/sign-up/email","POST",{
+      email:"blocked-"+randomUUID()+"@example.test",name:"Blocked",password
+    })).status,403);
+    assert.equal((await call("/v1/profiles","GET",null,foreignToken)).status,401);
+    assert.equal((await call("/api/auth/get-session","GET",null,foreignToken)).status,401);
+    const refused=await call("/api/auth/sign-in/email","POST",{email:foreignEmail,password});
+    assert.ok(refused.status>=400 && refused.status<500,"A different existing account must not obtain a session");
+    assert.equal((await call("/v1/profiles")).status,401);
+    const newDevice=await call("/api/auth/sign-in/email","POST",{email,password});
+    assert.equal(newDevice.status,200,"Owner must still sign in from a new machine");
+    const newToken=newDevice.headers.get("set-auth-token")||newDevice.data.token;
+    assert.ok(newToken&&newToken!==token);
+    assert.equal((await call("/v1/profiles","GET",null,newToken)).data.profiles[0].id,profileId);
+    assert.equal((await call("/v1/profiles","GET",null,tvToken)).data.profiles[0].id,profileId);
+    assert.ok((await call("/v1/sync?profileId="+profileId,"GET",null,newToken))
+      .data.items.some(r=>r.itemKey===record.itemKey));
+    console.log("PASS: owner-only deployment, new device sign-in, existing owner sessions and private profile data preserved; other account and registration refused");
   }finally{await stop();rmSync(dir,{recursive:true,force:true});}
 });

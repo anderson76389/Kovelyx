@@ -3,6 +3,8 @@ import {handleProfileMedia,MAX_PROFILE_MEDIA_BYTES} from "./profile-media.mjs";
 import {handleProfilePin} from "./profile-pin.mjs";
 import {handleCatalogueManifest,handleCatalogueChunk,catalogueKinds,cataloguePrefix} from "./catalogue-sync.mjs";
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
+import { privateOwnerId, registrationsOpen, permitsAccount } from "./account-access.mjs";
 import { bearer } from "better-auth/plugins";
 import { jsonResponse, validProfileName, validProfileId, validSyncOffset, validSyncInput, isAllowedOrigin } from "./contract.mjs";
 
@@ -31,7 +33,7 @@ function makeAuth(request, env) {
     trustedOrigins: ["https://anderson76389.github.io", new URL(request.url).origin],
     emailAndPassword: {
       enabled: true,
-      disableSignUp: env.KOVELYX_REGISTRATION_OPEN !== "true",
+      disableSignUp: !registrationsOpen(env),
       requireEmailVerification: false,
       minPasswordLength: 12,
       maxPasswordLength: 128
@@ -44,6 +46,19 @@ function makeAuth(request, env) {
       customRules: {
         "/sign-in/email": {window: 60, max: 5},
         "/sign-up/email": {window: 600, max: 3}
+      }
+    },
+    // A valid password belonging to a different registered account is not
+    // sufficient to establish a session on the private owner deployment.
+    databaseHooks: {
+      session: {
+        create: {
+          before: async session => {
+            if (!permitsAccount(env, session.userId))
+              throw new APIError("FORBIDDEN", {message:"Accès au compte Kovelyx non autorisé"});
+            return {data:session};
+          }
+        }
       }
     },
     plugins: [bearer()]
@@ -307,8 +322,12 @@ async function productionReadiness(env) {
     if(!pins)return unavailable();
     const cursor = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_kv_sync_cursor'").first();
     if (!cursor && /\bsync_seq\b/i.test(sync.sql)) return unavailable();
+    const owner=privateOwnerId(env);
+    if(owner && !await env.DB.prepare('SELECT id FROM "user" WHERE id=?').bind(owner).first())
+      return unavailable();
     return jsonResponse({
       service:"Kovelyx Cloud",provider:env.KOVELYX_PROVIDER || "Cloudflare D1",
+      ownerOnly:Boolean(owner),registrationOpen:registrationsOpen(env),
       status:"ok",schema:"0004_profile_media_gifs",maxProfileMediaBytes:MAX_PROFILE_MEDIA_BYTES,catalogueSnapshotSchema:1,metadataLanguageSchema:1,profilePinSchema:1,syncDeltaSchema:cursor ? 1 : 0
     });
   } catch {
@@ -343,13 +362,22 @@ export default {
       const auth = makeAuth(request,env);
       if (url.pathname.startsWith("/api/auth/")) {
         if (url.pathname === "/api/auth/sign-up/email" &&
-            request.method === "POST" && env.KOVELYX_REGISTRATION_OPEN !== "true")
-          return respond(jsonResponse({error:"Inscriptions temporairement fermées"},403));
+            request.method === "POST" && !registrationsOpen(env))
+          return respond(jsonResponse({error:"Inscriptions fermées"},403));
+        // Existing sessions for a retired account must not access the auth
+        // endpoints either. Keep sign-out available for revocation.
+        if (privateOwnerId(env) && url.pathname !== "/api/auth/sign-out" &&
+            (request.headers.has("authorization") || request.headers.has("cookie"))) {
+          const session=await auth.api.getSession({headers:request.headers});
+          if(session?.user && !permitsAccount(env,session.user.id))
+            return respond(jsonResponse({error:"Authentification requise"},401));
+        }
         return respond(await auth.handler(request));
       }
       if (!url.pathname.startsWith("/v1/")) return respond(jsonResponse({error:"Page introuvable"},404));
       const user = await authenticatedUser(auth,request);
-      if (!user) return respond(jsonResponse({error:"Authentification requise"},401));
+      if (!user || !permitsAccount(env,user.id))
+        return respond(jsonResponse({error:"Authentification requise"},401));
       if (url.pathname === "/v1/me" && request.method === "GET")
         return respond(jsonResponse({id:user.id,email:user.email,name:user.name}));
       if (url.pathname === "/v1/profiles") return respond(await handleProfiles(request,env,user,url));

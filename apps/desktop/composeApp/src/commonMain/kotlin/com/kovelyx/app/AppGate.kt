@@ -250,6 +250,8 @@ internal fun AppGate(
     LaunchedEffect(appGateController, renderMainContent) {
         if (renderMainContent) return@LaunchedEffect
         appGateController?.profileSelectionRequests?.collect {
+            val account = AuthRepository.state.value as? AuthState.Authenticated ?: return@collect
+            if (account.isAnonymous || com.kovelyx.app.core.cloud.CloudflareAccountClient.currentSession?.userId != account.userId) return@collect
             autoSkipProfileSelection = false
             profileSelectionLoading = false
             profileSelectionTransitionActive = false
@@ -268,6 +270,8 @@ internal fun AppGate(
     LaunchedEffect(nativeProfileSwitcherController, appGateController, renderMainContent) {
         if (renderMainContent || appGateController == null) return@LaunchedEffect
         nativeProfileSwitcherController?.selectedProfileIndices?.collect { profileIndex ->
+            val account = AuthRepository.state.value as? AuthState.Authenticated ?: return@collect
+            if (account.isAnonymous || com.kovelyx.app.core.cloud.CloudflareAccountClient.currentSession?.userId != account.userId) return@collect
             if (profileIndex == ProfileRepository.state.value.activeProfile?.profileIndex) return@collect
             val profile = ProfileRepository.state.value.profiles
                 .firstOrNull { it.profileIndex == profileIndex }
@@ -371,14 +375,24 @@ internal fun AppGate(
             }
             is AuthState.Authenticated -> {
                 val authenticatedState = authState as AuthState.Authenticated
+                if (authenticatedState.isAnonymous ||
+                    com.kovelyx.app.core.cloud.CloudflareAccountClient.currentSession?.userId != authenticatedState.userId
+                ) {
+                    startupPinsVerified = false
+                    ProfileRepository.clearInMemory()
+                    profileSelectionLoading = false
+                    profileSelectionTransitionActive = false
+                    gateScreen = AppGateScreen.Auth.name
+                    return@LaunchedEffect
+                }
                 ProfileRepository.ensureLoaded(authenticatedState.userId)
                 val entering = gateScreen == AppGateScreen.Loading.name || gateScreen == AppGateScreen.Auth.name
                 if (entering || (autoSkipProfileSelection && gateScreen == AppGateScreen.ProfileSelection.name && !startupPinsVerified)) {
                     val flags = ProfileRepository.refreshProfileEntryPinStates()
                     if (AuthRepository.state.value != authenticatedState) return@LaunchedEffect
                     val profiles = ProfileRepository.state.value.profiles
-                    startupPinsVerified = authenticatedState.isAnonymous ||
-                        (flags != null && profiles.all { it.id.isNotBlank() && flags.containsKey(it.id) })
+                    startupPinsVerified = flags != null &&
+                        profiles.all { it.id.isNotBlank() && flags.containsKey(it.id) }
                     if (entering) enterProfileGate(profiles, syncOnEnter = true)
                 }
             }
@@ -387,6 +401,9 @@ internal fun AppGate(
 
     LaunchedEffect((authState as? AuthState.Authenticated)?.userId) {
         val authenticatedState = authState as? AuthState.Authenticated ?: return@LaunchedEffect
+        if (authenticatedState.isAnonymous ||
+            com.kovelyx.app.core.cloud.CloudflareAccountClient.currentSession?.userId != authenticatedState.userId
+        ) return@LaunchedEffect
         ProfileRepository.ensureLoaded(authenticatedState.userId)
         ProfileRepository.pullProfiles()
     }

@@ -1,0 +1,96 @@
+name: Restreindre Kovelyx Cloud au compte propriétaire
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/cloudflare-private-owner.yml'
+      - 'services/kovelyx-cloudflare/src/account-access.mjs'
+      - 'services/kovelyx-cloudflare/scripts/deploy-private-account.py'
+      - 'services/kovelyx-cloudflare/tests/test_private_owner_deployment.py'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/cloudflare-private-owner.yml'
+      - 'services/kovelyx-cloudflare/src/account-access.mjs'
+      - 'services/kovelyx-cloudflare/scripts/deploy-private-account.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kovelyx-cloudflare-production
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/kovelyx-cloudflare
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --no-audit --no-fund
+      - name: Tester la sélection sûre du propriétaire et les vraies sessions locales
+        run: |
+          python3 tests/test_private_owner_deployment.py
+          npm test
+          node --test tests/portable-server-e2e.mjs
+          npx --no-install wrangler deploy --dry-run --outdir /tmp/kv-private-dry-run
+  production:
+    needs: verify
+    if: github.repository == 'anderson76389/Kovelyx' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      KOVELYX_D1_DATABASE_ID: ${{ vars.KOVELYX_D1_DATABASE_ID || secrets.KOVELYX_D1_DATABASE_ID }}
+      KOVELYX_OWNER_USER_ID: ${{ secrets.KOVELYX_OWNER_USER_ID }}
+      KOVELYX_CLOUDFLARE_URL: ${{ vars.KOVELYX_CLOUDFLARE_URL || 'https://kovelyx-cloud.mailpromahe.workers.dev' }}
+      BACKUP_OUTPUT_DIR: ${{ github.workspace }}/kovelyx-private-owner-backup
+      WRANGLER_SEND_METRICS: 'false'
+    defaults:
+      run:
+        working-directory: services/kovelyx-cloudflare
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --no-audit --no-fund
+      - name: Sauvegarde chiffrée et restauration vérifiée avant tout déploiement
+        run: python3 scripts/backup-remote.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kovelyx-before-private-owner-${{ github.run_id }}
+          path: ${{ github.workspace }}/kovelyx-private-owner-backup/
+          retention-days: 90
+          if-no-files-found: error
+      - name: Autoriser uniquement le propriétaire existant, sans migration D1
+        run: python3 scripts/deploy-private-account.py
+      - name: Confirmer le verrouillage réellement déployé sans compte ni écriture
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="${KOVELYX_CLOUDFLARE_URL%/}"
+          curl --fail --silent --show-error --retry 4 --retry-delay 3 --max-time 25 "$base/ready" > /tmp/kv-private-ready.json
+          python3 - <<'PY'
+          import json
+          data=json.load(open('/tmp/kv-private-ready.json'))
+          assert data.get('service')=='Kovelyx Cloud'
+          assert data.get('status')=='ok'
+          assert data.get('ownerOnly') is True
+          assert data.get('registrationOpen') is False
+          assert data.get('catalogueSnapshotSchema')==1 and data.get('profilePinSchema')==1
+          print('Production : mode propriétaire exclusif, inscriptions fermées, schéma existant conservé.')
+          PY
+          test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$base/v1/profiles")" = 401
+          test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 -H "Origin: $base" -H 'Content-Type: application/json' --data '{}' "$base/api/auth/sign-up/email")" = 403

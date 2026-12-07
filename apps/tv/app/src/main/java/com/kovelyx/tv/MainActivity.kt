@@ -453,8 +453,13 @@ open class MainActivity : ComponentActivity() {
             val activeProfileHasPin = profilePinStates?.get(activeProfileId) == true
             val owner = (authState as? AuthState.FullAccount)?.userId
             var profileSwitchedManually by remember { mutableStateOf(false) }
+            LaunchedEffect(owner) {
+                hasSelectedProfileThisSession = false
+                profileSwitchedManually = false
+                splashTriggered = false
+            }
             val automaticStartupProfile = if (profileReady &&
-                authState !is AuthState.Loading &&
+                owner != null &&
                 !hasSelectedProfileThisSession && !profileSwitchedManually
             ) com.kovelyx.tv.core.profile.resolveDeviceStartupProfile(
                 profiles, startupProfilePreference, activeProfileId, owner, profilePinStates,
@@ -739,18 +744,15 @@ open class MainActivity : ComponentActivity() {
 
                     if (!surfaceContentReady) {
                         // Still loading auth state; nothing to show yet.
-                    } else if (
-                        hasSeenAuthQrOnFirstLaunch == false &&
-                        authState !is AuthState.FullAccount &&
-                        !onboardingCompletedThisSession
-                    ) {
+                    } else if (authState !is AuthState.FullAccount) {
                         startupDestination = StartupDestination.Setup
                         AuthQrSignInScreen(
                             onBackPress = { finish() },
                             onContinue = {
                                 lifecycleScope.launch {
-                                    val shouldRunRemoteOnboardingSync =
-                                        authManager.authState.value is AuthState.FullAccount
+                                    // Onboarding completion is not an authentication grant.
+                                    if (authManager.authState.value !is AuthState.FullAccount) return@launch
+                                    val shouldRunRemoteOnboardingSync = true
 
                                     if (shouldRunRemoteOnboardingSync) {
                                         if (onboardingProfileSyncInProgress) return@launch

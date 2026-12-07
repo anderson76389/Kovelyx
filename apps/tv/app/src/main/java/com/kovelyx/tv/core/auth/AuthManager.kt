@@ -51,11 +51,8 @@ class AuthManager @Inject constructor(
 
     suspend fun getEffectiveUserId(fallbackToOwnIdOnFailure: Boolean = true): String? = currentUserId
 
-    suspend fun signUpWithEmail(email: String, password: String): Result<Unit> = runCatching {
-        check(CloudflareTvAccountClient.enabled) { "Kovelyx Cloudflare non configuré" }
-        CloudflareTvAccountClient.signUp(email, password)
-        Unit
-    }
+    suspend fun signUpWithEmail(email: String, password: String): Result<Unit> =
+        Result.failure(UnsupportedOperationException("Les inscriptions Kovelyx sont fermées."))
 
     suspend fun signInWithEmail(email: String, password: String): Result<Unit> = runCatching {
         check(CloudflareTvAccountClient.enabled) { "Kovelyx Cloudflare non configuré" }
