@@ -79,6 +79,7 @@ try {
   assert.equal(ready.data?.schema,"0004_profile_media_gifs");
   assert.equal(ready.data?.maxProfileMediaBytes,18_000_000);
   assert.equal(ready.data?.catalogueSnapshotSchema,1);
+  assert.equal(ready.data?.collectionLayoutSchema,1,"Ma Collection must detect the existing layout snapshot protocol");
   assert.equal(ready.data?.profilePinSchema,1,"Profile PIN migration must be present");
   assert.equal(ready.data?.syncDeltaSchema,1,"Delta cursor migration must be present");
 
