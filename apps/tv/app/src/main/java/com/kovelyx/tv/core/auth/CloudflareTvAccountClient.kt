@@ -137,7 +137,7 @@ internal object CloudflareTvAccountClient {
         }
 
     suspend fun signUp(email: String, password: String) {
-        post("sign-up", email, password)
+        throw UnsupportedOperationException("Les inscriptions Kovelyx sont fermées.")
     }
 
     suspend fun signIn(email: String, password: String): Account {

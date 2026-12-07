@@ -108,10 +108,8 @@ fun AuthQrSignInScreen(
     }
 
     fun continueFromAuthScreen() {
+        if (onContinue != null && !isSignedIn) return
         exitRequested = true
-        if (onContinue != null && !isSignedIn) {
-            viewModel.signOut()
-        }
         viewModel.clearQrLoginSession()
         if (onContinue != null) {
             onContinue()
@@ -409,7 +407,7 @@ private fun AuthQrLoginPane(
                     )
                 }
             }
-            Button(
+            if (!isOnboardingMode || isSignedIn) Button(
                 onClick = onBackOrContinue,
                 modifier = if (!focusEmail && !focusMainAction) {
                     Modifier.focusRequester(initialFocusRequester)
@@ -431,7 +429,7 @@ private fun AuthQrLoginPane(
             ) {
                 Text(
                     if (isOnboardingMode) {
-                        if (isSignedIn) stringResource(R.string.auth_qr_continue) else stringResource(R.string.auth_qr_continue_without_account)
+                        stringResource(R.string.auth_qr_continue)
                     } else {
                         stringResource(R.string.auth_qr_back)
                     }

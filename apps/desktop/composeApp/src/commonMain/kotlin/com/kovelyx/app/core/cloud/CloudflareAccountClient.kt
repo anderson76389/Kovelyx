@@ -118,14 +118,7 @@ object CloudflareAccountClient {
     }
 
     suspend fun signUp(email: String, password: String) {
-        val name = email.substringBefore('@').take(48).ifBlank { "Kovelyx" }
-        val body = buildJsonObject {
-            put("name", name)
-            put("email", email.trim())
-            put("password", password)
-        }.toString()
-        request("/api/auth/sign-up/email", body)
-        // La connexion est explicite; on ne présume pas de session à la création.
+        throw UnsupportedOperationException("Les inscriptions Kovelyx sont fermées.")
     }
 
     suspend fun signIn(email: String, password: String): Session {

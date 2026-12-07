@@ -3,8 +3,6 @@ package com.kovelyx.app.core.auth
 import co.touchlab.kermit.Logger
 import com.kovelyx.app.core.cloud.CloudflareAccountClient
 import com.kovelyx.app.core.storage.LocalAccountDataCleaner
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,13 +32,9 @@ object AuthRepository {
     fun initialize() {
         if (initialized) return
         initialized = true
-        val anonId = AuthStorage.loadAnonymousUserId()
-        if (anonId != null) {
-            _state.value = AuthState.Authenticated(
-                userId = anonId, email = null, isAnonymous = true,
-            )
-            return
-        }
+        // A legacy guest identifier is not an authenticated account.
+        // Leave local profile files untouched; only discard the guest marker.
+        AuthStorage.clearAnonymousUserId()
         if (!CloudflareAccountClient.enabled) {
             _state.value = AuthState.Unauthenticated
             return
@@ -58,27 +52,14 @@ object AuthRepository {
         }
     }
 
-    @OptIn(ExperimentalUuidApi::class)
+    /** Old callers cannot establish an unauthenticated local session. */
     fun signInAnonymously() {
-        sessionStatusJob?.cancel()
-        sessionStatusJob = null
-        _error.value = null
-        val userId = Uuid.random().toString()
-        AuthStorage.saveAnonymousUserId(userId)
-        _state.value = AuthState.Authenticated(
-            userId = userId, email = null, isAnonymous = true,
-        )
+        _error.value = "Connexion à un compte Kovelyx obligatoire."
     }
 
-    suspend fun signUpWithEmail(email: String, password: String): Result<Unit> = runCatching {
-        _error.value = null
-        check(CloudflareAccountClient.enabled) { "Serveur Cloudflare Kovelyx non configuré" }
-        CloudflareAccountClient.signUp(email, password)
-        Unit
-    }.onFailure { error ->
-        log.e(error) { "Kovelyx account sign-up failed" }
-        _error.value = error.message ?: getString(Res.string.auth_sign_up_failed)
-    }
+    suspend fun signUpWithEmail(email: String, password: String): Result<Unit> =
+        Result.failure<Unit>(UnsupportedOperationException("Les inscriptions Kovelyx sont fermées."))
+            .also { _error.value = it.exceptionOrNull()?.message }
 
     suspend fun signInWithEmail(email: String, password: String): Result<Unit> = runCatching {
         _error.value = null
