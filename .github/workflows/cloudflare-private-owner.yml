@@ -52,7 +52,7 @@ jobs:
       KOVELYX_D1_DATABASE_ID: ${{ vars.KOVELYX_D1_DATABASE_ID || secrets.KOVELYX_D1_DATABASE_ID }}
       KOVELYX_OWNER_USER_ID: ${{ secrets.KOVELYX_OWNER_USER_ID }}
       KOVELYX_CLOUDFLARE_URL: ${{ vars.KOVELYX_CLOUDFLARE_URL || 'https://kovelyx-cloud.mailpromahe.workers.dev' }}
-      BACKUP_OUTPUT_DIR: ${{ runner.temp }}/kovelyx-private-owner-backup
+      BACKUP_OUTPUT_DIR: ${{ github.workspace }}/kovelyx-private-owner-backup
       WRANGLER_SEND_METRICS: 'false'
     defaults:
       run:
@@ -71,7 +71,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: kovelyx-before-private-owner-${{ github.run_id }}
-          path: ${{ runner.temp }}/kovelyx-private-owner-backup/
+          path: ${{ github.workspace }}/kovelyx-private-owner-backup/
           retention-days: 90
           if-no-files-found: error
       - name: Autoriser uniquement le propriétaire existant, sans migration D1
