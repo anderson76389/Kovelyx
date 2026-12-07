@@ -178,7 +178,7 @@ async function handleSync(request, env, user, url) {
       const result = await env.DB.prepare(
         "SELECT category,item_key AS itemKey,payload,revision,deleted,updated_at AS updatedAt " +
         "FROM kv_sync WHERE owner_id=? AND profile_id=? AND (category,item_key) IN " +
-        "(('preferences','catalogue_collections'),('profile_settings','visual_custom_poster_v1'),('profile_settings','metadata_language_v1')) " +
+        "(('preferences','catalogue_collections'),('preferences','catalogue_layout'),('profile_settings','visual_custom_poster_v1'),('profile_settings','metadata_language_v1')) " +
         "ORDER BY category,item_key LIMIT ? OFFSET ?"
       ).bind(user.id,profileId,limit+1,offset).all();
       const rows = result.results || [];
