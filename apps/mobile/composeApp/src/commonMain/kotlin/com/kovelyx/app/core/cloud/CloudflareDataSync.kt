@@ -176,6 +176,13 @@ object CloudflareDataSync {
         catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { addonsReady = false; log.w(error) { "Extensions Cloudflare différées, configuration locale conservée" } }
         requireSameProfile()
+        // A web-published configuration must not wait behind unrelated history writes.
+        var visualReady = true
+        try { visualReady = CloudflareVisualSettingsSync.synchronize(profileId, cloudId, records) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (error: Exception) { visualReady = false; log.w(error) { "Préférences visuelles différées" } }
+        val catalogueReady = CloudflareCatalogueSync.synchronize(profileId, cloudId, records)
+        requireSameProfile()
         val remote = records.associateBy {
             it["category"]?.jsonPrimitive?.content.orEmpty() + "|" +
                 it["itemKey"]?.jsonPrimitive?.content.orEmpty()
@@ -211,12 +218,6 @@ object CloudflareDataSync {
         requireSameProfile()
         synchronizeWatched(profileId, cloudId, reconciled, suppressed)
         requireSameProfile()
-        // Essential account state must not wait behind large photos or third-party manifests/code.
-        var visualReady = true
-        try { visualReady = CloudflareVisualSettingsSync.synchronize(profileId, cloudId, records) }
-        catch (cancelled: CancellationException) { throw cancelled }
-        catch (error: Exception) { visualReady = false; log.w(error) { "Préférences visuelles différées" } }
-        val catalogueReady = CloudflareCatalogueSync.synchronize(profileId, cloudId, records)
         var pluginsReady = true
         try { pluginsReady = com.kovelyx.app.features.plugins.PluginRepository.synchronizeCloudPlugins(profileId, cloudId, records) }
         catch (cancelled: CancellationException) { throw cancelled }

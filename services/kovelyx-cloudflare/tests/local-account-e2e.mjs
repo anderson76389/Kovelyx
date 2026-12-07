@@ -79,6 +79,7 @@ try {
   assert.equal(ready.data?.schema,"0004_profile_media_gifs");
   assert.equal(ready.data?.maxProfileMediaBytes,18_000_000);
   assert.equal(ready.data?.catalogueSnapshotSchema,1);
+  assert.equal(ready.data?.collectionLayoutSchema,1);
   assert.equal(ready.data?.profilePinSchema,1,"Profile PIN migration must be present");
   assert.equal(ready.data?.syncDeltaSchema,1,"Delta cursor migration must be present");
 
@@ -773,6 +774,22 @@ try {
     assert.ok(ids.has(liveCategory.folders[0].id),"Le dossier initial reste sur chaque appareil");
     assert.ok(ids.has(liveCategory.folders[1].id),"Le nouveau dossier arrive sur chaque appareil");
   }
+  // Layout has its own CAS head and is visible to PC, mobile and TV without scanning history.
+  const layoutText=JSON.stringify({show_catalog_type:true,hide_unreleased_content:false,items:[{addon_id:"",type:"",catalog_id:"",enabled:true,order:0,custom_title:"",is_collection:true,collection_id:liveCategory.id,key:"collection_"+liveCategory.id}]});
+  const layoutHash=createHash("sha256").update(layoutText).digest("hex");
+  let existingLayout=(await req("/v1/sync?profileId="+websiteProfileId+"&mode=collection-settings","GET",null,alice.token)).data.items.find(x=>x.itemKey==="catalogue_layout");
+  assert.ok([200,201].includes((await req("/v1/catalogue-chunk","POST",{profileId:websiteProfileId,category:"catalogues",itemKey:"snapshot:layout:"+layoutHash+":000000",revision:0,deleted:false,payload:{index:0,text:layoutText}},alice.token)).status));
+  assert.ok([200,201].includes((await req("/v1/catalogue-manifest","POST",{profileId:websiteProfileId,kind:"layout",sha256:layoutHash,parts:1,utf8Bytes:Buffer.byteLength(layoutText),revision:existingLayout?.revision||0},alice.token)).status));
+  for (const token of [tvToken,mobileToken,alice.token]) {
+    const settings=await req("/v1/sync?profileId="+websiteProfileId+"&mode=collection-settings","GET",null,token);
+    assert.equal(settings.status,200);
+    assert.equal(settings.data.items.find(row=>row.itemKey==="catalogue_layout")?.payload?.sha256,layoutHash);
+    assert.ok(settings.data.items.find(row=>row.itemKey==="catalogue_collections"));
+    assert.ok(settings.data.items.every(row=>["preferences","profile_settings"].includes(row.category)));
+    const chunks=await req("/v1/sync?profileId="+websiteProfileId+"&snapshotKind=layout&snapshotHash="+layoutHash,"GET",null,token);
+    assert.equal(chunks.data.items[0].payload.text,layoutText);
+  }
+  assert.equal((await req("/v1/sync?profileId="+websiteProfileId+"&mode=collection-settings","GET",null,bob.token)).status,404);
   assert.equal((await req("/v1/sync?profileId="+websiteProfileId,"GET",null,bob.token)).status,404,
     "Un autre utilisateur ne doit pas accéder aux catalogues publiés");
   assert.equal((await req("/v1/profiles?profileId="+websiteProfileId,"DELETE",{},alice.token)).status,200,
