@@ -160,6 +160,10 @@ jobs:
           assert data.get('status') == 'ok', 'Worker non prêt'
           assert data.get('schema') == '0004_profile_media_gifs', 'D1 0004 absent'
           assert data.get('profilePinSchema') == 1, 'D1 0005 (verrous PIN) absente'
+          assert data.get('catalogueSnapshotSchema') == 1, 'Catalogues Cloud absents'
+          assert data.get('metadataLanguageSchema') == 1, 'Synchronisation de la langue absente'
+          assert data.get('collectionLayoutSchema') == 1, 'Synchronisation de la disposition des collections absente'
+          print('Configuration Ma-Collection : catalogues, langue et disposition disponibles.')
           print('Vrai serveur Kovelyx Cloudflare prêt : D1 0004 et profils PIN D1 0005 vérifiés.')
           PY
           echo '✅ Worker réellement déployé : comptes Better Auth, D1 0004 et verrous PIN D1 0005 vérifiés. Synchronisation multi-appareils à tester séparément.' >> "$GITHUB_STEP_SUMMARY"
