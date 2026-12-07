@@ -196,12 +196,15 @@ object FolderDetailRepository {
                     val resolvedCatalog = addons.findCollectionCatalog(catalogSource)
                     val addon = resolvedCatalog?.addon
                     val catalog = resolvedCatalog?.catalog
-                    val label = localizedTitle(source.title?.takeIf { it.isNotBlank() } ?: catalog?.name ?: catalogSource.catalogId, catalogSource.type)
+                    val explicitTitle = source.title?.takeIf { it.isNotBlank() }
+                    val label = localizedTitle(explicitTitle ?: catalog?.name ?: catalogSource.catalogId, catalogSource.type)
                     val typeLabel = localizedMediaTypeLabel(catalogSource.type)
-                    val genreSuffix = if (catalogSource.genre != null) " · ${catalogSource.genre}" else ""
+                    // Le genre est un paramètre de l'API ; ne pas le coller au titre français fourni.
+                    val genreSuffix = if (explicitTitle == null && catalogSource.genre != null)
+                        " · ${localizedTitle(catalogSource.genre, catalogSource.type)}" else ""
                     add(
                         FolderTab(
-                            label = "$label ($typeLabel)$genreSuffix",
+                            label = if (explicitTitle != null) label else "$label ($typeLabel)$genreSuffix",
                             typeLabel = typeLabel,
                             source = source,
                             sourceKey = source.catalogRouteKey(),

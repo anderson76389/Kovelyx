@@ -29,6 +29,7 @@ data class CollectionCatalogSource(
     val type: String,
     val catalogId: String,
     val genre: String? = null,
+    val title: String? = null,
 )
 
 @Immutable
@@ -64,6 +65,7 @@ data class CollectionSource(
             type = sourceType,
             catalogId = sourceCatalogId,
             genre = genre.normalizedOptionalGenre(),
+            title = title,
         )
     }
 }
@@ -219,6 +221,7 @@ data class CollectionFolder(
                     type = source.type,
                     catalogId = source.catalogId,
                     genre = source.genre.normalizedOptionalGenre(),
+                    title = source.title,
                 )
             }
         }
