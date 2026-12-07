@@ -177,9 +177,9 @@ jobs:
           name: tv-google-tv-apk-real-dpad-smoke
           path: |
             /tmp/kv-tv.png
-            /tmp/kovelyx-guest.png
+            /tmp/kovelyx-private-relaunch.png
             /tmp/kovelyx-login.xml
-            /tmp/kovelyx-guest.xml
+            /tmp/kovelyx-private-relaunch.xml
             /tmp/kv-ui.xml
             /tmp/kv-tv-logcat.txt
             /tmp/kovelyx-tv-memory/

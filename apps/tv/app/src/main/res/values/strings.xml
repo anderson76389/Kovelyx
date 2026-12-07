@@ -2193,8 +2193,8 @@
     <string name="account_sign_out_confirm_title">Sign out?</string>
     <string name="account_sign_out_confirm_subtitle">You will need to sign in again to sync library, watch progress, addons, and plugins on this device.</string>
     <string name="account_error_signin_required">Sign in with an account first.</string>
-    <string name="account_signin_create_title">Sign In / Create Account</string>
-    <string name="account_signin_create_desc">Use email and password to create or sign into your account.</string>
+    <string name="account_signin_create_title">Sign in</string>
+    <string name="account_signin_create_desc">Sign in to your existing Kovelyx account.</string>
     <string name="account_generate_sync_desc">Create a code on this device so other devices can link to it.</string>
     <string name="account_enter_sync_desc">Link this device to another device using a sync code.</string>
     <string name="account_signed_in_as">Signed in as</string>

@@ -113,6 +113,8 @@ jobs:
         env:
           WRANGLER_SEND_METRICS: "false"
         run: node tests/local-account-e2e.mjs
+      - name: Vérifier que les quatre applications imposent une authentification
+        run: python3 scripts/tests/test_private_account_gate.py
       - name: Vérifier un compte privé et la reconnexion sur une nouvelle machine (SQLite isolé)
         working-directory: services/kovelyx-cloudflare
         run: node --test tests/portable-server-e2e.mjs

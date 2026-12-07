@@ -1636,8 +1636,8 @@
     <string name="profile_pin_current_required">Ce profil a déjà un code PIN. Saisissez le code PIN actuel pour le modifier.</string>
 
     <!-- Account Screen -->
-    <string name="account_signin_create_title">Se connecter / créer un compte</string>
-    <string name="account_signin_create_desc">Utilisez votre e-mail et votre mot de passe pour créer votre compte ou vous y connecter.</string>
+    <string name="account_signin_create_title">Se connecter</string>
+    <string name="account_signin_create_desc">Connectez-vous à votre compte Kovelyx existant.</string>
     <string name="account_generate_sync_desc">Créez un code sur cet appareil pour que d’autres appareils puissent s’y lier.</string>
     <string name="account_enter_sync_desc">Liez cet appareil à un autre en utilisant un code de synchronisation.</string>
     <string name="account_signed_in_as">Connecté en tant que</string>
