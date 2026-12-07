@@ -106,6 +106,8 @@ import nuvio.composeapp.generated.resources.compose_auth_sign_in_subtitle
 import nuvio.composeapp.generated.resources.compose_auth_sign_up
 import nuvio.composeapp.generated.resources.compose_auth_sign_up_subtitle
 import nuvio.composeapp.generated.resources.compose_auth_store_locally
+import nuvio.composeapp.generated.resources.compose_auth_cloud_unconfigured
+import com.kovelyx.app.core.cloud.CloudflareAccountClient
 import nuvio.composeapp.generated.resources.compose_auth_tagline
 import nuvio.composeapp.generated.resources.compose_auth_terms_link
 import nuvio.composeapp.generated.resources.compose_auth_terms_prefix
@@ -204,7 +206,7 @@ fun AuthScreen(
     var showOfficialServerDialog by rememberSaveable { mutableStateOf(false) }
 
     fun submitAuth() {
-        if (email.isBlank() || password.length < 6 || isLoading) return
+        if (email.isBlank() || password.length < 6 || isLoading || !CloudflareAccountClient.enabled) return
         DeviceLinkAuthRepository.cancel()
         isLoading = true
         focusManager.clearFocus(force = true)
@@ -714,18 +716,14 @@ private fun AuthForm(
     onPasswordBoundsChange: (Rect) -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
-    val remoteAuthAvailable = !com.kovelyx.app.isDesktop ||
-        com.kovelyx.app.core.network.ServerConfigurationRepository.active.value.let { config ->
-            config.backendUrl.isNotBlank() &&
-                config.publishableKey.isNotBlank() &&
-                config.capabilities.emailPasswordAuth
-        }
+    // Better Auth uses the configured HTTPS Worker, not a legacy publishable key.
+    val remoteAuthAvailable = CloudflareAccountClient.enabled
     Column(
         modifier = Modifier.fillMaxWidth(),
     ) {
         if (!remoteAuthAvailable) {
             Text(
-                text = "Les comptes en ligne Kovelyx ne sont pas encore disponibles : aucun serveur de comptes Kovelyx n'est configuré. Tu peux continuer sans compte pour utiliser tes profils locaux.",
+                text = stringResource(Res.string.compose_auth_cloud_unconfigured),
                 style = MaterialTheme.typography.bodyMedium,
                 color = AuthTextSecondary,
             )

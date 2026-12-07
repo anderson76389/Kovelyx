@@ -319,6 +319,7 @@
     <string name="compose_auth_sign_up_subtitle">Inscrivez-vous pour synchroniser vos données entre appareils</string>
     <string name="compose_auth_sign_up">S’inscrire</string>
     <string name="compose_auth_store_locally">Vos données seront uniquement stockées localement</string>
+    <string name="compose_auth_cloud_unconfigured">Cette installation ne dispose pas d’une adresse Kovelyx Cloud configurée. Mettez l’application à jour ou continuez sans compte.</string>
     <string name="compose_auth_tagline">Regardez tout, partout</string>
     <string name="compose_auth_terms_prefix">En m’inscrivant, j’accepte les</string>
     <string name="compose_auth_terms_link">Conditions d’utilisation</string>
@@ -2097,7 +2098,7 @@
     <string name="server_warning_credentials">L’opérateur du serveur peut recevoir vos identifiants et accéder aux données que vous y synchronisez.</string>
     <string name="server_review_trust">Je fais confiance à ce serveur</string>
     <string name="server_official_title">Utiliser la configuration par défaut ?</string>
-    <string name="server_official_body">L’application quittera le serveur personnalisé et reviendra à la configuration locale par défaut. Aucun compte en ligne Kovelyx n’est encore disponible sur cette configuration.</string>
+    <string name="server_official_body">L’application quittera le serveur personnalisé et reviendra à la configuration Kovelyx Cloud par défaut.</string>
     <string name="server_official_action">Utiliser la configuration par défaut</string>
     <string name="server_switching">Changement en cours…</string>
     <string name="server_error_invalid_url">Saisissez une URL de backend HTTP ou HTTPS valide.</string>
