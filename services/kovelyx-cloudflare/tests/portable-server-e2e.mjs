@@ -144,6 +144,7 @@ test("portable Better Auth and profile sync survive restart",{timeout:90000},asy
     const privateReady=await call("/ready");
     assert.equal(privateReady.data.ownerOnly,true);
     assert.equal(privateReady.data.registrationOpen,false);
+    assert.equal(privateReady.data.collectionLayoutSchema,1,"Owner-only mode must preserve collection layout support");
     assert.equal((await call("/api/auth/sign-up/email","POST",{
       email:"blocked-"+randomUUID()+"@example.test",name:"Blocked",password
     })).status,403);

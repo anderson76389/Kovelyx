@@ -178,7 +178,7 @@ async function handleSync(request, env, user, url) {
       const result = await env.DB.prepare(
         "SELECT category,item_key AS itemKey,payload,revision,deleted,updated_at AS updatedAt " +
         "FROM kv_sync WHERE owner_id=? AND profile_id=? AND (category,item_key) IN " +
-        "(('preferences','catalogue_collections'),('profile_settings','visual_custom_poster_v1'),('profile_settings','metadata_language_v1')) " +
+        "(('preferences','catalogue_collections'),('preferences','catalogue_layout'),('profile_settings','visual_custom_poster_v1'),('profile_settings','metadata_language_v1')) " +
         "ORDER BY category,item_key LIMIT ? OFFSET ?"
       ).bind(user.id,profileId,limit+1,offset).all();
       const rows = result.results || [];
@@ -328,7 +328,7 @@ async function productionReadiness(env) {
     return jsonResponse({
       service:"Kovelyx Cloud",provider:env.KOVELYX_PROVIDER || "Cloudflare D1",
       ownerOnly:Boolean(owner),registrationOpen:registrationsOpen(env),
-      status:"ok",schema:"0004_profile_media_gifs",maxProfileMediaBytes:MAX_PROFILE_MEDIA_BYTES,catalogueSnapshotSchema:1,metadataLanguageSchema:1,profilePinSchema:1,syncDeltaSchema:cursor ? 1 : 0
+      status:"ok",schema:"0004_profile_media_gifs",maxProfileMediaBytes:MAX_PROFILE_MEDIA_BYTES,catalogueSnapshotSchema:1,collectionLayoutSchema:1,metadataLanguageSchema:1,profilePinSchema:1,syncDeltaSchema:cursor ? 1 : 0
     });
   } catch {
     return unavailable();

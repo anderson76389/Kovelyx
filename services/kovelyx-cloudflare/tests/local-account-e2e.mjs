@@ -79,6 +79,7 @@ try {
   assert.equal(ready.data?.schema,"0004_profile_media_gifs");
   assert.equal(ready.data?.maxProfileMediaBytes,18_000_000);
   assert.equal(ready.data?.catalogueSnapshotSchema,1);
+  assert.equal(ready.data?.collectionLayoutSchema,1,"Ma Collection must detect the existing layout snapshot protocol");
   assert.equal(ready.data?.profilePinSchema,1,"Profile PIN migration must be present");
   assert.equal(ready.data?.syncDeltaSchema,1,"Delta cursor migration must be present");
 
@@ -737,17 +738,17 @@ try {
     assert.equal(siteNodes.get("mc-kovelyx-cloud-launch").hidden,false,
       "Le lancement doit être proposé après publication confirmée");
   }
-  async function readWebsiteSnapshot(token) {
-    const response=await req("/v1/sync?profileId="+websiteProfileId+"&limit=25","GET",null,token);
+  async function readWebsiteSnapshot(token, kind="collections") {
+    const response=await req("/v1/sync?profileId="+websiteProfileId+"&limit=25&mode=collection-settings","GET",null,token);
     assert.equal(response.status,200);
     const head=response.data.items.find(row=>row.category==="preferences"&&
-      row.itemKey==="catalogue_collections"&&!row.deleted);
+      row.itemKey==="catalogue_"+kind&&!row.deleted);
     assert.ok(head,"Le manifeste doit être visible dans chaque session");
     const parts=[];
     let offset=0;
     do {
       const page=await req("/v1/sync?profileId="+websiteProfileId+
-        "&snapshotKind=collections&snapshotHash="+head.payload.sha256+
+        "&snapshotKind="+kind+"&snapshotHash="+head.payload.sha256+
         "&limit=25&offset="+offset,"GET",null,token);
       assert.equal(page.status,200);
       parts.push(...page.data.items.map(item=>item.payload));
@@ -772,6 +773,8 @@ try {
     const ids=new Set(remote.find(category=>category.id===liveCategory.id).folders.map(x=>x.id));
     assert.ok(ids.has(liveCategory.folders[0].id),"Le dossier initial reste sur chaque appareil");
     assert.ok(ids.has(liveCategory.folders[1].id),"Le nouveau dossier arrive sur chaque appareil");
+    const layout=await readWebsiteSnapshot(token,"layout");
+    assert.ok(layout.items.some(row=>row.is_collection===true && row.collection_id===liveCategory.id && row.enabled===true),"La disposition du profil doit être relue avec les trois sessions");
   }
   assert.equal((await req("/v1/sync?profileId="+websiteProfileId,"GET",null,bob.token)).status,404,
     "Un autre utilisateur ne doit pas accéder aux catalogues publiés");

@@ -90,6 +90,7 @@ jobs:
           assert data.get('ownerOnly') is True
           assert data.get('registrationOpen') is False
           assert data.get('catalogueSnapshotSchema')==1 and data.get('profilePinSchema')==1
+          assert data.get('collectionLayoutSchema')==1 and data.get('metadataLanguageSchema')==1
           print('Production : mode propriétaire exclusif, inscriptions fermées, schéma existant conservé.')
           PY
           test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$base/v1/profiles")" = 401
