@@ -56,7 +56,7 @@ class CloudflareTvPreferencesSync @Inject constructor(
         put("allScreens", raw == null)
     }
     private fun metadataSettings(preferences: Preferences) = buildJsonObject {
-        put("language", preferences[metadataLanguageKey] ?: "en")
+        put("language", preferences[metadataLanguageKey] ?: "fr")
     }
     private val resumeKeys = setOf("use_episode_thumbnails_in_cw", "show_unaired_next_up", "blur_continue_watching_next_up")
     private fun resumeSettings(preferences: Preferences) = buildJsonObject {

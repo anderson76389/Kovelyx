@@ -10,6 +10,7 @@ import com.kovelyx.tv.core.network.NetworkResult
 import com.kovelyx.tv.core.tmdb.TmdbCollectionSourceResolver
 import com.kovelyx.tv.core.util.hasNoReleaseInfo
 import com.kovelyx.tv.core.util.isUnreleased
+import com.kovelyx.tv.core.util.withAppLocale
 import com.kovelyx.tv.core.trakt.TraktPublicListSourceResolver
 import com.kovelyx.tv.data.trailer.TrailerService
 import com.kovelyx.tv.data.local.CollectionsDataStore
@@ -276,7 +277,7 @@ class FolderDetailViewModel @Inject constructor(
                 (homeLayout == HomeLayout.MODERN || homeLayout == HomeLayout.CLASSIC)
 
             val language = tmdbSettingsDataStore.settings.first().language
-            val french = if (language.isBlank()) appContext.resources.configuration.locales[0].language.equals("fr", ignoreCase = true)
+            val french = if (language.isBlank()) appContext.withAppLocale().resources.configuration.locales[0].language.equals("fr", ignoreCase = true)
                 else language.substringBefore('-').equals("fr", ignoreCase = true)
             fun localizedTitle(name: String, type: String): String =
                 if (french) frenchGenericCatalogName(name, type) ?: name else name
@@ -426,7 +427,7 @@ class FolderDetailViewModel @Inject constructor(
         val templateRow = loadedRows.first()
         val hasMore = sourceTabs.any { tab -> tab.catalogRow?.hasMore == true }
         val mergedRow = templateRow.copy(
-            catalogName = "All",
+            catalogName = appContext.withAppLocale().getString(R.string.collections_tab_all),
             items = finalItems,
             hasMore = hasMore,
             isLoading = false
@@ -769,8 +770,9 @@ class FolderDetailViewModel @Inject constructor(
 
             val (effectiveAddon, catalog) = resolved
             val tab = _uiState.value.tabs.getOrNull(tabIndex)
-            val catalogName = catalog?.name
-                ?: tab?.label?.takeIf { it.isNotBlank() }
+            val catalogName = tab?.label?.takeIf { it.isNotBlank() }
+                ?: source.title?.takeIf { it.isNotBlank() }
+                ?: catalog?.name
                 ?: source.catalogId
 
             val supportsSkip = catalog?.supportsExtra("skip") ?: false
@@ -796,7 +798,7 @@ class FolderDetailViewModel @Inject constructor(
                             val tabs = state.tabs.toMutableList()
                             if (tabIndex < tabs.size) {
                                 tabs[tabIndex] = tabs[tabIndex].copy(
-                                    catalogRow = result.data.filteredForRelease(state.hideUnreleasedContent),
+                                    catalogRow = result.data.copy(catalogName = catalogName).filteredForRelease(state.hideUnreleasedContent),
                                     isLoading = false
                                 )
                             }
@@ -1148,6 +1150,8 @@ class FolderDetailViewModel @Inject constructor(
             "series" -> appContext.getString(R.string.type_series_plural)
             else -> source.type.replaceFirstChar { it.uppercase() }
         }
+        val explicitTitle = source.title?.takeIf { it.isNotBlank() }
+        if (explicitTitle != null) return explicitTitle to typeLabel
         val baseName = if (!catalogName.isNullOrBlank()) {
             catalogName.replaceFirstChar { it.uppercase() }
         } else {

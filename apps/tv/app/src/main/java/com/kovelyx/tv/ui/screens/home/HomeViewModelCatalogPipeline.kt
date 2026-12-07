@@ -583,12 +583,16 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
     val heroSectionEnabled = _uiState.value.heroSectionEnabled
     val hideUnreleased = _uiState.value.hideUnreleasedContent
     val titlesSnapshot = customCatalogTitles
+    val french = currentTmdbSettings.language.substringBefore('-').equals("fr", ignoreCase = true)
 
     val (displayRows, baseHeroItems, baseGridItems, fullRowsFiltered) = withContext(Dispatchers.Default) {
         val rawRows = orderedKeys.mapNotNull { key ->
             val row = catalogSnapshot[key] ?: return@mapNotNull null
             val custom = titlesSnapshot[key]
-            if (!custom.isNullOrBlank()) row.copy(catalogName = custom) else row
+            val displayName = custom?.takeIf { it.isNotBlank() }
+                ?: (if (french) frenchGenericCatalogName(row.catalogName, row.apiType) else null)
+                ?: row.catalogName
+            if (displayName != row.catalogName) row.copy(catalogName = displayName) else row
         }
         val orderedRows = if (hideUnreleased) {
             val today = LocalDate.now()
@@ -1218,6 +1222,21 @@ internal fun frenchGenericCatalogName(name: String, type: String): String? {
         "coming soon series", "upcoming series", "coming soon tv shows" -> "Séries à venir"
         "coming soon anime", "upcoming anime" -> "Animés à venir"
         "watchlist" -> "Liste à regarder"
+        "movie watchlist", "movies watchlist" -> "Films à regarder"
+        "series watchlist", "tv show watchlist" -> "Séries à regarder"
+        "recommended movies" -> "Films recommandés"
+        "recommended series", "recommended tv shows" -> "Séries recommandées"
+        "recommended", "recommendations" -> "Recommandations"
+        "up next", "next up" -> "À suivre"
+        "unwatched" -> "Non visionnés"
+        "calendar" -> "Calendrier"
+        "all" -> "Tout"
+        "movies" -> "Films"
+        "series", "tv shows" -> "Séries"
+        "anime" -> "Animés"
+        "new this season" -> "Nouveautés de la saison"
+        "top all time movies" -> "Films les mieux notés de tous les temps"
+        "top all time series" -> "Séries les mieux notées de tous les temps"
         "for you" -> "Pour vous"
         "recently added" -> "Ajouts récents"
         "discover" -> "Découvrir"

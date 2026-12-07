@@ -71,7 +71,7 @@ class KovelyxApplication : Application(), SingletonImageLoader.Factory {
         // SharedPreferences reads are fast (cached in memory after first access).
         val tag = getSharedPreferences("app_locale", Context.MODE_PRIVATE)
             .getString("locale_tag", null)
-        LocaleCache.localeTag = tag ?: ""
+        LocaleCache.localeTag = tag ?: "fr"
     }
 
     override fun newImageLoader(context: android.content.Context): ImageLoader {
