@@ -33,6 +33,7 @@ import com.kovelyx.tv.domain.model.skipStep
 import com.kovelyx.tv.domain.model.supportsExtra
 import com.kovelyx.tv.domain.repository.AddonRepository
 import com.kovelyx.tv.domain.repository.WatchProgressRepository
+import com.kovelyx.tv.ui.screens.home.frenchGenericCatalogName
 import com.kovelyx.tv.ui.screens.home.GridItem
 import com.kovelyx.tv.ui.screens.home.HomeRow
 import com.kovelyx.tv.ui.screens.home.HomeUiState
@@ -274,15 +275,20 @@ class FolderDetailViewModel @Inject constructor(
             val useShimmerPlaceholders = viewMode == FolderViewMode.FOLLOW_LAYOUT &&
                 (homeLayout == HomeLayout.MODERN || homeLayout == HomeLayout.CLASSIC)
 
+            val language = tmdbSettingsDataStore.settings.first().language
+            val french = if (language.isBlank()) appContext.resources.configuration.locales[0].language.equals("fr", ignoreCase = true)
+                else language.substringBefore('-').equals("fr", ignoreCase = true)
+            fun localizedTitle(name: String, type: String): String =
+                if (french) frenchGenericCatalogName(name, type) ?: name else name
             val sourceTabs = folder.sources.map { source ->
                 val (name, typeLabel, rawType) = when (source) {
                     is AddonCatalogCollectionSource -> {
                         val catalog = addons.resolveCollectionAddonCatalog(source)?.catalog
-                        val labels = buildAddonTabLabels(source, catalog?.name)
+                        val labels = buildAddonTabLabels(source, catalog?.name?.let { localizedTitle(it, source.type) })
                         Triple(labels.first, labels.second, catalog?.apiType ?: source.type)
                     }
-                    is TmdbCollectionSource -> Triple(source.title, buildTmdbTypeLabel(source), source.mediaType.value.toCollectionRawType())
-                    is TraktCollectionSource -> Triple(source.title, buildTraktTypeLabel(source), source.mediaType.value.toCollectionRawType())
+                    is TmdbCollectionSource -> Triple(localizedTitle(source.title, source.mediaType.value.toCollectionRawType()), buildTmdbTypeLabel(source), source.mediaType.value.toCollectionRawType())
+                    is TraktCollectionSource -> Triple(localizedTitle(source.title, source.mediaType.value.toCollectionRawType()), buildTraktTypeLabel(source), source.mediaType.value.toCollectionRawType())
                 }
                 // Generate placeholder CatalogRow with shimmer items for Modern/Classic follow-layout
                 val placeholderRow = if (useShimmerPlaceholders) {

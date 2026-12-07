@@ -212,15 +212,15 @@ object CloudflareDataSync {
         synchronizeWatched(profileId, cloudId, reconciled, suppressed)
         requireSameProfile()
         // Essential account state must not wait behind large photos or third-party manifests/code.
+        var visualReady = true
+        try { visualReady = CloudflareVisualSettingsSync.synchronize(profileId, cloudId, records) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (error: Exception) { visualReady = false; log.w(error) { "Préférences visuelles différées" } }
         val catalogueReady = CloudflareCatalogueSync.synchronize(profileId, cloudId, records)
         var pluginsReady = true
         try { pluginsReady = com.kovelyx.app.features.plugins.PluginRepository.synchronizeCloudPlugins(profileId, cloudId, records) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { pluginsReady = false; log.w(error) { "Modules complémentaires différés" } }
-        var visualReady = true
-        try { visualReady = CloudflareVisualSettingsSync.synchronize(profileId, cloudId, records) }
-        catch (cancelled: CancellationException) { throw cancelled }
-        catch (error: Exception) { visualReady = false; log.w(error) { "Préférences visuelles différées" } }
         val profileImagesReady = ProfileRepository.syncCloudflareProfileImages()
         check(pluginsReady) { "Modules complémentaires en attente de synchronisation" }
         check(visualReady) { "Préférences visuelles en attente de synchronisation" }
