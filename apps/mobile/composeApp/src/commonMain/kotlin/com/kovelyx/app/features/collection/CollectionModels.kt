@@ -203,7 +203,12 @@ data class CollectionFolder(
     val heroBackdropUrl: String? = null,
     val heroVideoUrl: String? = null,
     val titleLogoUrl: String? = null,
+    val localizedArtwork: Boolean = false,
 ) {
+    val showLocalizedArtwork: Boolean
+        get() = localizedArtwork && !hideTitle && !focusGifEnabled && titleLogoUrl.isNullOrBlank() &&
+            !coverImageUrl.isNullOrBlank() && coverImageUrl == heroBackdropUrl
+
     val posterShape: PosterShape
         get() = when (tileShape.lowercase()) {
             "poster" -> PosterShape.Poster

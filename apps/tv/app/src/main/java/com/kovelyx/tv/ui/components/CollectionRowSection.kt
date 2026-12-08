@@ -9,6 +9,9 @@ package com.kovelyx.tv.ui.components
 import com.kovelyx.tv.ui.theme.KovelyxTheme
 import com.kovelyx.tv.ui.util.contentTextDirection
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -356,10 +359,13 @@ private fun FolderCard(
             }
 
             if (!folder.hideTitle) {
+                val localized = folder.localizedArtwork && !folder.focusGifEnabled && folder.titleLogoUrl.isNullOrBlank() &&
+                    !folder.coverImageUrl.isNullOrBlank() && folder.coverImageUrl == folder.heroBackdropUrl
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
+                        .then(if (localized) Modifier.background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.88f)))) else Modifier)
                         .padding(KovelyxTheme.spacing.sm),
                     contentAlignment = Alignment.Center
                 ) {
@@ -369,7 +375,8 @@ private fun FolderCard(
                             textDirection = folder.title.contentTextDirection()
                         ),
                         color = Color.White,
-                        maxLines = 1,
+                        maxLines = if (localized) 3 else 1,
+                        fontWeight = if (localized) FontWeight.Bold else FontWeight.Normal,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center
                     )
