@@ -267,6 +267,18 @@ interface TraktApi {
         @Query("sort_how") sortHow: String? = null
     ): Response<List<TraktListItemDto>>
 
+    @GET("lists/{id}/items/{type}")
+    suspend fun getSharedPublicListItems(
+        @Header("trakt-api-key") clientId: String,
+        @Path("id") id: String,
+        @Path("type") type: String,
+        @Query("extended") extended: String = "full,images",
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 1000,
+        @Query("sort_by") sortBy: String? = null,
+        @Query("sort_how") sortHow: String? = null
+    ): Response<List<TraktListItemDto>>
+
     @DELETE("sync/playback/{id}")
     suspend fun deletePlayback(
         @Header("Authorization") authorization: String,

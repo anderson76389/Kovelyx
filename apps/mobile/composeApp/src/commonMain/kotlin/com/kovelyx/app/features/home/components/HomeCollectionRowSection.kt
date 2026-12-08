@@ -1,5 +1,10 @@
 package com.kovelyx.app.features.home.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -172,6 +177,24 @@ private fun CollectionFolderCard(
                     }
                 }
 
+                if (folder.showLocalizedArtwork) {
+                    Box(
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.88f))))
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = folder.title,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleSmall,
+                            textAlign = TextAlign.Center,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
                 if (onClick != null) {
                     Box(
                         modifier = Modifier
@@ -182,7 +205,7 @@ private fun CollectionFolderCard(
             }
         }
 
-        if (!folder.hideTitle) {
+        if (!folder.hideTitle && !folder.showLocalizedArtwork) {
             Text(
                 text = folder.title,
                 style = MaterialTheme.typography.bodyMedium,

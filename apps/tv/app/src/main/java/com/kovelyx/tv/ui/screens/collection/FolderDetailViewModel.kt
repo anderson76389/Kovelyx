@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.kovelyx.tv.R
 import com.kovelyx.tv.core.build.AppFeaturePolicy
 import com.kovelyx.tv.core.network.NetworkResult
+import com.kovelyx.tv.core.sync.CloudflareTvCatalogueAccess
 import com.kovelyx.tv.core.tmdb.TmdbCollectionSourceResolver
 import com.kovelyx.tv.core.util.hasNoReleaseInfo
 import com.kovelyx.tv.core.util.isUnreleased
@@ -114,6 +115,18 @@ data class FolderDetailGridFocusState(
 
 private const val TRAILER_PREVIEW_DEBOUNCE_MS = 180L
 
+internal fun shouldRetryCatalogueAccess(
+    attemptedRevision: Int?,
+    accessRevision: Int,
+    hasAccess: Boolean,
+    isLoading: Boolean,
+    hasRealItems: Boolean
+): Boolean = attemptedRevision != null && accessRevision > attemptedRevision &&
+    hasAccess && !isLoading && !hasRealItems
+
+private fun FolderTab.hasRealCatalogueItems(): Boolean =
+    catalogRow?.items?.any { !it.id.startsWith("__placeholder") } == true
+
 @HiltViewModel
 class FolderDetailViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
@@ -189,12 +202,56 @@ class FolderDetailViewModel @Inject constructor(
     private val _tabFocusStates = MutableStateFlow<Map<Int, FolderDetailGridFocusState>>(emptyMap())
     val tabFocusStates: StateFlow<Map<Int, FolderDetailGridFocusState>> = _tabFocusStates.asStateFlow()
 
+    // Access revisions are tracked per tab; no polling and no repeated retry on one revision.
+    private val catalogueAccessAttempts = mutableMapOf<Int, Int>()
+
     init {
         posterOptions.bind(viewModelScope)
+        observeCatalogueAccess()
         loadFolder()
         observeWatchedStatusCombined()
         viewModelScope.launch {
             mdbListSettingsDataStore.settings.distinctUntilChanged().collect { currentMdbListSettings = it }
+        }
+    }
+
+    private fun observeCatalogueAccess() {
+        viewModelScope.launch {
+            val emptyCatalogueTabs = _uiState.map { state ->
+                state.tabs.mapIndexedNotNull { index, tab ->
+                    val source = tab.source
+                    if ((source is TmdbCollectionSource || source is TraktCollectionSource) &&
+                        !tab.isLoading && tab.catalogRow?.isLoading != true && !tab.hasRealCatalogueItems()
+                    ) index to source else null
+                }
+            }.distinctUntilChanged()
+            combine(CloudflareTvCatalogueAccess.revision, emptyCatalogueTabs) { revision, candidates ->
+                revision to candidates
+            }.collect { (revision, candidates) ->
+                if (revision != CloudflareTvCatalogueAccess.revision.value) return@collect
+                candidates.forEach { (index, source) ->
+                    val tab = _uiState.value.tabs.getOrNull(index) ?: return@forEach
+                    if (tab.source != source) return@forEach
+                    val hasAccess = when (source) {
+                        is TmdbCollectionSource -> CloudflareTvCatalogueAccess.tmdbKey().isNotBlank()
+                        is TraktCollectionSource -> CloudflareTvCatalogueAccess.traktClientId().isNotBlank()
+                        else -> false
+                    }
+                    if (!shouldRetryCatalogueAccess(catalogueAccessAttempts[index], revision, hasAccess,
+                            tab.isLoading || tab.catalogRow?.isLoading == true, tab.hasRealCatalogueItems())) {
+                        return@forEach
+                    }
+                    _uiState.update { state ->
+                        val tabs = state.tabs.toMutableList()
+                        if (tabs.getOrNull(index)?.source != source) return@update state
+                        tabs[index] = tab.copy(catalogRow = null, isLoading = true, error = null)
+                        state.copy(tabs = tabs)
+                    }
+                    loadSourceForTab(index, source)
+                    rebuildAllTab()
+                    rebuildFollowLayoutState()
+                }
+            }
         }
     }
 
@@ -756,6 +813,9 @@ class FolderDetailViewModel @Inject constructor(
     }
 
     private fun loadSourceForTab(tabIndex: Int, source: CollectionSource) {
+        if (source is TmdbCollectionSource || source is TraktCollectionSource) {
+            catalogueAccessAttempts[tabIndex] = CloudflareTvCatalogueAccess.revision.value
+        }
         when (source) {
             is AddonCatalogCollectionSource -> loadAddonCatalogForTab(tabIndex, source)
             is TmdbCollectionSource -> loadTmdbSourceForTab(tabIndex, source, page = 1, append = false)
@@ -1080,7 +1140,7 @@ class FolderDetailViewModel @Inject constructor(
                             } else {
                                 filteredData
                             }
-                            if (tabIndex < tabs.size) tabs[tabIndex] = tabs[tabIndex].copy(catalogRow = row.copy(items = row.items.withCustomPosterUrls(com.kovelyx.tv.core.poster.patternForScreen(posterPattern, com.kovelyx.tv.core.poster.CustomPosterScreen.COLLECTIONS, enabledScreens))), isLoading = false)
+                            if (tabIndex < tabs.size) tabs[tabIndex] = tabs[tabIndex].copy(catalogRow = row.copy(items = row.items.withCustomPosterUrls(com.kovelyx.tv.core.poster.patternForScreen(posterPattern, com.kovelyx.tv.core.poster.CustomPosterScreen.COLLECTIONS, enabledScreens))), isLoading = false, error = null)
                             s.copy(tabs = tabs)
                         }
                         rebuildAllTab()
@@ -1143,7 +1203,7 @@ class FolderDetailViewModel @Inject constructor(
                             } else {
                                 filteredData
                             }
-                            if (tabIndex < tabs.size) tabs[tabIndex] = tabs[tabIndex].copy(catalogRow = row.copy(items = row.items.withCustomPosterUrls(com.kovelyx.tv.core.poster.patternForScreen(posterPattern, com.kovelyx.tv.core.poster.CustomPosterScreen.COLLECTIONS, enabledScreens))), isLoading = false)
+                            if (tabIndex < tabs.size) tabs[tabIndex] = tabs[tabIndex].copy(catalogRow = row.copy(items = row.items.withCustomPosterUrls(com.kovelyx.tv.core.poster.patternForScreen(posterPattern, com.kovelyx.tv.core.poster.CustomPosterScreen.COLLECTIONS, enabledScreens))), isLoading = false, error = null)
                             s.copy(tabs = tabs)
                         }
                         rebuildAllTab()

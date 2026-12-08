@@ -261,6 +261,18 @@ internal object CloudflareTvAccountClient {
     @Volatile private var deltaSnapshot: DeltaSnapshot? = null
     @Volatile private var batchAccount: Account? = null
 
+    internal suspend fun readCatalogueAccess(profileId: String): JSONObject = withContext(Dispatchers.IO) {
+        require(profileId.matches(Regex("[a-fA-F0-9-]{36}")))
+        val active = checkNotNull(account)
+        val request = Request.Builder()
+            .url(BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/') + "/v1/catalogue-access?profileId=$profileId")
+            .header("Authorization", "Bearer ${active.bearerToken}").get().build()
+        client.newCall(request).execute().use { response ->
+            check(response.isSuccessful && account == active) { "Accès catalogue indisponible" }
+            JSONObject(response.body?.string().orEmpty())
+        }
+    }
+
     suspend fun syncRows(profileId: String, snapshotKind: String? = null, snapshotHash: String? = null): List<JSONObject> = withContext(Dispatchers.IO) {
         syncReadMutex.withLock {
             val active = checkNotNull(account) { "Compte Kovelyx non connecté" }

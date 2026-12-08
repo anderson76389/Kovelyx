@@ -493,7 +493,8 @@ private fun RowsContent(
     }
 
     if (sections.isEmpty() && !uiState.isLoading) {
-        EmptyMessage()
+        val error = uiState.tabs.firstNotNullOfOrNull { it.error }
+        if (error != null) ErrorMessage(error) else EmptyMessage()
         return
     }
 

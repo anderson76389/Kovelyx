@@ -34,7 +34,9 @@ object TmdbCollectionSourceResolver {
 
     suspend fun resolve(source: CollectionSource, page: Int = 1): CatalogPage = withContext(Dispatchers.Default) {
         val settings = TmdbSettingsRepository.snapshot()
-        val apiKey = TmdbSettingsRepository.effectiveApiKey()
+        val apiKey = com.kovelyx.app.core.cloud.CloudflareCatalogueAccess.tmdbKey()
+            .ifBlank { TmdbSettingsRepository.effectiveApiKey() }
+        require(apiKey.isNotBlank()) { "Accès TMDB manquant : configurez TMDB ou partagez les accès depuis votre PC." }
         val language = normalizeTmdbLanguage(settings.language)
         val sourceType = source.tmdbType()
 

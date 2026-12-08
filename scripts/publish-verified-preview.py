@@ -10,8 +10,10 @@ import tempfile
 import time
 import re
 import zipfile
+import urllib.request
 
 REPOSITORY = "anderson76389/Kovelyx"
+DEFAULT_CLOUD_URL = "https://kovelyx-cloud.mailpromahe.workers.dev"
 WINDOWS = "Kovelyx Windows - MSI et tests de packaging"
 LINUX = "Kovelyx Linux - packages et tests"
 LINUX_JOB = "Compiler Kovelyx Linux x86_64 - AppImage DEB RPM"
@@ -21,6 +23,37 @@ ANDROID_JOB_NAMES = (
     {"Android TV - APK Full Debug", "Android TV - APK optimisé (identité existante)"},
     {"Android mobile - APK Full Debug", "Android mobile - APK optimisé (identité existante)"},
 )
+
+
+def validate_catalogue_access_ready(data):
+    """Do not publish clients requiring a server feature that is not deployed."""
+    if not isinstance(data, dict) or not (
+        data.get("service") == "Kovelyx Cloud"
+        and data.get("provider") == "Cloudflare D1"
+        and data.get("status") == "ok"
+        and data.get("ownerOnly") is True
+        and data.get("registrationOpen") is False
+        and data.get("schema") == "0004_profile_media_gifs"
+        and data.get("profilePinSchema") == 1
+        and data.get("catalogueAccessSchema") == 1
+    ):
+        raise RuntimeError("Publication bloquée : accès catalogues ou protection du serveur non confirmés")
+
+
+def require_catalogue_access_ready():
+    base = (os.environ.get("KOVELYX_CLOUDFLARE_URL") or DEFAULT_CLOUD_URL).rstrip("/")
+    if not base.startswith("https://"):
+        raise RuntimeError("Publication bloquée : URL Cloudflare HTTPS obligatoire")
+    request = urllib.request.Request(
+        base + "/ready", headers={"Accept": "application/json", "User-Agent": "Kovelyx-release-readiness"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            data = json.load(response)
+    except Exception:
+        raise RuntimeError("Publication bloquée : impossible de vérifier le Worker Cloudflare") from None
+    validate_catalogue_access_ready(data)
+    print("Worker privé : protocole d'accès catalogue confirmé en production.", flush=True)
 
 
 def android_jobs_succeeded(jobs):
@@ -463,6 +496,13 @@ def main():
             raise RuntimeError("Publication bloquée : contrôles Windows, Linux et Android non terminés")
         print("Attente des tests et du packaging du même commit…", flush=True)
         time.sleep(30)
+    # Recovered older builds may predate this optional server feature.
+    # Check the exact candidate source rather than the recovery branch.
+    if subprocess.run(
+        ["git", "cat-file", "-e", sha + ":services/kovelyx-cloudflare/src/catalogue-access.mjs"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    ).returncode == 0:
+        require_catalogue_access_ready()
     windows_id = proofs[0]["id"]
     linux_id = proofs[1]["id"]
     version = subprocess.check_output(

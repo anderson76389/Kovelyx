@@ -1,3 +1,4 @@
+import {handleCatalogueAccess} from './catalogue-access.mjs';
 import {decodeProfileCursor, readProfilePage} from "./profile-pages.mjs";
 import {handleProfileMedia,MAX_PROFILE_MEDIA_BYTES} from "./profile-media.mjs";
 import {handleProfilePin} from "./profile-pin.mjs";
@@ -328,7 +329,7 @@ async function productionReadiness(env) {
     return jsonResponse({
       service:"Kovelyx Cloud",provider:env.KOVELYX_PROVIDER || "Cloudflare D1",
       ownerOnly:Boolean(owner),registrationOpen:registrationsOpen(env),
-      status:"ok",schema:"0004_profile_media_gifs",maxProfileMediaBytes:MAX_PROFILE_MEDIA_BYTES,catalogueSnapshotSchema:1,collectionLayoutSchema:1,metadataLanguageSchema:1,profilePinSchema:1,syncDeltaSchema:cursor ? 1 : 0
+      status:"ok",schema:"0004_profile_media_gifs",maxProfileMediaBytes:MAX_PROFILE_MEDIA_BYTES,catalogueSnapshotSchema:1,collectionLayoutSchema:1,metadataLanguageSchema:1,catalogueAccessSchema:1,profilePinSchema:1,syncDeltaSchema:cursor ? 1 : 0
     });
   } catch {
     return unavailable();
@@ -383,6 +384,7 @@ export default {
       if (url.pathname === "/v1/profiles") return respond(await handleProfiles(request,env,user,url));
       if (url.pathname === "/v1/profile-pin" || url.pathname === "/v1/profile-pin/verify" || url.pathname === "/v1/profile-pins")
         return respond(await handleProfilePin(request,env,user,url,readJson));
+      if (url.pathname === "/v1/catalogue-access") return respond(await handleCatalogueAccess(request,env,user,url,readJson));
       if (url.pathname === "/v1/profile-media") return respond(await handleProfileMedia(request,env,user,url));
       if (url.pathname === "/v1/sync") return respond(await handleSync(request,env,user,url));
       if (url.pathname === "/v1/sync-batch") return respond(await handleSyncBatch(request,env,user));

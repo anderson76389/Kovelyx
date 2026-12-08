@@ -14,6 +14,28 @@ SPEC.loader.exec_module(PREVIEW)
 
 
 class VerifiedPreviewTests(unittest.TestCase):
+    def test_catalogue_access_release_requires_private_live_server(self):
+        ready = {
+            "service": "Kovelyx Cloud", "provider": "Cloudflare D1",
+            "status": "ok", "ownerOnly": True, "registrationOpen": False,
+            "schema": "0004_profile_media_gifs", "profilePinSchema": 1,
+            "catalogueAccessSchema": 1,
+        }
+        PREVIEW.validate_catalogue_access_ready(ready)
+        for key in ready:
+            incomplete = dict(ready)
+            del incomplete[key]
+            with self.subTest(key=key), self.assertRaisesRegex(RuntimeError, "Publication bloquée"):
+                PREVIEW.validate_catalogue_access_ready(incomplete)
+        for key, value in [("catalogueAccessSchema", 0), ("ownerOnly", False), ("registrationOpen", True)]:
+            with self.subTest(key=key), self.assertRaisesRegex(RuntimeError, "Publication bloquée"):
+                PREVIEW.validate_catalogue_access_ready(dict(ready, **{key: value}))
+
+    def test_catalogue_access_readiness_network_failure_blocks_publication(self):
+        with patch.object(PREVIEW.urllib.request, "urlopen", side_effect=OSError("unavailable")):
+            with self.assertRaisesRegex(RuntimeError, "impossible de vérifier"):
+                PREVIEW.require_catalogue_access_ready()
+
     def test_linux_release_requires_three_real_versioned_packages(self):
         import hashlib
         tag = "v1.1.1148"

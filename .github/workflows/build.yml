@@ -444,4 +444,5 @@ jobs:
       - name: Vérifier les preuves et publier une préversion complète
         env:
           GH_TOKEN: ${{ secrets.KOVELYX_RELEASE_TOKEN || github.token }}
+          KOVELYX_CLOUDFLARE_URL: ${{ vars.KOVELYX_CLOUDFLARE_URL }}
         run: python3 scripts/publish-verified-preview.py

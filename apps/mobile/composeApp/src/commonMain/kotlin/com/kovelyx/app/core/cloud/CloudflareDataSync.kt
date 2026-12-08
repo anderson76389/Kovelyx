@@ -171,6 +171,10 @@ object CloudflareDataSync {
         requireSameProfile()
         val records = CloudflareAccountClient.synchronizeAll(cloudId)
         requireSameProfile()
+        try { CloudflareCatalogueAccess.synchronize(profileId, cloudId, records) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { log.w { "Accès catalogues privé en attente ; réglages locaux conservés" } }
+        requireSameProfile()
         var addonsReady = true
         try { com.kovelyx.app.features.addons.AddonRepository.synchronizeCloudAddons(cloudId, records, expectedActiveId = profileId, expectedOwner = account.userId) }
         catch (cancelled: CancellationException) { throw cancelled }

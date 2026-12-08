@@ -122,9 +122,14 @@ object FolderDetailRepository {
         val profile = ProfileRepository.activeProfileId
         CollectionRepository.initialize()
         AddonRepository.initialize()
+        com.kovelyx.app.features.tmdb.TmdbSettingsRepository.ensureLoaded()
         observeJob = scope.launch(Dispatchers.Main.immediate) {
-            combine(CollectionRepository.collections, AddonRepository.uiState) { collections, addons ->
-                collections.firstOrNull { it.id == collectionId }.folderLoadSignature(folderId, addons.addons)
+            combine(CollectionRepository.collections, AddonRepository.uiState,
+                com.kovelyx.app.features.tmdb.TmdbSettingsRepository.uiState,
+                com.kovelyx.app.core.cloud.CloudflareCatalogueAccess.revision,
+                com.kovelyx.app.core.build.KovelyxIntegrationCredentials.revision) { collections, addons, metadata, accessRevision, integrationRevision ->
+                Triple(collections.firstOrNull { it.id == collectionId }.folderLoadSignature(folderId, addons.addons),
+                    metadata.language to metadata.apiKey.hashCode(), accessRevision to integrationRevision)
             }.distinctUntilChanged().collect {
                 if (activeCollectionId != collectionId || activeFolderId != folderId) return@collect
                 if (ProfileRepository.activeProfileId != profile ||
