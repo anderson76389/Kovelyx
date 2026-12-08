@@ -82,3 +82,16 @@ internal fun profileCropTransform(orientation: Int, width: Int, height: Int): Fl
 }
 internal fun uprightProfileSize(width: Int, height: Int, orientation: Int) =
     if (orientation in 5..8) ProfileCropSize(height, width) else ProfileCropSize(width, height)
+
+/** Map an upright crop back to the raw encoded image without decoding the rest. */
+internal fun rawProfileCropRect(rect: ProfileCropRect, raw: ProfileCropSize, orientation: Int): ProfileCropRect =
+    when (orientation) {
+        2 -> ProfileCropRect(raw.width - rect.right, rect.top, rect.width, rect.height)
+        3 -> ProfileCropRect(raw.width - rect.right, raw.height - rect.bottom, rect.width, rect.height)
+        4 -> ProfileCropRect(rect.left, raw.height - rect.bottom, rect.width, rect.height)
+        5 -> ProfileCropRect(rect.top, rect.left, rect.height, rect.width)
+        6 -> ProfileCropRect(rect.top, raw.height - rect.right, rect.height, rect.width)
+        7 -> ProfileCropRect(raw.width - rect.bottom, raw.height - rect.right, rect.height, rect.width)
+        8 -> ProfileCropRect(raw.width - rect.bottom, rect.left, rect.height, rect.width)
+        else -> rect
+    }

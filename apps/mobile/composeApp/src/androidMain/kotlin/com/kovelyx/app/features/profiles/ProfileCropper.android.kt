@@ -3,6 +3,8 @@ package com.kovelyx.app.features.profiles
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
+import android.graphics.Rect
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -18,7 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-@Composable internal actual fun rememberProfileCropper(): ProfileCropper {
+@Composable internal actual fun rememberProfileCropper(): ProfileCropper? {
     val context = LocalContext.current.applicationContext
     return remember(context) { AndroidProfileCropper(context) }
 }
@@ -40,13 +42,30 @@ private class AndroidProfileCropper(private val context: Context) : ProfileCropp
         require(file.length() in 1..MAX_PROFILE_MEDIA_BYTES.toLong()) { "Image supérieure à 18 Mo." }
         return file.readBytes()
     }
-    private fun decode(bytes: ByteArray, mime: String): Bitmap {
+    private fun rawSize(bytes: ByteArray, mime: String): ProfileCropSize {
         requireStaticProfileCrop(bytes, mime)
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        ProfileCropSize(bounds.outWidth, bounds.outHeight)
+        return ProfileCropSize(bounds.outWidth, bounds.outHeight)
+    }
+    private fun decodePreview(bytes: ByteArray, raw: ProfileCropSize): Bitmap {
+        var sample = 1
+        while (maxOf(raw.width, raw.height) / sample > 1024) sample *= 2
         return requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size,
-            BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 })) { "Image illisible." }
+            BitmapFactory.Options().apply {
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+                inSampleSize = sample
+            })) { "Image illisible." }
+    }
+    @Suppress("DEPRECATION")
+    private fun decodeRegion(bytes: ByteArray, rect: ProfileCropRect): Bitmap {
+        val decoder = requireNotNull(BitmapRegionDecoder.newInstance(bytes, 0, bytes.size, false)) {
+            "Le recadrage de ce format est indisponible sur cet appareil."
+        }
+        try {
+            return requireNotNull(decoder.decodeRegion(Rect(rect.left, rect.top, rect.right, rect.bottom),
+                BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 })) { "Zone d’image illisible." }
+        } finally { decoder.recycle() }
     }
     private fun orientation(bytes: ByteArray, mime: String) =
         if (mime == "image/jpeg") jpegProfileOrientation(bytes) else 1
@@ -65,12 +84,14 @@ private class AndroidProfileCropper(private val context: Context) : ProfileCropp
         val bytes = bytes(uri)
         val mime = requireNotNull(profileOriginalMime(bytes))
         if (mime == "image/gif") return@withContext ProfileCropPreview(GifProfileCrop.size(bytes), uri)
-        val source = decode(bytes, mime)
+        val raw = rawSize(bytes, mime)
+        val orientation = orientation(bytes, mime)
+        val size = uprightProfileSize(raw.width, raw.height, orientation)
+        val source = decodePreview(bytes, raw)
         try {
-            val orientation = orientation(bytes, mime)
-            val size = uprightProfileSize(source.width, source.height, orientation)
+            val sampled = uprightProfileSize(source.width, source.height, orientation)
             val scale = minOf(1.0, 512.0 / maxOf(size.width, size.height))
-            val image = render(source, orientation, ProfileCropRect(0, 0, size.width, size.height),
+            val image = render(source, orientation, ProfileCropRect(0, 0, sampled.width, sampled.height),
                 (size.width * scale).roundToInt().coerceAtLeast(1), (size.height * scale).roundToInt().coerceAtLeast(1))
             try {
                 val output = ByteArrayOutputStream()
@@ -92,15 +113,21 @@ private class AndroidProfileCropper(private val context: Context) : ProfileCropp
                 temp.writeBytes(cropped)
                 ".gif"
             } else {
-                val source = decode(bytes, mime)
+                val raw = rawSize(bytes, mime)
+                val orientation = orientation(bytes, mime)
+                val size = uprightProfileSize(raw.width, raw.height, orientation)
+                val rect = spec.rect(size)
+                if (rect.left == 0 && rect.top == 0 && rect.width == size.width && rect.height == size.height) return@withContext uri
+                val rawRect = rawProfileCropRect(rect, raw, orientation)
+                val source = decodeRegion(bytes, rawRect)
                 try {
-                    val orientation = orientation(bytes, mime)
-                    val size = uprightProfileSize(source.width, source.height, orientation)
-                    val rect = spec.rect(size)
-                    if (rect.left == 0 && rect.top == 0 && rect.width == size.width && rect.height == size.height) return@withContext uri
-                    val output = render(source, orientation, rect, rect.width, rect.height)
+                    val upright = uprightProfileSize(source.width, source.height, orientation)
+                    require(upright.width == rect.width && upright.height == rect.height) { "Zone d’image incorrecte ; original conservé." }
+                    // No second large bitmap is needed for an unrotated crop.
+                    val output = if (orientation == 1) source else render(source, orientation,
+                        ProfileCropRect(0, 0, upright.width, upright.height), upright.width, upright.height)
                     try { temp.outputStream().use { check(output.compress(Bitmap.CompressFormat.PNG, 100, it)) } }
-                    finally { output.recycle() }
+                    finally { if (output !== source) output.recycle() }
                 } finally { source.recycle() }
                 ".png"
             }

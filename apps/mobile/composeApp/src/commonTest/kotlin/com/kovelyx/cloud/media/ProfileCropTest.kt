@@ -33,5 +33,23 @@ class ProfileCropTest {
         assertFails { GifProfileCrop.crop(input.copyOf(20), ProfileCropSpec(1f)) }
     }
 
+    @Test fun exifOrientationAndRawRegionAreConsistent() {
+        val jpeg = hex("ffd8ffe1002245786966000049492a0008000000010012010300010000000600000000000000ffd9")
+        assertEquals(6, jpegProfileOrientation(jpeg))
+        assertEquals(1, jpegProfileOrientation(jpeg.copyOf(15)))
+        val raw = ProfileCropSize(100, 80)
+        val upright = ProfileCropRect(10, 20, 30, 40)
+        assertEquals(ProfileCropSize(80, 100), uprightProfileSize(100, 80, 6))
+        assertEquals(ProfileCropRect(20, 40, 40, 30), rawProfileCropRect(upright, raw, 6))
+        assertEquals(ProfileCropRect(40, 10, 40, 30), rawProfileCropRect(upright, raw, 8))
+        for (orientation in 1..8) {
+            val size = uprightProfileSize(raw.width, raw.height, orientation)
+            val rect = ProfileCropSpec(1f, 2f, -1f, 1f).rect(size)
+            val mapped = rawProfileCropRect(rect, raw, orientation)
+            assertEquals(rect.width * rect.height, mapped.width * mapped.height)
+            kotlin.test.assertTrue(mapped.left >= 0 && mapped.top >= 0 && mapped.right <= raw.width && mapped.bottom <= raw.height)
+        }
+    }
+
     private fun hex(value: String) = value.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 }
