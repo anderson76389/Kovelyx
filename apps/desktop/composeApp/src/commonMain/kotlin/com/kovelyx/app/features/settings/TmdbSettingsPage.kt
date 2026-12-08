@@ -13,6 +13,9 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -221,6 +224,28 @@ private fun TmdbApiKeyRow(
 ) {
     var draft by rememberSaveable(value) { mutableStateOf(value) }
     val normalizedDraft = draft.trim()
+    val cloud = com.kovelyx.app.core.cloud.CloudflareAccountClient
+    val profiles = com.kovelyx.app.features.profiles.ProfileRepository
+    val scope = rememberCoroutineScope()
+    var sharing by androidx.compose.runtime.remember { mutableStateOf(false) }
+    var cloudStatus by androidx.compose.runtime.remember { mutableStateOf("") }
+    fun share(key: String?) {
+        val index = profiles.activeProfileId
+        val id = profiles.state.value.profiles.singleOrNull { it.profileIndex == index }?.id
+        if (id.isNullOrBlank() || cloud.currentSession == null) {
+            cloudStatus = "Connectez-vous au profil Kovelyx souhaité."
+            return
+        }
+        sharing = true
+        scope.launch {
+            try {
+                cloud.shareCatalogueTmdbKey(id, key)
+                cloudStatus = if (key == null) "Partage révoqué." else "Clé partagée avec ce profil uniquement."
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { cloudStatus = "Partage indisponible. Vérifiez le serveur et votre connexion." }
+            finally { sharing = false }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -255,6 +280,17 @@ private fun TmdbApiKeyRow(
             enabled = normalizedDraft != value,
         ) {
             Text(stringResource(Res.string.action_save))
+        }
+        if (cloud.enabled && cloud.currentSession != null) {
+            Text("Partage facultatif : clé chiffrée sur votre serveur privé, accessible uniquement à ce profil. Jamais intégrée à une version publique.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = { share(normalizedDraft) }, enabled = !sharing && normalizedDraft.matches(Regex("[a-fA-F0-9]{32}"))) {
+                Text("Partager la clé avec ce profil")
+            }
+            Button(onClick = { share(null) }, enabled = !sharing) {
+                Text("Révoquer le partage TMDB")
+            }
+            if (cloudStatus.isNotBlank()) Text(cloudStatus, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
