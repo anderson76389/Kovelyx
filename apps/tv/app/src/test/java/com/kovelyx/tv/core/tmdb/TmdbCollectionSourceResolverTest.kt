@@ -2,6 +2,7 @@ package com.kovelyx.tv.core.tmdb
 
 import android.content.Context
 import com.kovelyx.tv.core.network.NetworkResult
+import com.kovelyx.tv.core.sync.CloudflareTvCatalogueAccess
 import com.kovelyx.tv.data.local.TmdbSettingsDataStore
 import com.kovelyx.tv.data.remote.api.TmdbApi
 import com.kovelyx.tv.data.remote.api.TmdbDiscoverResponse
@@ -19,6 +20,8 @@ import com.kovelyx.tv.domain.model.TmdbSettings
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -27,10 +30,26 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.Before
+import org.junit.After
 import retrofit2.Response
 import retrofit2.http.Query
 
 class TmdbCollectionSourceResolverTest {
+    // Exercise the real resolver with a synthetic shared key, not a CI secret.
+    private val sharedCatalogueKey = "a".repeat(32)
+
+    @Before
+    fun setUpCatalogueAccess() {
+        mockkObject(CloudflareTvCatalogueAccess)
+        every { CloudflareTvCatalogueAccess.tmdbKey() } returns sharedCatalogueKey
+    }
+
+    @After
+    fun tearDownCatalogueAccess() {
+        unmockkObject(CloudflareTvCatalogueAccess)
+    }
+
     private val context = mockk<Context>(relaxed = true)
     private val settings = mockk<TmdbSettingsDataStore> {
         every { this@mockk.settings } returns MutableStateFlow(TmdbSettings(language = "en"))
@@ -66,7 +85,7 @@ class TmdbCollectionSourceResolverTest {
     @Test
     fun `list source maps items and pagination`() = runTest {
         val api = mockk<TmdbApi>()
-        coEvery { api.getListDetails(44, any(), "en", 2) } returns Response.success(
+        coEvery { api.getListDetails(44, sharedCatalogueKey, "en", 2) } returns Response.success(
             TmdbListDetailsResponse(
                 id = 44,
                 name = "A List",
