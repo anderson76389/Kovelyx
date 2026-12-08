@@ -34,6 +34,7 @@ class TmdbCollectionSourceResolverTest {
     private val context = mockk<Context>(relaxed = true)
     private val settings = mockk<TmdbSettingsDataStore> {
         every { this@mockk.settings } returns MutableStateFlow(TmdbSettings(language = "en"))
+        coEvery { catalogueApiKey() } returns "fixture"
     }
 
     @Test

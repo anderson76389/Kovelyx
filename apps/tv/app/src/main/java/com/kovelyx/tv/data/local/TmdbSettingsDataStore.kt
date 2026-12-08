@@ -68,6 +68,19 @@ class TmdbSettingsDataStore @Inject constructor(
         }
     }.stateIn(scope, SharingStarted.Eagerly, TmdbSettings())
 
+    suspend fun catalogueApiKey(): String {
+        val builtIn = com.kovelyx.tv.BuildConfig.TMDB_API_KEY
+        if (builtIn.isNotBlank()) return builtIn
+        val client = com.kovelyx.tv.core.auth.CloudflareTvAccountClient
+        val account = client.account ?: error("Compte Kovelyx non connecté")
+        val profile = profileManager.activeProfile ?: error("Profil indisponible")
+        val id = profile.cloudProfileId?.takeIf { it.isNotBlank() } ?: error("Profil cloud non encore synchronisé")
+        val key = client.catalogueTmdbKey(id)
+        check(client.account == account && profileManager.activeProfile?.id == profile.id &&
+            profileManager.activeProfile?.cloudProfileId == id) { "Profil modifié" }
+        return key ?: error("Clé TMDB absente : sur le PC, ouvrez TMDB puis Partager la clé avec ce profil.")
+    }
+
     suspend fun setEnabled(enabled: Boolean) {
         store().edit { it[enabledKey] = enabled }
     }
