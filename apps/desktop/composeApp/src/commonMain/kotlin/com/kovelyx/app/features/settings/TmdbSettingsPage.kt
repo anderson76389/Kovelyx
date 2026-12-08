@@ -12,6 +12,15 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import com.kovelyx.app.core.cloud.CloudflareCatalogueAccess
+import com.kovelyx.app.core.build.KovelyxIntegrationCredentials
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -84,6 +93,8 @@ internal fun LazyListScope.tmdbSettingsContent(
                     value = settings.apiKey,
                     onApiKeyCommitted = TmdbSettingsRepository::setApiKey,
                 )
+                SettingsGroupDivider(isTablet = isTablet)
+                CatalogueAccessRow(settings)
             }
         }
     }
@@ -340,4 +351,57 @@ private fun TmdbToggleRow(
         isTablet = isTablet,
         onCheckedChange = onCheckedChange,
     )
+}
+
+@Composable
+private fun CatalogueAccessRow(settings: TmdbSettings) {
+    val scope = rememberCoroutineScope()
+    val revision by CloudflareCatalogueAccess.revision.collectAsState()
+    val integrationRevision by KovelyxIntegrationCredentials.revision.collectAsState()
+    val target = CloudflareCatalogueAccess.target()
+    val shared = revision.let { CloudflareCatalogueAccess.isShared() }
+    val tmdb = settings.apiKey.trim().takeIf { it.matches(Regex("[a-fA-F0-9]{32}")) }.orEmpty()
+    val trakt = integrationRevision.let { KovelyxIntegrationCredentials.traktClientId.trim() }
+        .takeIf { it.matches(Regex("[a-fA-F0-9]{64}")) }.orEmpty()
+    var confirm by remember { mutableStateOf<CloudflareCatalogueAccess.Target?>(null) }
+    var removing by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Accès aux catalogues sur mes appareils", fontWeight = FontWeight.SemiBold)
+        Text(if (shared) "Partage actif pour ce profil." else "Les accès TMDB et Trakt peuvent rester locaux à cet appareil.")
+        Button(enabled = target != null && !busy && (tmdb.isNotBlank() || trakt.isNotBlank()),
+            onClick = { removing = false; confirm = target }) {
+            Text("Partager mes accès catalogues")
+        }
+        if (shared) TextButton(enabled = !busy && target != null, onClick = { removing = true; confirm = target }) {
+            Text("Retirer le partage")
+        }
+        if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall)
+    }
+    confirm?.let { expected ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text(if (removing) "Retirer le partage ?" else "Partager les accès de ce profil ?") },
+            text = { Text(if (removing) "Les accès locaux restent disponibles. Le partage cloud sera supprimé."
+                else "Votre clé TMDB et votre identifiant public Trakt configurés ici seront chiffrés sur votre serveur privé et accessibles aux appareils connectés au même profil. Les accès précédemment partagés seront remplacés. Aucun mot de passe, jeton Trakt, secret OAuth ou clé de débrideur ne sera envoyé.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val remove = removing
+                    confirm = null
+                    busy = true
+                    scope.launch {
+                        try {
+                            if (remove) CloudflareCatalogueAccess.revoke(expected)
+                            else CloudflareCatalogueAccess.publish(expected, tmdb, trakt)
+                            message = if (remove) "Partage retiré." else "Accès partagés."
+                        } catch (cancelled: CancellationException) { throw cancelled }
+                        catch (_: Exception) { message = "Action non confirmée. Vérifiez le profil et la disponibilité du serveur Kovelyx." }
+                        finally { busy = false }
+                    }
+                }) { Text("Confirmer") }
+            },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Annuler") } },
+        )
+    }
 }

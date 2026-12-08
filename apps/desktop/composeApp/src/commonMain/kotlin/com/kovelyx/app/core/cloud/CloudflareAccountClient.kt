@@ -241,6 +241,40 @@ object CloudflareAccountClient {
         check(session?.bearerToken == active.bearerToken) { "Compte modifié" }
     }
 
+    internal suspend fun readCatalogueAccess(profileId: String, statusOnly: Boolean = false): JsonObject {
+        require(profileId.matches(Regex("[a-fA-F0-9-]{36}")))
+        val active = checkNotNull(session)
+        val suffix = if (statusOnly) "&status=1" else ""
+        val (body, _) = request("/v1/catalogue-access?profileId=$profileId$suffix", "", active.bearerToken, "GET")
+        check(session == active) { "Session modifiée" }
+        return json.parseToJsonElement(body).jsonObject
+    }
+
+    internal suspend fun writeCatalogueAccess(profileId: String, revision: Int, tmdb: String, trakt: String): JsonObject {
+        val active = checkNotNull(session)
+        val payload = buildJsonObject {
+            put("profileId", profileId)
+            put("revision", revision)
+            put("consent", true)
+            put("tmdbKey", tmdb)
+            put("traktClientId", trakt)
+        }.toString()
+        val (body, _) = request("/v1/catalogue-access", payload, active.bearerToken)
+        check(session == active) { "Session modifiée" }
+        return json.parseToJsonElement(body).jsonObject
+    }
+
+    internal suspend fun removeCatalogueAccess(profileId: String, revision: Int): JsonObject {
+        val active = checkNotNull(session)
+        val payload = buildJsonObject {
+            put("profileId", profileId)
+            put("revision", revision)
+        }.toString()
+        val (body, _) = request("/v1/catalogue-access", payload, active.bearerToken, "DELETE")
+        check(session == active) { "Session modifiée" }
+        return json.parseToJsonElement(body).jsonObject
+    }
+
     /** Optimistic, revision-aware write; HTTP 409 is intentionally returned as an error. */
     suspend fun writeSync(
         profileId: String, category: String, itemKey: String,

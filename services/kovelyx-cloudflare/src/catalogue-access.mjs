@@ -60,6 +60,7 @@ export async function handleCatalogueAccess(request,env,user,url,readJson){
   const revision=Number(row?.revision||0);
   if(request.method==='GET'){
     if(!row||row.deleted===1)return jsonResponse({schema:1,revision,present:false});
+    if(url.searchParams.get('status')==='1')return jsonResponse({schema:1,revision,present:true});
     try{
       const values=await openCatalogueAccess(env.BETTER_AUTH_SECRET,owner,profile,JSON.parse(row.payload));
       return jsonResponse({schema:1,revision,present:true,...values});
