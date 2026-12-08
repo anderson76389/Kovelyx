@@ -746,6 +746,18 @@ open class MainActivity : ComponentActivity() {
                         // Still loading auth state; nothing to show yet.
                     } else if (authState !is AuthState.FullAccount) {
                         startupDestination = StartupDestination.Setup
+                        val signedOutUpdater: UpdateViewModel = hiltViewModel(this@MainActivity)
+                        val signedOutUpdateState by signedOutUpdater.uiState.collectAsState()
+                        UpdateBannerHost(
+                            state = signedOutUpdateState,
+                            onDismissBanner = signedOutUpdater::dismissBanner,
+                            onDownload = signedOutUpdater::downloadUpdate,
+                            onInstall = signedOutUpdater::installUpdateOrRequestPermission,
+                            onDismissUnknownSources = signedOutUpdater::dismissUnknownSourcesDialog,
+                            onOpenUnknownSources = signedOutUpdater::openUnknownSourcesSettings,
+                            onFeedbackShown = signedOutUpdater::consumeFeedbackMessage,
+                            onForegroundCheck = signedOutUpdater::requestForegroundCheck
+                        ) {
                         AuthQrSignInScreen(
                             onBackPress = { finish() },
                             onContinue = {
@@ -785,6 +797,7 @@ open class MainActivity : ComponentActivity() {
                                 }
                             }
                         )
+                        }
                     } else {
 
                     val shouldShowProfileSelection =

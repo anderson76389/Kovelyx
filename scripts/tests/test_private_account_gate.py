@@ -23,6 +23,20 @@ class AccountGateTest(unittest.TestCase):
                 self.assertIn("CloudflareAccountClient.enabled",screen)
                 self.assertIn("authenticatedState.isAnonymous",gate)
                 self.assertIn("CloudflareAccountClient.currentSession?.userId != authenticatedState.userId",gate)
+    def test_updates_are_available_before_authentication(self):
+        for app in ("desktop", "mobile"):
+            with self.subTest(app=app):
+                gate=(ROOT/f"apps/{app}/composeApp/src/commonMain/kotlin/com/kovelyx/app/AppGate.kt").read_text()
+                signed_out=gate.split("AppGateScreen.Auth.name -> {",1)[1].split("AppGateScreen.ProfileSelection.name -> {",1)[0]
+                self.assertIn("rememberAppUpdaterController()",signed_out)
+                self.assertIn("AppUpdaterHost(controller = updater",signed_out)
+                self.assertLess(signed_out.index("AppUpdaterHost("),signed_out.index("AuthScreen("))
+        activity=(ROOT/"apps/tv/app/src/main/java/com/kovelyx/tv/MainActivity.kt").read_text()
+        signed_out=activity.split("} else if (authState !is AuthState.FullAccount) {",1)[1].split("val shouldShowProfileSelection",1)[0]
+        self.assertIn("UpdateBannerHost(",signed_out)
+        self.assertIn("signedOutUpdater::installUpdateOrRequestPermission",signed_out)
+        self.assertLess(signed_out.index("UpdateBannerHost("),signed_out.index("AuthQrSignInScreen("))
+
     def test_tv_signed_out_path_does_not_depend_on_first_launch(self):
         root=ROOT/"apps/tv/app/src/main/java/com/kovelyx/tv"
         activity=(root/"MainActivity.kt").read_text()
