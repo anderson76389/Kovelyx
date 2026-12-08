@@ -32,9 +32,24 @@ object TmdbCollectionSourceResolver {
     private val log = Logger.withTag("TmdbCollectionSource")
     private val json = Json { ignoreUnknownKeys = true }
 
+    private suspend fun catalogueApiKey(): String {
+        val local = TmdbSettingsRepository.effectiveApiKey()
+        if (local.isNotBlank()) return local
+        val client = com.kovelyx.app.core.cloud.CloudflareAccountClient
+        val profiles = com.kovelyx.app.features.profiles.ProfileRepository
+        val owner = client.currentSession ?: error("Connectez-vous à Kovelyx pour récupérer la clé TMDB du profil.")
+        val index = profiles.activeProfileId
+        val id = profiles.state.value.profiles.singleOrNull { it.profileIndex == index }?.id
+            ?: error("Profil cloud non encore synchronisé.")
+        val key = client.catalogueTmdbKey(id)
+        check(client.currentSession == owner && profiles.activeProfileId == index &&
+            profiles.state.value.profiles.singleOrNull { it.profileIndex == index }?.id == id) { "Profil modifié" }
+        return key ?: error("Clé TMDB absente : sur le PC, ouvrez TMDB puis Partager la clé avec ce profil.")
+    }
+
     suspend fun resolve(source: CollectionSource, page: Int = 1): CatalogPage = withContext(Dispatchers.Default) {
         val settings = TmdbSettingsRepository.snapshot()
-        val apiKey = TmdbSettingsRepository.effectiveApiKey()
+        val apiKey = catalogueApiKey()
         val language = normalizeTmdbLanguage(settings.language)
         val sourceType = source.tmdbType()
 
@@ -52,7 +67,7 @@ object TmdbCollectionSourceResolver {
     suspend fun importMetadata(sourceType: TmdbCollectionSourceType, id: Int): TmdbSourceImportMetadata =
         withContext(Dispatchers.Default) {
             val settings = TmdbSettingsRepository.snapshot()
-            val apiKey = TmdbSettingsRepository.effectiveApiKey()
+            val apiKey = catalogueApiKey()
             val language = normalizeTmdbLanguage(settings.language)
             when (sourceType) {
                 TmdbCollectionSourceType.LIST -> {
@@ -118,7 +133,7 @@ object TmdbCollectionSourceResolver {
     suspend fun searchCompanies(query: String): List<TmdbCompanySearchResult> = withContext(Dispatchers.Default) {
         val trimmed = query.trim()
         if (trimmed.isBlank()) return@withContext emptyList()
-        val apiKey = TmdbSettingsRepository.effectiveApiKey()
+        val apiKey = catalogueApiKey()
         fetch<TmdbCompanySearchResponse>(
             endpoint = "search/company",
             apiKey = apiKey,
@@ -130,7 +145,7 @@ object TmdbCollectionSourceResolver {
         val trimmed = query.trim()
         if (trimmed.isBlank()) return@withContext emptyList()
         val settings = TmdbSettingsRepository.snapshot()
-        val apiKey = TmdbSettingsRepository.effectiveApiKey()
+        val apiKey = catalogueApiKey()
         val language = normalizeTmdbLanguage(settings.language)
         fetch<TmdbCollectionSearchResponse>(
             endpoint = "search/collection",
@@ -142,7 +157,7 @@ object TmdbCollectionSourceResolver {
     suspend fun searchKeywords(query: String): Map<Int, String> = withContext(Dispatchers.Default) {
         val trimmed = query.trim()
         if (trimmed.isBlank()) return@withContext emptyMap()
-        val apiKey = TmdbSettingsRepository.effectiveApiKey()
+        val apiKey = catalogueApiKey()
         fetch<TmdbKeywordSearchResponse>(
             endpoint = "search/keyword",
             apiKey = apiKey,
@@ -157,7 +172,7 @@ object TmdbCollectionSourceResolver {
 
     suspend fun genres(mediaType: TmdbCollectionMediaType): Map<Int, String> = withContext(Dispatchers.Default) {
         val settings = TmdbSettingsRepository.snapshot()
-        val apiKey = TmdbSettingsRepository.effectiveApiKey()
+        val apiKey = catalogueApiKey()
         val language = normalizeTmdbLanguage(settings.language)
         val endpoint = when (mediaType) {
             TmdbCollectionMediaType.MOVIE -> "genre/movie/list"

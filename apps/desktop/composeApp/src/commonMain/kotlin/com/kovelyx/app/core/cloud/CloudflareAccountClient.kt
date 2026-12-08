@@ -165,6 +165,34 @@ object CloudflareAccountClient {
         request("/api/auth/sign-out", "{}", bearerToken)
     }
 
+    // Cache only in memory, scoped to the exact authenticated session and profile.
+    // No API key is exported to backups/preferences or embedded in distributions.
+    private data class CatalogueKeyCache(val session: Session, val profile: String, val key: String?, val loaded: TimeMark)
+    private val catalogueKeyMutex = Mutex()
+    private var catalogueKeyCache: CatalogueKeyCache? = null
+    suspend fun catalogueTmdbKey(profileId: String): String? = catalogueKeyMutex.withLock {
+        val active = session ?: return@withLock null
+        require(profileId.matches(Regex("[a-fA-F0-9-]{36}")))
+        catalogueKeyCache?.takeIf {
+            it.session == active && it.profile == profileId && it.loaded.elapsedNow().inWholeMinutes < (if (it.key == null) 1 else 5)
+        }?.let { return@withLock it.key }
+        val (response, _) = request("/v1/tmdb-credential?profileId=$profileId", "", active.bearerToken, "GET")
+        check(session == active) { "Compte modifié" }
+        val key = json.parseToJsonElement(response).jsonObject["key"]?.jsonPrimitive?.contentOrNull
+        require(key == null || key.matches(Regex("[a-fA-F0-9]{32}")))
+        catalogueKeyCache = CatalogueKeyCache(active, profileId, key, TimeSource.Monotonic.markNow())
+        key
+    }
+    suspend fun shareCatalogueTmdbKey(profileId: String, key: String?) = catalogueKeyMutex.withLock {
+        val active = checkNotNull(session) { "Compte Kovelyx non connecté" }
+        require(profileId.matches(Regex("[a-fA-F0-9-]{36}")))
+        require(key == null || key.matches(Regex("[a-fA-F0-9]{32}"))) { "Clé TMDB v3 invalide" }
+        val body = if (key == null) "{}" else buildJsonObject { put("key", key); put("consent", true) }.toString()
+        request("/v1/tmdb-credential?profileId=$profileId", body, active.bearerToken, if (key == null) "DELETE" else "PUT")
+        check(session == active) { "Compte modifié" }
+        catalogueKeyCache = null
+    }
+
     suspend fun accountProfiles(): JsonObject {
         val active = checkNotNull(session) { "Compte Kovelyx non connecté" }
         val response = httpRequestRaw(

@@ -161,6 +161,28 @@ test("portable Better Auth and profile sync survive restart",{timeout:90000},asy
     assert.equal((await call("/v1/profiles","GET",null,tvToken)).data.profiles[0].id,profileId);
     assert.ok((await call("/v1/sync?profileId="+profileId,"GET",null,newToken))
       .data.items.some(r=>r.itemKey===record.itemKey));
-    console.log("PASS: owner-only deployment, new device sign-in, existing owner sessions and private profile data preserved; other account and registration refused");
+    // The TMDB v3 API key is explicitly shared, not included in ordinary sync.
+    const credentialPath="/v1/tmdb-credential?profileId="+profileId;
+    const dummyKey="1234567890abcdef1234567890abcdef";
+    assert.equal((await call(credentialPath,"GET",null,newToken)).data.key,null);
+    assert.equal((await call(credentialPath,"PUT",{key:dummyKey},token)).status,400);
+    assert.equal((await call(credentialPath,"PUT",{key:dummyKey,consent:true},token)).status,200);
+    assert.equal((await call(credentialPath,"GET",null,newToken)).data.key,dummyKey);
+    const isolated=await call("/v1/profiles","POST",{displayName:"Second profil"},token);
+    assert.equal(isolated.status,201);
+    assert.equal((await call("/v1/tmdb-credential?profileId="+isolated.data.profile.id,"GET",null,newToken)).data.key,null);
+    const otherOrigin=await fetch(base+credentialPath,{headers:{origin:"https://anderson76389.github.io",authorization:"Bearer "+token}});
+    assert.equal(otherOrigin.status,403);
+    assert.equal((await call("/ready")).data.tmdbCredentialSchema,1);
+    assert.equal((await call(credentialPath,"GET",null,foreignToken)).status,401);
+    assert.equal((await call(credentialPath)).status,401);
+    assert.equal((await call("/v1/sync","POST",{profileId,category:"catalogues",itemKey:"private:tmdb-key:v1",revision:0,deleted:false,payload:{value:dummyKey}},token)).status,400);
+    const ordinary=await call("/v1/sync?profileId="+profileId+"&mode=delta&since=0","GET",null,token);
+    assert.ok(!JSON.stringify(ordinary.data).includes(dummyKey));
+    await stop();await start(owner);
+    assert.equal((await call(credentialPath,"GET",null,tvToken)).data.key,dummyKey);
+    assert.equal((await call(credentialPath,"DELETE",{},token)).status,200);
+    assert.equal((await call(credentialPath,"GET",null,newToken)).data.key,null);
+    console.log("PASS: owner-only deployment, new device sign-in, private TMDB credential sharing and revocation; other account and registration refused");
   }finally{await stop();rmSync(dir,{recursive:true,force:true});}
 });

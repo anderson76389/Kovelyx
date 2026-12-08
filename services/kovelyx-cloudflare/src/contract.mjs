@@ -19,6 +19,7 @@ export function validSyncInput(body) {
   if (!validProfileId(body.profileId)) return false;
   if (!CATEGORIES.has(body.category)) return false;
   if (typeof body.itemKey !== "string" || body.itemKey.length < 1 || body.itemKey.length > 200) return false;
+  if (body.category === "catalogues" && body.itemKey.startsWith("private:")) return false;
   if (typeof body.revision !== "number" || !Number.isSafeInteger(body.revision) || body.revision < 0) return false;
   if (typeof body.deleted !== "boolean") return false;
   if (!body.payload || typeof body.payload !== "object" || Array.isArray(body.payload)) return false;

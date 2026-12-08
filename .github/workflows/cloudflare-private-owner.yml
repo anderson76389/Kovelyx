@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/cloudflare-private-owner.yml'
       - 'services/kovelyx-cloudflare/src/account-access.mjs'
+      - 'services/kovelyx-cloudflare/src/tmdb-credential.mjs'
       - 'services/kovelyx-cloudflare/scripts/deploy-private-account.py'
       - 'services/kovelyx-cloudflare/tests/test_private_owner_deployment.py'
   push:
@@ -12,6 +13,7 @@ on:
     paths:
       - '.github/workflows/cloudflare-private-owner.yml'
       - 'services/kovelyx-cloudflare/src/account-access.mjs'
+      - 'services/kovelyx-cloudflare/src/tmdb-credential.mjs'
       - 'services/kovelyx-cloudflare/scripts/deploy-private-account.py'
   workflow_dispatch:
 permissions:
@@ -82,6 +84,11 @@ jobs:
           set -euo pipefail
           base="${KOVELYX_CLOUDFLARE_URL%/}"
           curl --fail --silent --show-error --retry 4 --retry-delay 3 --max-time 25 "$base/ready" > /tmp/kv-private-ready.json
+          for attempt in $(seq 1 10); do
+            if python3 -c 'import json; assert json.load(open("/tmp/kv-private-ready.json")).get("tmdbCredentialSchema")==1'; then break; fi
+            sleep 3
+            curl --fail --silent --show-error --max-time 25 "$base/ready" > /tmp/kv-private-ready.json
+          done
           python3 - <<'PY'
           import json
           data=json.load(open('/tmp/kv-private-ready.json'))
@@ -91,7 +98,9 @@ jobs:
           assert data.get('registrationOpen') is False
           assert data.get('catalogueSnapshotSchema')==1 and data.get('profilePinSchema')==1
           assert data.get('collectionLayoutSchema')==1 and data.get('metadataLanguageSchema')==1
+          assert data.get('tmdbCredentialSchema')==1
           print('Production : mode propriétaire exclusif, inscriptions fermées, schéma existant conservé.')
           PY
           test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$base/v1/profiles")" = 401
+          test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$base/v1/tmdb-credential")" = 401
           test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 -H "Origin: $base" -H 'Content-Type: application/json' --data '{}' "$base/api/auth/sign-up/email")" = 403

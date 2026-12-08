@@ -440,6 +440,31 @@ internal object CloudflareTvAccountClient {
             sessionStore?.clear()
         }
     }
+    private data class CatalogueKeyCache(val account: Account, val profile: String, val key: String?, val loaded: Long)
+    private val catalogueKeyMutex = Mutex()
+    private var catalogueKeyCache: CatalogueKeyCache? = null
+    suspend fun catalogueTmdbKey(profileId: String): String? = catalogueKeyMutex.withLock {
+        val active = account ?: return@withLock null
+        require(profileId.matches(Regex("[a-fA-F0-9-]{36}")))
+        catalogueKeyCache?.takeIf {
+            it.account == active && it.profile == profileId &&
+                SystemClock.elapsedRealtime() - it.loaded < (if (it.key == null) 60_000L else 300_000L)
+        }?.let { return@withLock it.key }
+        val value = withContext(Dispatchers.IO) {
+            val request = Request.Builder().url(BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/') + "/v1/tmdb-credential?profileId=$profileId")
+                .header("Authorization", "Bearer ${active.bearerToken}").get().build()
+            client.newCall(request).execute().use { response ->
+                check(response.isSuccessful) { "Clé TMDB Cloud indisponible (HTTP ${response.code})" }
+                val data = JSONObject(response.body?.string().orEmpty())
+                if (data.isNull("key")) null else data.getString("key")
+            }
+        }
+        check(account == active) { "Compte modifié" }
+        require(value == null || value.matches(Regex("[a-fA-F0-9]{32}")))
+        catalogueKeyCache = CatalogueKeyCache(active, profileId, value, SystemClock.elapsedRealtime())
+        value
+    }
+
     suspend fun cloudProfileDetails(): List<JSONObject> = withContext(Dispatchers.IO) {
         val active = checkNotNull(account) { "Compte Kovelyx non connecté" }
         val request = Request.Builder().url(BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/') + "/v1/profiles")

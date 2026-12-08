@@ -57,6 +57,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
@@ -751,8 +753,11 @@ class FolderDetailViewModel @Inject constructor(
 
     private fun loadAddonCatalogForTab(tabIndex: Int, source: AddonCatalogCollectionSource) {
         viewModelScope.launch {
-            val addons = addonRepository.getInstalledAddons().first().enabledAddons()
-            val resolved = addons.resolveCollectionAddonCatalog(source)
+            // A new device receives addon settings asynchronously with collections.
+            val resolved = withTimeoutOrNull(30_000L) {
+                addonRepository.getInstalledAddons().map { it.enabledAddons().resolveCollectionAddonCatalog(source) }
+                    .filterNotNull().first()
+            }
 
             if (resolved == null) {
                 _uiState.update { state ->
