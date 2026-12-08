@@ -57,6 +57,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
@@ -400,7 +401,19 @@ class FolderDetailViewModel @Inject constructor(
             tab.catalogRow?.takeIf { !it.isLoading }
         }
 
-        if (loadedRows.isEmpty()) return
+        if (loadedRows.isEmpty()) {
+            _uiState.update { current ->
+                val tabs = current.tabs.toMutableList()
+                if (tabs.firstOrNull()?.isAllTab != true) return@update current
+                tabs[0] = tabs[0].copy(
+                    catalogRow = null,
+                    isLoading = anyLoading,
+                    error = if (anyLoading) null else sourceTabs.firstNotNullOfOrNull { it.error }
+                )
+                current.copy(tabs = tabs)
+            }
+            return
+        }
 
         val currentAllRow = state.tabs.getOrNull(0)?.catalogRow
 
@@ -437,7 +450,8 @@ class FolderDetailViewModel @Inject constructor(
             val tabs = s.tabs.toMutableList()
             tabs[0] = tabs[0].copy(
                 catalogRow = mergedRow,
-                isLoading = false
+                isLoading = false,
+                error = null
             )
             s.copy(tabs = tabs)
         }
@@ -751,23 +765,35 @@ class FolderDetailViewModel @Inject constructor(
 
     private fun loadAddonCatalogForTab(tabIndex: Int, source: AddonCatalogCollectionSource) {
         viewModelScope.launch {
-            val addons = addonRepository.getInstalledAddons().first().enabledAddons()
-            val resolved = addons.resolveCollectionAddonCatalog(source)
+            val available = addonRepository.getInstalledAddons()
+                .map { it.enabledAddons().resolveCollectionAddonCatalog(source) }
+            val initial = available.first()
 
-            if (resolved == null) {
+            if (initial == null) {
                 _uiState.update { state ->
                     val tabs = state.tabs.toMutableList()
                     if (tabIndex < tabs.size) {
                         tabs[tabIndex] = tabs[tabIndex].copy(
+                            catalogRow = null,
                             isLoading = false,
                             error = appContext.getString(R.string.addon_error_not_found)
                         )
                     }
                     state.copy(tabs = tabs)
                 }
-                return@launch
+                rebuildAllTab()
+                rebuildFollowLayoutState()
             }
 
+            // A collection can arrive before its configured extension/manifest.
+            // Observe the existing local flow (no polling or additional cloud requests).
+            val resolved = initial ?: available.filterNotNull().first()
+            _uiState.update { state ->
+                val tabs = state.tabs.toMutableList()
+                if (tabs.getOrNull(tabIndex)?.source != source) return@update state
+                tabs[tabIndex] = tabs[tabIndex].copy(isLoading = true, error = null)
+                state.copy(tabs = tabs)
+            }
             val (effectiveAddon, catalog) = resolved
             val tab = _uiState.value.tabs.getOrNull(tabIndex)
             val catalogName = tab?.label?.takeIf { it.isNotBlank() }
@@ -799,7 +825,8 @@ class FolderDetailViewModel @Inject constructor(
                             if (tabIndex < tabs.size) {
                                 tabs[tabIndex] = tabs[tabIndex].copy(
                                     catalogRow = result.data.copy(catalogName = catalogName).filteredForRelease(state.hideUnreleasedContent),
-                                    isLoading = false
+                                    isLoading = false,
+                                    error = null
                                 )
                             }
                             state.copy(tabs = tabs)
@@ -811,7 +838,7 @@ class FolderDetailViewModel @Inject constructor(
                         _uiState.update { state ->
                             val tabs = state.tabs.toMutableList()
                             if (tabIndex < tabs.size) {
-                                tabs[tabIndex] = tabs[tabIndex].copy(isLoading = false, error = result.message)
+                                tabs[tabIndex] = tabs[tabIndex].copy(catalogRow = null, isLoading = false, error = result.message)
                             }
                             state.copy(tabs = tabs)
                         }

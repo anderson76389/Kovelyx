@@ -2,6 +2,8 @@ package com.kovelyx.app.features.collection
 
 import co.touchlab.kermit.Logger
 import com.kovelyx.app.features.addons.AddonRepository
+import com.kovelyx.app.core.cloud.CloudflareAccountClient
+import com.kovelyx.app.features.profiles.ProfileRepository
 import com.kovelyx.app.features.catalog.CATALOG_PAGE_SIZE
 import com.kovelyx.app.features.catalog.CatalogPage
 import com.kovelyx.app.features.catalog.CatalogTarget
@@ -20,13 +22,18 @@ import com.kovelyx.app.features.home.filterReleasedItems
 import com.kovelyx.app.features.home.stableKey
 import com.kovelyx.app.features.trakt.TraktPublicListSourceResolver
 import com.kovelyx.app.features.watchprogress.CurrentDateProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -102,22 +109,38 @@ object FolderDetailRepository {
     private val loadJobs = mutableMapOf<Int, Job>()
     private var activeCollectionId: String? = null
     private var activeFolderId: String? = null
+    private var observeJob: Job? = null
 
     fun initialize(collectionId: String, folderId: String) {
-        val current = _uiState.value
-        if (
-            activeCollectionId == collectionId &&
-            activeFolderId == folderId &&
-            current.folder?.id == folderId &&
-            current.tabs.isNotEmpty()
-        ) {
-            return
-        }
+        if (activeCollectionId == collectionId && activeFolderId == folderId &&
+            observeJob?.isActive == true) return
 
         clear()
         activeCollectionId = collectionId
         activeFolderId = folderId
+        val owner = CloudflareAccountClient.currentSession?.userId
+        val profile = ProfileRepository.activeProfileId
+        CollectionRepository.initialize()
+        AddonRepository.initialize()
+        observeJob = scope.launch(Dispatchers.Main.immediate) {
+            combine(CollectionRepository.collections, AddonRepository.uiState) { collections, addons ->
+                collections.firstOrNull { it.id == collectionId }.folderLoadSignature(folderId, addons.addons)
+            }.distinctUntilChanged().collect {
+                if (activeCollectionId != collectionId || activeFolderId != folderId) return@collect
+                if (ProfileRepository.activeProfileId != profile ||
+                    CloudflareAccountClient.currentSession?.userId != owner) {
+                    clear()
+                    return@collect
+                }
+                rebuild(collectionId, folderId)
+            }
+        }
+    }
 
+    private fun rebuild(collectionId: String, folderId: String) {
+        val previousKey = _uiState.value.selectedTab?.sourceKey
+        loadJobs.values.forEach { it.cancel() }
+        loadJobs.clear()
         val collection = CollectionRepository.getCollection(collectionId)
         if (collection == null) {
             _uiState.value = FolderDetailUiState(isLoading = false)
@@ -130,7 +153,7 @@ object FolderDetailRepository {
             return
         }
 
-        val sources = folder.resolvedSources
+        val sources = folder.resolvedSources.filter { it.isTmdb || it.isTrakt || it.addonCatalogSource() != null }
         val showAll = collection.showAllTab && sources.size > 1
         val addons = AddonRepository.uiState.value.addons
         val french = isFrenchCatalogLanguage()
@@ -225,7 +248,7 @@ object FolderDetailRepository {
             collectionTitle = collection.title,
             viewMode = collection.folderViewMode,
             tabs = tabs,
-            selectedTabIndex = 0,
+            selectedTabIndex = tabs.indexOfFirst { previousKey != null && it.sourceKey == previousKey }.coerceAtLeast(0),
             isLoading = true,
             showAllTab = showAll,
         )
@@ -250,6 +273,8 @@ object FolderDetailRepository {
             loadTabPage(tabIndex, reset = true)
         }
 
+        // Even when every source is unavailable, the combined tab must end loading.
+        rebuildAllTab()
         // If no sources, mark as done
         if (sources.isEmpty()) {
             _uiState.value = _uiState.value.copy(isLoading = false)
@@ -261,6 +286,8 @@ object FolderDetailRepository {
     }
 
     fun clear() {
+        observeJob?.cancel()
+        observeJob = null
         loadJobs.values.forEach { it.cancel() }
         loadJobs.clear()
         activeCollectionId = null
@@ -328,7 +355,7 @@ object FolderDetailRepository {
         }
 
         loadJobs.remove(index)?.cancel()
-        val job = scope.launch {
+        val job = scope.launch(Dispatchers.Main.immediate) {
             runCatching {
                 val source = currentTab.source
                 when {
@@ -351,6 +378,7 @@ object FolderDetailRepository {
                     )
                 }.withUnreleasedFilter()
             }.onSuccess { page ->
+                currentCoroutineContext().ensureActive()
                 val posterPattern = com.kovelyx.app.core.poster.CustomPosterUrlRepository.let { repo ->
                     repo.ensureLoaded()
                     repo.patternForScreen(com.kovelyx.app.core.poster.CustomPosterScreen.COLLECTIONS)
@@ -382,6 +410,8 @@ object FolderDetailRepository {
                 }
                 rebuildAllTab()
             }.onFailure { error ->
+                if (error is CancellationException) throw error
+                currentCoroutineContext().ensureActive()
                 log.e(error) { "Failed to load source ${currentTab.catalogId}" }
                 updateTab(index) { tab ->
                     tab.copy(
