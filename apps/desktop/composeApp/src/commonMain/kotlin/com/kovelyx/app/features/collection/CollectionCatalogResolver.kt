@@ -59,3 +59,18 @@ private fun List<AddonCatalog>.findSourceCatalog(source: CollectionCatalogSource
 private fun List<AvailableCatalog>.findSourceCatalog(source: CollectionCatalogSource): AvailableCatalog? =
     find { it.catalogId == source.catalogId && it.type == source.type }
         ?: find { it.catalogId == source.catalogId.substringBefore(",") && it.type == source.type }
+
+/** Only changes affecting this folder can restart its loads. A manifest arriving
+ * after the collection snapshot is a meaningful change, unlike refresh flags. */
+internal fun Collection?.folderLoadSignature(
+    folderId: String,
+    addons: List<ManagedAddon>,
+): Pair<Collection?, List<Pair<String, AddonCatalog>?>> {
+    val folder = this?.folders?.firstOrNull { it.id == folderId }
+    val selected = if (folder == null) null else this?.copy(folders = listOf(folder))
+    val routes = folder?.resolvedSources.orEmpty().map { source ->
+        source.addonCatalogSource()?.let { addons.findCollectionCatalog(it) }
+            ?.let { it.addon.manifestUrl to it.catalog }
+    }
+    return selected to routes
+}
