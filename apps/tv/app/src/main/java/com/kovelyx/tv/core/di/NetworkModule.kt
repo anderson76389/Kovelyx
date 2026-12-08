@@ -252,7 +252,8 @@ object NetworkModule {
             val newRequest = request.newBuilder()
                 .header("Content-Type", "application/json")
                 .header("User-Agent", "Kovelyx/$version")
-                .header("trakt-api-key", KovelyxTvTraktCredentials.clientId(context))
+                .header("trakt-api-key", request.header("trakt-api-key")?.takeIf { it.isNotBlank() }
+                    ?: KovelyxTvTraktCredentials.clientId(context))
                 .header("trakt-api-version", "2")
                 .build()
 

@@ -201,6 +201,11 @@ class CloudflareTvDataSync @Inject constructor(
         if (CloudflareTvAccountClient.account?.id != owner ||
             profileManager.activeProfileId.value != profileId ||
             profileManager.profiles.value.singleOrNull { it.cloudProfileId == uuid }?.id != profileId) return@withLock
+        try { CloudflareTvCatalogueAccess.synchronize(profileManager, profileId, uuid, rows) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { Log.w(TAG, "Accès catalogues privé en attente") }
+        if (CloudflareTvAccountClient.account?.id != owner ||
+            profileManager.activeProfileId.value != profileId) return@withLock
         // Reconcile addons before any history or library upload can block the pull.
         var addonsReady = true
         try { addons.synchronizeCloudAddons(uuid, rows, expectedActiveId = profileId, expectedOwner = owner) }

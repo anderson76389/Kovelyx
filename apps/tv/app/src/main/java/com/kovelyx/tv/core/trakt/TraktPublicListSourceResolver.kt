@@ -61,8 +61,12 @@ class TraktPublicListSourceResolver @Inject constructor(
                 val type = source.mediaType.toTraktType()
                 val sortBy = TraktListSort.normalize(source.sortBy)
                 val sortHow = TraktSortHow.normalize(source.sortHow)
+                val shared = com.kovelyx.tv.core.sync.CloudflareTvCatalogueAccess.traktClientId()
                 val response = publicRequest {
-                    traktApi.getPublicListItems(
+                    if (shared.isNotBlank()) traktApi.getSharedPublicListItems(
+                        clientId = shared, id = source.traktListId.toString(), type = type,
+                        page = page, limit = PAGE_LIMIT, sortBy = sortBy, sortHow = sortHow
+                    ) else traktApi.getPublicListItems(
                         id = source.traktListId.toString(),
                         type = type,
                         page = page,
