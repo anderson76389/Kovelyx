@@ -88,6 +88,12 @@ fun ProfileEditScreen(
     var showPinSetup by remember { mutableStateOf(false) }
     var showPinClear by remember { mutableStateOf(false) }
     var localImageError by remember { mutableStateOf<String?>(null) }
+    val cropper = rememberProfileCropper()
+    var cropTarget by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    val canCropAvatar = remember(cropper, avatarUrl) { cropper?.accepts(avatarUrl) == true }
+    val canCropBackground = remember(cropper, selectedBackgroundUrl) {
+        selectedBackgroundUrl?.let { cropper?.accepts(it) == true } == true
+    }
     val memberAccess by remember {
         MemberAccessRepository.ensureStarted()
         MemberAccessRepository.access
@@ -117,6 +123,27 @@ fun ProfileEditScreen(
     val visibleAvatarItem = if (customAvatarUrl == null) selectedAvatarItem else null
     val previewAccent = remember(visibleAvatarItem, fallbackColorHex) {
         parseHexColor(visibleAvatarItem?.bgColor ?: fallbackColorHex)
+    }
+
+    val editingCrop = cropTarget
+    if (editingCrop != null && cropper != null) {
+        ProfileCropDialog(
+            uri = editingCrop.first,
+            background = editingCrop.second,
+            cropper = cropper,
+            onCancel = { cropTarget = null },
+            onApply = { cropped ->
+                if (editingCrop.second && selectedBackgroundUrl == editingCrop.first) {
+                    selectedBackgroundId = null
+                    selectedBackgroundUrl = cropped
+                } else if (!editingCrop.second && avatarUrl == editingCrop.first) {
+                    selectedAvatarId = null
+                    avatarUrl = cropped
+                }
+                cropTarget = null
+                localImageError = null
+            },
+        )
     }
 
     KovelyxScreen(modifier = modifier) {
@@ -284,6 +311,11 @@ fun ProfileEditScreen(
                             }
                         }
                     }
+                    if (canCropAvatar) {
+                        Button(onClick = { cropTarget = avatarUrl to false }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Recadrer la photo ou le GIF")
+                        }
+                    }
                     KovelyxInputField(
                         value = if (ProfileLocalImages.isManagedUri(avatarUrl)) "" else avatarUrl,
                         onValueChange = { value ->
@@ -343,6 +375,10 @@ fun ProfileEditScreen(
                                     }
                                 },
                             )
+                        }
+                        if (canCropBackground) {
+                            Button(onClick = { selectedBackgroundUrl?.let { cropTarget = it to true } },
+                                modifier = Modifier.fillMaxWidth()) { Text("Recadrer le fond") }
                         }
                         ProfileBackgroundPicker(
                             backgrounds = if (hasMemberBackgrounds) backgroundCatalog else emptyList(),
