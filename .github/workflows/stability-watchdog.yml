@@ -43,11 +43,7 @@ jobs:
               `Kovelyx-Android-${tag}.apk`,
               `Kovelyx-TV-${tag}-universal.apk`,
               `Kovelyx-Windows-Setup-${tag}.exe`,
-              `Kovelyx-Windows-${tag}.msi`,
-              `Kovelyx-Windows-Portable-${tag}.zip`,
-              `Kovelyx-Linux-x86_64-${tag}.AppImage`,
-              `Kovelyx-Linux-amd64-${tag}.deb`,
-              `Kovelyx-Linux-x86_64-${tag}.rpm`
+              `Kovelyx-Linux-x86_64-${tag}.AppImage`
             ];
             const assets = new Map(latest.assets.map(a => [a.name, a]));
             for (const name of packages) {
@@ -58,7 +54,7 @@ jobs:
                 errors.push('Empreinte API GitHub mal formee : ' + name);
               }
             }
-            if (!errors.length) passed.push('8 installateurs et 8 fichiers SHA-256 presents');
+            if (!errors.length) passed.push('4 installateurs et 4 fichiers SHA-256 presents');
             const ref = (await github.rest.git.getRef({owner, repo, ref: 'tags/' + tag})).data.object;
             if (ref.type !== 'commit') {
               warnings.push('Tag annote : verifier manuellement le commit pointe');

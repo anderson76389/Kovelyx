@@ -36,6 +36,10 @@ import com.kovelyx.app.core.ui.KovelyxTokens
 import com.kovelyx.app.core.ui.PlatformBackHandler
 import com.kovelyx.app.core.ui.nuvio
 import com.kovelyx.app.features.auth.AuthScreen
+import com.kovelyx.app.features.updater.AppUpdaterHost
+import com.kovelyx.app.features.updater.rememberAppUpdaterController
+import com.kovelyx.app.core.sync.AppForegroundMonitor
+import com.kovelyx.app.core.sync.AppVisibility
 import com.kovelyx.app.features.membership.MemberAccessRepository
 import com.kovelyx.app.features.profiles.AvatarRepository
 import com.kovelyx.app.features.profiles.NuvioProfile
@@ -450,7 +454,16 @@ internal fun AppGate(
                     }
                 }
                 AppGateScreen.Auth.name -> {
-                    AuthScreen(modifier = Modifier.fillMaxSize())
+                    // Public release metadata is independent of authentication.
+                    val updater = rememberAppUpdaterController()
+                    LaunchedEffect(updater) {
+                        AppForegroundMonitor.events().collect { visibility ->
+                            if (visibility == AppVisibility.Foreground) updater.requestForegroundCheck()
+                        }
+                    }
+                    AppUpdaterHost(controller = updater, modifier = Modifier.fillMaxSize()) {
+                        AuthScreen(modifier = Modifier.fillMaxSize())
+                    }
                 }
                 AppGateScreen.ProfileSelection.name -> {
                     Box(
