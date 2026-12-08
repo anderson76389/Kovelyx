@@ -1,6 +1,7 @@
 import {decodeProfileCursor, readProfilePage} from "./profile-pages.mjs";
 import {handleProfileMedia,MAX_PROFILE_MEDIA_BYTES} from "./profile-media.mjs";
 import {handleProfilePin} from "./profile-pin.mjs";
+import {handleTmdbCredential} from "./tmdb-credential.mjs";
 import {handleCatalogueManifest,handleCatalogueChunk,catalogueKinds,cataloguePrefix} from "./catalogue-sync.mjs";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
@@ -384,6 +385,7 @@ export default {
       if (url.pathname === "/v1/profile-pin" || url.pathname === "/v1/profile-pin/verify" || url.pathname === "/v1/profile-pins")
         return respond(await handleProfilePin(request,env,user,url,readJson));
       if (url.pathname === "/v1/profile-media") return respond(await handleProfileMedia(request,env,user,url));
+      if (url.pathname === "/v1/tmdb-credential") return respond(await handleTmdbCredential(request,env,user,url,readJson));
       if (url.pathname === "/v1/sync") return respond(await handleSync(request,env,user,url));
       if (url.pathname === "/v1/sync-batch") return respond(await handleSyncBatch(request,env,user));
       if (url.pathname === "/v1/catalogue-manifest") return respond(await handleCatalogueManifest(request,env,user,await readJson(request)));
