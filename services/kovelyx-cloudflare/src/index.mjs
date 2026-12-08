@@ -329,7 +329,7 @@ async function productionReadiness(env) {
     return jsonResponse({
       service:"Kovelyx Cloud",provider:env.KOVELYX_PROVIDER || "Cloudflare D1",
       ownerOnly:Boolean(owner),registrationOpen:registrationsOpen(env),
-      status:"ok",schema:"0004_profile_media_gifs",maxProfileMediaBytes:MAX_PROFILE_MEDIA_BYTES,catalogueSnapshotSchema:1,collectionLayoutSchema:1,metadataLanguageSchema:1,profilePinSchema:1,syncDeltaSchema:cursor ? 1 : 0
+      status:"ok",schema:"0004_profile_media_gifs",maxProfileMediaBytes:MAX_PROFILE_MEDIA_BYTES,catalogueSnapshotSchema:1,collectionLayoutSchema:1,metadataLanguageSchema:1,tmdbCredentialSchema:1,profilePinSchema:1,syncDeltaSchema:cursor ? 1 : 0
     });
   } catch {
     return unavailable();

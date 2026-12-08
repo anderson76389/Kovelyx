@@ -168,6 +168,12 @@ test("portable Better Auth and profile sync survive restart",{timeout:90000},asy
     assert.equal((await call(credentialPath,"PUT",{key:dummyKey},token)).status,400);
     assert.equal((await call(credentialPath,"PUT",{key:dummyKey,consent:true},token)).status,200);
     assert.equal((await call(credentialPath,"GET",null,newToken)).data.key,dummyKey);
+    const isolated=await call("/v1/profiles","POST",{displayName:"Second profil"},token);
+    assert.equal(isolated.status,201);
+    assert.equal((await call("/v1/tmdb-credential?profileId="+isolated.data.profile.id,"GET",null,newToken)).data.key,null);
+    const otherOrigin=await fetch(base+credentialPath,{headers:{origin:"https://anderson76389.github.io",authorization:"Bearer "+token}});
+    assert.equal(otherOrigin.status,403);
+    assert.equal((await call("/ready")).data.tmdbCredentialSchema,1);
     assert.equal((await call(credentialPath,"GET",null,foreignToken)).status,401);
     assert.equal((await call(credentialPath)).status,401);
     assert.equal((await call("/v1/sync","POST",{profileId,category:"catalogues",itemKey:"private:tmdb-key:v1",revision:0,deleted:false,payload:{value:dummyKey}},token)).status,400);

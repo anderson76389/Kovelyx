@@ -29,6 +29,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.collections_folder_addon_not_found
@@ -109,7 +115,7 @@ object FolderDetailRepository {
             activeCollectionId == collectionId &&
             activeFolderId == folderId &&
             current.folder?.id == folderId &&
-            current.tabs.isNotEmpty()
+            current.tabs.isNotEmpty() && current.tabs.none { it.error != null }
         ) {
             return
         }
@@ -230,24 +236,9 @@ object FolderDetailRepository {
             showAllTab = showAll,
         )
 
-        // Load catalog data for each source
-        sources.forEachIndexed { sourceIndex, source ->
-            val tabIndex = if (showAll) sourceIndex + 1 else sourceIndex
-            val catalogSource = source.addonCatalogSource()
-            val resolvedCatalog = catalogSource?.let { addons.findCollectionCatalog(it) }
-            if (!source.isTmdb && !source.isTrakt && resolvedCatalog == null) {
-                updateTab(tabIndex) {
-                    it.copy(
-                        isLoading = false,
-                        error = runBlocking {
-                            getString(Res.string.collections_folder_addon_not_found, catalogSource?.addonId.orEmpty())
-                        },
-                    )
-                }
-                return@forEachIndexed
-            }
-
-            loadTabPage(tabIndex, reset = true)
+        // Use the actual tab indices (invalid imported sources may have been skipped).
+        tabs.forEachIndexed { index, tab ->
+            if (!tab.isAllTab) loadTabPage(index, reset = true)
         }
 
         // If no sources, mark as done
@@ -303,11 +294,12 @@ object FolderDetailRepository {
         val currentTab = _uiState.value.tabs.getOrNull(index) ?: return
         val requestedSkip = if (reset) 0 else currentTab.nextSkip ?: return
         val currentSource = currentTab.source
-        if (
-            currentSource?.isTmdb != true &&
-            currentSource?.isTrakt != true &&
-            currentTab.manifestUrl == null
-        ) return
+        val collectionAtStart = activeCollectionId
+        val folderAtStart = activeFolderId
+        val profileAtStart = com.kovelyx.app.features.profiles.ProfileRepository.activeProfileId
+        fun isCurrent() = activeCollectionId == collectionAtStart && activeFolderId == folderAtStart &&
+            com.kovelyx.app.features.profiles.ProfileRepository.activeProfileId == profileAtStart &&
+            _uiState.value.tabs.getOrNull(index)?.sourceKey == currentTab.sourceKey
 
         updateTab(index) { tab ->
             if (reset) {
@@ -342,15 +334,32 @@ object FolderDetailRepository {
                         page = if (reset) 1 else requestedSkip,
                     )
 
-                    else -> fetchCatalogPage(
-                        manifestUrl = requireNotNull(currentTab.manifestUrl),
-                        type = currentTab.type,
-                        catalogId = currentTab.catalogId,
-                        genre = currentTab.genre,
-                        skip = requestedSkip.takeIf { it > 0 },
-                    )
+                    else -> {
+                        val catalogSource = requireNotNull(source?.addonCatalogSource())
+                        // A fresh device may receive the folder before its addon manifests.
+                        // Observe the existing state, without extra polling or network traffic.
+                        val resolved = withTimeoutOrNull(30_000L) {
+                            AddonRepository.uiState.map { it.addons.findCollectionCatalog(catalogSource) }
+                                .filterNotNull().first()
+                        } ?: error(getString(Res.string.collections_folder_addon_not_found, catalogSource.addonId))
+                        ensureActive()
+                        check(isCurrent()) { "Profil ou dossier modifié" }
+                        updateTab(index) {
+                            it.copy(manifestUrl = resolved.addon.manifestUrl, catalogId = resolved.catalog.id,
+                                supportsPagination = resolved.catalog.supportsPagination())
+                        }
+                        fetchCatalogPage(
+                            manifestUrl = resolved.addon.manifestUrl,
+                            type = currentTab.type,
+                            catalogId = resolved.catalog.id,
+                            genre = currentTab.genre,
+                            skip = requestedSkip.takeIf { it > 0 },
+                        )
+                    }
                 }.withUnreleasedFilter()
             }.onSuccess { page ->
+                ensureActive()
+                if (!isCurrent()) return@launch
                 val posterPattern = com.kovelyx.app.core.poster.CustomPosterUrlRepository.let { repo ->
                     repo.ensureLoaded()
                     repo.patternForScreen(com.kovelyx.app.core.poster.CustomPosterScreen.COLLECTIONS)
@@ -382,7 +391,10 @@ object FolderDetailRepository {
                 }
                 rebuildAllTab()
             }.onFailure { error ->
-                log.e(error) { "Failed to load source ${currentTab.catalogId}" }
+                if (error is CancellationException) throw error
+                if (!isCurrent()) return@launch
+                // Do not log provider exceptions: URLs can contain personal API keys.
+                log.w { "Collection source unavailable: ${error::class.simpleName}" }
                 updateTab(index) { tab ->
                     tab.copy(
                         isLoading = false,
