@@ -54,6 +54,7 @@ import com.kovelyx.app.features.membership.CosmeticEntitlement
 import com.kovelyx.app.features.membership.MemberAccessRepository
 import com.kovelyx.app.features.membership.ProfileBackgroundRepository
 import kotlinx.coroutines.launch
+import com.kovelyx.cloud.media.rememberProfileCropFiles
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -82,6 +83,8 @@ fun ProfileEditScreen(
     var usesPrimaryAddons by rememberSaveable { mutableStateOf(currentProfile?.usesPrimaryAddons ?: false) }
     var isSaving by remember { mutableStateOf(false) }
     var localImageError by remember { mutableStateOf<String?>(null) }
+    val cropFiles = rememberProfileCropFiles()
+    var cropTarget by remember(currentProfile?.id) { mutableStateOf<Pair<Boolean,String>?>(null) }
     var showContentCopy by remember(currentProfile?.id, profileState.activeProfile?.id) { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showPinSetup by remember { mutableStateOf(false) }
@@ -128,6 +131,17 @@ fun ProfileEditScreen(
     val visibleAvatarItem = if (customAvatarUrl == null) selectedAvatarItem else null
     val previewAccent = remember(visibleAvatarItem, fallbackColorHex) {
         parseHexColor(visibleAvatarItem?.bgColor ?: fallbackColorHex)
+    }
+
+    val selectedCrop = cropTarget
+    if (selectedCrop != null && cropFiles != null) {
+        ProfileCropDialog(uri = selectedCrop.second, background = selectedCrop.first, files = cropFiles,
+            onDismiss = { cropTarget = null }, onCropped = { cropped ->
+                if (selectedCrop.first) { selectedBackgroundId = null; selectedBackgroundUrl = cropped }
+                else { avatarUrl = cropped; selectedAvatarId = null }
+                localImageError = null
+                cropTarget = null
+            })
     }
 
     KovelyxScreen(modifier = modifier) {
@@ -275,7 +289,7 @@ fun ProfileEditScreen(
                             Text("Choisir une photo depuis ma galerie")
                         }
                         Text(
-                            text = "Photo privée sur cet appareil. La synchronisation des images entre appareils nécessite encore Cloudflare R2.",
+                            text = "Photo privée, synchronisée via Kovelyx Cloud après l’enregistrement du profil. Aucun compte externe requis.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -287,8 +301,14 @@ fun ProfileEditScreen(
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
+                    if (cropFiles?.isManaged(avatarUrl) == true) {
+                        Button(onClick = { cropTarget = false to avatarUrl }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Recadrer la photo ou le GIF")
+                        }
+                        Button(onClick = { avatarUrl = ""; selectedAvatarId = null }) { Text("Retirer ma photo personnelle") }
+                    }
                     KovelyxInputField(
-                        value = avatarUrl,
+                        value = if (cropFiles?.isManaged(avatarUrl) == true) "" else avatarUrl,
                         onValueChange = { value ->
                             avatarUrl = value
                             if (value.isNotBlank()) {
@@ -331,6 +351,12 @@ fun ProfileEditScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        }
+                        val cropBackground = selectedBackgroundUrl
+                        if (cropBackground != null && cropFiles?.isManaged(cropBackground) == true) {
+                            Button(onClick = { cropTarget = true to cropBackground }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Recadrer le fond ou le GIF")
+                            }
                         }
                         ProfileBackgroundPicker(
                             backgrounds = if (hasMemberBackgrounds) backgroundCatalog else emptyList(),

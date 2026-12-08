@@ -56,6 +56,7 @@ import com.kovelyx.app.features.membership.CosmeticEntitlement
 import com.kovelyx.app.features.membership.MemberAccessRepository
 import com.kovelyx.app.features.membership.ProfileBackgroundRepository
 import kotlinx.coroutines.launch
+import com.kovelyx.cloud.media.rememberProfileCropFiles
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -88,6 +89,8 @@ fun ProfileEditScreen(
     var showPinSetup by remember { mutableStateOf(false) }
     var showPinClear by remember { mutableStateOf(false) }
     var localImageError by remember { mutableStateOf<String?>(null) }
+    val cropFiles = rememberProfileCropFiles()
+    var cropTarget by remember(currentProfile?.id) { mutableStateOf<Pair<Boolean,String>?>(null) }
     val memberAccess by remember {
         MemberAccessRepository.ensureStarted()
         MemberAccessRepository.access
@@ -117,6 +120,17 @@ fun ProfileEditScreen(
     val visibleAvatarItem = if (customAvatarUrl == null) selectedAvatarItem else null
     val previewAccent = remember(visibleAvatarItem, fallbackColorHex) {
         parseHexColor(visibleAvatarItem?.bgColor ?: fallbackColorHex)
+    }
+
+    val selectedCrop = cropTarget
+    if (selectedCrop != null && cropFiles != null) {
+        ProfileCropDialog(uri = selectedCrop.second, background = selectedCrop.first, files = cropFiles,
+            onDismiss = { cropTarget = null }, onCropped = { cropped ->
+                if (selectedCrop.first) { selectedBackgroundId = null; selectedBackgroundUrl = cropped }
+                else { avatarUrl = cropped; selectedAvatarId = null }
+                localImageError = null
+                cropTarget = null
+            })
     }
 
     KovelyxScreen(modifier = modifier) {
@@ -275,13 +289,18 @@ fun ProfileEditScreen(
                         )
                         if (ProfileLocalImages.isManagedUri(avatarUrl)) {
                             Text(
-                                text = "Photo personnelle enregistrée sur cet ordinateur.",
+                                text = "Photo privée, synchronisée via Kovelyx Cloud après l’enregistrement du profil.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Button(onClick = { avatarUrl = ""; selectedAvatarId = null }) {
                                 Text("Retirer ma photo personnelle")
                             }
+                        }
+                    }
+                    if (cropFiles?.isManaged(avatarUrl) == true) {
+                        Button(onClick = { cropTarget = false to avatarUrl }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Recadrer la photo ou le GIF")
                         }
                     }
                     KovelyxInputField(
@@ -343,6 +362,12 @@ fun ProfileEditScreen(
                                     }
                                 },
                             )
+                        }
+                        val cropBackground = selectedBackgroundUrl
+                        if (cropBackground != null && cropFiles?.isManaged(cropBackground) == true) {
+                            Button(onClick = { cropTarget = true to cropBackground }, modifier = Modifier.fillMaxWidth()) {
+                                Text("Recadrer le fond ou le GIF")
+                            }
                         }
                         ProfileBackgroundPicker(
                             backgrounds = if (hasMemberBackgrounds) backgroundCatalog else emptyList(),
