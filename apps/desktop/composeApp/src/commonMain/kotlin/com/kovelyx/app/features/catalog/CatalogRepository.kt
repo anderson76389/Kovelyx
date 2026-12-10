@@ -199,6 +199,7 @@ object CatalogRepository {
     private fun catalogRequest(target: CatalogTarget): CatalogRequest =
         CatalogRequest(
             target = target,
+            accessRevision = if (target is CatalogTarget.CollectionSource) com.kovelyx.app.core.cloud.CloudflareCatalogueAccess.revision.value else 0,
             hideUnreleasedContent = HomeCatalogSettingsRepository.snapshot().hideUnreleasedContent,
         )
 }
@@ -231,4 +232,5 @@ private suspend fun fetchCollectionSourcePage(
 private data class CatalogRequest(
     val target: CatalogTarget,
     val hideUnreleasedContent: Boolean,
+    val accessRevision: Int,
 )

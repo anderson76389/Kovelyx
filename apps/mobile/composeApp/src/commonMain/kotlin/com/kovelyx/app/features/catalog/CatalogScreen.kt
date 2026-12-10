@@ -106,7 +106,10 @@ fun CatalogScreen(
     var headerHeightPx by remember { mutableIntStateOf(0) }
     var observedOfflineState by remember { mutableStateOf(false) }
 
-    LaunchedEffect(target, homeCatalogSettingsUiState.hideUnreleasedContent) {
+    val accessRevision = if (target is CatalogTarget.CollectionSource) {
+        com.kovelyx.app.core.cloud.CloudflareCatalogueAccess.revision.collectAsStateWithLifecycle().value
+    } else 0
+    LaunchedEffect(target, homeCatalogSettingsUiState.hideUnreleasedContent, accessRevision) {
         CatalogRepository.load(
             target = target,
         )
