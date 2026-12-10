@@ -363,7 +363,7 @@ private fun CatalogueAccessRow(settings: TmdbSettings) {
     val target = remember(account, profiles, revision) { CloudflareCatalogueAccess.target() }
     val shared = revision.let { CloudflareCatalogueAccess.isShared() }
     val tmdb = settings.apiKey.trim().takeIf { it.matches(Regex("[a-fA-F0-9]{32}")) }.orEmpty()
-    val trakt = integrationRevision.let { KovelyxIntegrationCredentials.traktClientId.trim() }
+    val trakt = integrationRevision.let { KovelyxIntegrationCredentials.mobileTraktClientId.trim() }
         .takeIf { it.matches(Regex("[a-fA-F0-9]{64}")) }.orEmpty()
     var confirm by remember { mutableStateOf<CloudflareCatalogueAccess.Target?>(null) }
     var removing by remember { mutableStateOf(false) }
