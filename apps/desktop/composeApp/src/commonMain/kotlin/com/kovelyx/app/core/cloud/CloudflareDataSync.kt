@@ -171,9 +171,10 @@ object CloudflareDataSync {
         requireSameProfile()
         val records = CloudflareAccountClient.synchronizeAll(cloudId)
         requireSameProfile()
+        var catalogueAccessReady = true
         try { CloudflareCatalogueAccess.synchronize(profileId, cloudId, records) }
         catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { log.w { "Accès catalogues privé en attente ; réglages locaux conservés" } }
+        catch (_: Exception) { catalogueAccessReady = false; log.w { "Accès catalogues privé en attente ; réglages locaux conservés" } }
         requireSameProfile()
         var addonsReady = true
         try { com.kovelyx.app.features.addons.AddonRepository.synchronizeCloudAddons(cloudId, records, expectedActiveId = profileId, expectedOwner = account.userId) }
@@ -229,6 +230,7 @@ object CloudflareDataSync {
         check(pluginsReady) { "Modules complémentaires en attente de synchronisation" }
         check(visualReady) { "Préférences visuelles en attente de synchronisation" }
         check(addonsReady) { "Extensions en attente de synchronisation" }
+        check(catalogueAccessReady) { "Accès aux catalogues en attente de synchronisation" }
         check(catalogueReady) { "Catalogues en attente de synchronisation" }
         check(profileImagesReady) { "Images de profil en attente de synchronisation" }
         health.succeeded(diagnosticKey, generation)

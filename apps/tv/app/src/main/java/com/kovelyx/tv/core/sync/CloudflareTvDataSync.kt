@@ -201,9 +201,10 @@ class CloudflareTvDataSync @Inject constructor(
         if (CloudflareTvAccountClient.account?.id != owner ||
             profileManager.activeProfileId.value != profileId ||
             profileManager.profiles.value.singleOrNull { it.cloudProfileId == uuid }?.id != profileId) return@withLock
+        var catalogueAccessReady = true
         try { CloudflareTvCatalogueAccess.synchronize(profileManager, profileId, uuid, rows) }
         catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { Log.w(TAG, "Accès catalogues privé en attente") }
+        catch (_: Exception) { catalogueAccessReady = false; Log.w(TAG, "Accès catalogues privé en attente") }
         if (CloudflareTvAccountClient.account?.id != owner ||
             profileManager.activeProfileId.value != profileId) return@withLock
         // Reconcile addons before any history or library upload can block the pull.
@@ -250,6 +251,7 @@ class CloudflareTvDataSync @Inject constructor(
         catch (error: Exception) { imagesReady = false; Log.w(TAG, "Images Cloudflare différées", error) }
         check(preferencesReady) { "Préférences TV en attente" }
         check(addonsReady) { "Extensions TV en attente" }
+        check(catalogueAccessReady) { "Accès aux catalogues en attente de synchronisation" }
         check(catalogueReady) { "Catalogues TV en attente" }
         check(imagesReady) { "Images Cloudflare en attente" }
         health.succeeded(diagnosticKey, generation)

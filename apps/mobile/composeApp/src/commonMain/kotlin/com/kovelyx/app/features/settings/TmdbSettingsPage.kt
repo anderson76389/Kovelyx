@@ -358,10 +358,12 @@ private fun CatalogueAccessRow(settings: TmdbSettings) {
     val scope = rememberCoroutineScope()
     val revision by CloudflareCatalogueAccess.revision.collectAsState()
     val integrationRevision by KovelyxIntegrationCredentials.revision.collectAsState()
-    val target = CloudflareCatalogueAccess.target()
+    val account by com.kovelyx.app.core.auth.AuthRepository.state.collectAsState()
+    val profiles by com.kovelyx.app.features.profiles.ProfileRepository.state.collectAsState()
+    val target = remember(account, profiles, revision) { CloudflareCatalogueAccess.target() }
     val shared = revision.let { CloudflareCatalogueAccess.isShared() }
     val tmdb = settings.apiKey.trim().takeIf { it.matches(Regex("[a-fA-F0-9]{32}")) }.orEmpty()
-    val trakt = integrationRevision.let { KovelyxIntegrationCredentials.traktClientId.trim() }
+    val trakt = integrationRevision.let { KovelyxIntegrationCredentials.mobileTraktClientId.trim() }
         .takeIf { it.matches(Regex("[a-fA-F0-9]{64}")) }.orEmpty()
     var confirm by remember { mutableStateOf<CloudflareCatalogueAccess.Target?>(null) }
     var removing by remember { mutableStateOf(false) }
@@ -370,6 +372,11 @@ private fun CatalogueAccessRow(settings: TmdbSettings) {
     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Accès aux catalogues sur mes appareils", fontWeight = FontWeight.SemiBold)
         Text(if (shared) "Partage actif pour ce profil." else "Les accès TMDB et Trakt peuvent rester locaux à cet appareil.")
+        if (target == null) {
+            Text("Connectez-vous et attendez la synchronisation du profil pour partager ses accès.")
+        } else if (tmdb.isBlank() && trakt.isBlank()) {
+            Text("Pour partager un accès, enregistrez votre clé TMDB ou votre identifiant public Trakt sur cet appareil.")
+        }
         Button(enabled = target != null && !busy && (tmdb.isNotBlank() || trakt.isNotBlank()),
             onClick = { removing = false; confirm = target }) {
             Text("Partager mes accès catalogues")

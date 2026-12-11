@@ -2,6 +2,11 @@ package com.kovelyx.app
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import com.kovelyx.app.core.auth.AuthRepository
+import com.kovelyx.app.core.auth.userId
+import com.kovelyx.app.features.profiles.ProfileRepository
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -143,7 +148,10 @@ internal fun FolderDestination(
     onCatalogClick: (HomeCatalogSection) -> Unit,
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)
-    LaunchedEffect(route.collectionId, route.folderId) {
+    val account by AuthRepository.state.collectAsState()
+    val profiles by ProfileRepository.state.collectAsState()
+    LaunchedEffect(route.collectionId, route.folderId, account.userId, profiles.activeProfile?.profileIndex, profiles.activeProfile?.id) {
+        FolderDetailRepository.clear()
         FolderDetailRepository.initialize(route.collectionId, route.folderId)
     }
     FolderDetailScreen(
