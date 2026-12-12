@@ -107,12 +107,12 @@ class TrailerService(
 
         cache[cacheKey]?.let { cached ->
             val hit = cached !== NEGATIVE_CACHE
-            Log.d(TAG, "Cache hit for $cacheKey: $hit")
+            Log.d(TAG, "Trailer cache hit")
             return@withContext if (hit) cached else null
         }
 
         try {
-            Log.d(TAG, "Searching trailer: title=$title, year=$year, tmdbId=$tmdbId, type=$type")
+            Log.d(TAG, "Searching trailer")
 
             // TMDB-first path. Gated on `useTrailers` above so the
             // user's toggle in TMDB enrichment settings is honored.
@@ -143,7 +143,7 @@ class TrailerService(
             // miss for the rest of the process, so the trailer button stayed gone.
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Error fetching trailer for $title: ${e.message}", e)
+            Log.e(TAG, "Error fetching trailer")
             null
         }
     }
@@ -282,7 +282,7 @@ class TrailerService(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Error getting trailer from YouTube: ${e.message}", e)
+            Log.e(TAG, "Error getting trailer from YouTube")
             null
         }
     }
@@ -326,7 +326,7 @@ class TrailerService(
         title: String?,
         year: String?
     ): TrailerPlaybackSource? {
-        Log.d(TAG, "Attempting in-app YouTube extraction for ${summarizeUrl(youtubeUrl)}")
+        Log.d(TAG, "Attempting in-app YouTube extraction")
         val localSource = inAppYouTubeExtractor.extractPlaybackSource(youtubeUrl, maxHeight)
         if (localSource != null) {
             if (sourceCacheKey != null) {
@@ -338,17 +338,17 @@ class TrailerService(
             }
             Log.d(
                 TAG,
-                "Using in-app YouTube source for ${summarizeUrl(youtubeUrl)} " +
+                "Using in-app YouTube source " +
                     "(audioPresent=${!localSource.audioUrl.isNullOrBlank()})"
             )
             return localSource
         }
 
         // Fallback to remote trailer resolver if in-app extraction fails.
-        Log.w(TAG, "In-app extraction failed, falling back to backend resolver for ${summarizeUrl(youtubeUrl)}")
+        Log.w(TAG, "In-app extraction failed, falling back to backend resolver")
         val response = trailerApi.getTrailer(youtubeUrl = youtubeUrl, title = title, year = year)
         if (!response.isSuccessful) {
-            Log.w(TAG, "Backend trailer fallback failed (${response.code()}) for ${summarizeUrl(youtubeUrl)}")
+            Log.w(TAG, "Backend trailer fallback failed (${response.code()})")
             return null
         }
 
@@ -363,7 +363,7 @@ class TrailerService(
                 expiresAt = extractUrlExpireInstant(fallbackSource)
             )
         }
-        Log.d(TAG, "Using backend fallback source for ${summarizeUrl(youtubeUrl)}")
+        Log.d(TAG, "Using backend fallback source")
         return fallbackSource
     }
 
@@ -416,7 +416,7 @@ class TrailerService(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "TMDB movie videos error ($tmdbId/$language): ${e.message}")
+            Log.w(TAG, "TMDB movie videos error ($tmdbId/$language)")
             emptyList()
         }
     }
@@ -437,7 +437,7 @@ class TrailerService(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w(TAG, "TMDB tv videos error ($tmdbId/$language): ${e.message}")
+            Log.w(TAG, "TMDB tv videos error ($tmdbId/$language)")
             emptyList()
         }
     }
@@ -450,15 +450,6 @@ class TrailerService(
     private fun isValidUrl(url: String?): Boolean {
         if (url.isNullOrBlank()) return false
         return url.startsWith("http://") || url.startsWith("https://")
-    }
-
-    private fun summarizeUrl(url: String): String {
-        return runCatching {
-            val uri = URI(url)
-            val host = uri.host ?: "unknown-host"
-            val path = uri.path ?: "/"
-            "$host$path"
-        }.getOrDefault(url.take(80))
     }
 
     private fun obfuscateYoutubeKey(key: String): String {

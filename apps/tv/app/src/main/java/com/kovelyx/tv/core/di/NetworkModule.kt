@@ -39,21 +39,15 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import okhttp3.Cache
 import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import com.kovelyx.tv.core.network.IPv4FirstDns
 import com.kovelyx.tv.core.diagnostics.SentryNetworkBreadcrumbInterceptor
 import java.io.File
-import java.security.SecureRandom
-import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Named
 import javax.inject.Singleton
-import javax.net.ssl.SSLContext
-import javax.net.ssl.TrustManager
-import javax.net.ssl.X509TrustManager
 
 private object TraktHttpTrace {
     private val requestCounter = AtomicLong(0L)
@@ -129,18 +123,11 @@ object NetworkModule {
                     response
                 }
             }
-            .addInterceptor(HttpLoggingInterceptor().apply {
-                level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC
-                        else HttpLoggingInterceptor.Level.NONE
-            })
             .build()
     }
 
     /**
-     * Permissive client for addon-provided URLs, including self-hosted servers with self-signed
-     * certificates. Uses a separate cache from first-party traffic.
-     *
-     * Do not use for first-party endpoints.
+     * Addon traffic uses system TLS validation and a separate disk cache.
      */
     @Provides
     @Singleton
@@ -149,18 +136,9 @@ object NetworkModule {
         @ApplicationContext context: Context,
         okHttpClient: OkHttpClient
     ): OkHttpClient {
-        val trustAllManager = object : X509TrustManager {
-            override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
-            override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
-            override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
-        }
-        val sslContext = SSLContext.getInstance("TLS").apply {
-            init(null, arrayOf<TrustManager>(trustAllManager), SecureRandom())
-        }
         return okHttpClient.newBuilder()
             .cache(Cache(File(context.cacheDir, "addon_http_cache"), 50L * 1024 * 1024))
-            .sslSocketFactory(sslContext.socketFactory, trustAllManager)
-            .hostnameVerifier { _, _ -> true }
+            .addNetworkInterceptor(com.kovelyx.tv.core.network.RedirectHeaderGuard)
             .build()
     }
 
@@ -180,10 +158,6 @@ object NetworkModule {
                 .build()
             chain.proceed(request)
         }
-        .addInterceptor(HttpLoggingInterceptor().apply {
-            level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC
-            else HttpLoggingInterceptor.Level.NONE
-        })
         .build()
 
     @Provides
@@ -262,15 +236,8 @@ object NetworkModule {
             }
 
             val requestId = TraktHttpTrace.nextRequestId()
-            val target = buildString {
-                append(newRequest.url.encodedPath)
-                newRequest.url.encodedQuery?.let { query ->
-                    append('?')
-                    append(query)
-                }
-            }
             val startNs = System.nanoTime()
-            Log.d("TraktHttp", "REQ #$requestId ${newRequest.method} $target")
+            Log.d("TraktHttp", "REQ #$requestId ${newRequest.method}")
 
             try {
                 val response = chain.proceed(newRequest)
@@ -288,14 +255,14 @@ object NetworkModule {
                 val rateInfo = rateLimit?.let { " rate=$it" } ?: ""
                 Log.d(
                     "TraktHttp",
-                    "RES #$requestId ${response.code} ${newRequest.method} $target ${durationMs}ms$retryInfo$pageInfo$rateInfo"
+                    "RES #$requestId ${response.code} ${newRequest.method} ${durationMs}ms$retryInfo$pageInfo$rateInfo"
                 )
                 response
             } catch (error: Exception) {
                 val durationMs = (System.nanoTime() - startNs) / 1_000_000L
                 Log.w(
                     "TraktHttp",
-                    "ERR #$requestId ${newRequest.method} $target ${durationMs}ms ${error.javaClass.simpleName}: ${error.message}"
+                    "ERR #$requestId ${newRequest.method} ${durationMs}ms ${error.javaClass.simpleName}"
                 )
                 throw error
             }

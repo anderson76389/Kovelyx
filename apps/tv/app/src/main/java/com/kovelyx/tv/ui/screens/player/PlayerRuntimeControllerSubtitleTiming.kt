@@ -17,7 +17,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
-import javax.net.ssl.SSLException
+import com.kovelyx.tv.core.player.readSubtitleBytes
 
 private fun OkHttpClient.Builder.subtitleDownloadDefaults(): OkHttpClient.Builder = this
     // Sidecar and auto-sync downloads use these clients; keep timeouts generous for flaky hosts.
@@ -29,19 +29,8 @@ private fun OkHttpClient.Builder.subtitleDownloadDefaults(): OkHttpClient.Builde
     .followSslRedirects(true)
     .addNetworkInterceptor(ForwardedStreamHeaderGuard)
 
-// Validating client. Interceptors are cleared so playbackHttpClient's trust-all SSL fallback can't
-// resend stream credentials; executeSubtitleRequest handles the fallback instead.
 internal val subtitleHttpClient: OkHttpClient by lazy {
-    PlayerPlaybackNetworking.playbackHttpClient.newBuilder()
-        .apply { interceptors().clear() }
-        .subtitleDownloadDefaults()
-        .build()
-}
-
-internal val subtitleUnvalidatedTlsHttpClient: OkHttpClient by lazy {
-    PlayerPlaybackNetworking.trustAllPlaybackHttpClient.newBuilder()
-        .subtitleDownloadDefaults()
-        .build()
+    PlayerPlaybackNetworking.playbackHttpClient.newBuilder().subtitleDownloadDefaults().build()
 }
 
 private const val SUBTITLE_DOWNLOAD_MAX_ATTEMPTS = 3
@@ -253,11 +242,10 @@ private val SUBTITLE_DOWNGRADE_EXCLUDED_HEADERS = setOf("referer", "origin")
 private fun isDowngrade(requestUrl: HttpUrl, scopeUrl: HttpUrl?): Boolean =
     scopeUrl != null && scopeUrl.isHttps && !requestUrl.isHttps
 
-/** Same host as [scopeUrl] and no HTTPS to HTTP downgrade. Sibling subdomains are out of scope. */
+/** Credentials are scoped to one scheme, host and port. */
 internal fun isInHeaderScope(requestUrl: HttpUrl, scopeUrl: HttpUrl?): Boolean {
     if (scopeUrl == null) return false
-    if (isDowngrade(requestUrl, scopeUrl)) return false
-    return requestUrl.host == scopeUrl.host
+    return requestUrl.scheme == scopeUrl.scheme && requestUrl.host == scopeUrl.host && requestUrl.port == scopeUrl.port
 }
 
 /**
@@ -324,13 +312,6 @@ internal object ForwardedStreamHeaderGuard : Interceptor {
     }
 }
 
-/** Removes the host-scoped stream and subtitle headers, for the permissive TLS retry. */
-internal fun Request.withoutCredentialHeaders(): Request =
-    withoutHeaders(
-        tag(ForwardedStreamHeaders::class.java)?.names.orEmpty() +
-            tag(SubtitleOwnHeaders::class.java)?.names.orEmpty()
-    )
-
 private fun Request.withoutHeaders(names: Set<String>): Request =
     if (names.isEmpty()) this else newBuilder().apply { names.forEach { removeHeader(it) } }.build()
 
@@ -392,21 +373,6 @@ internal fun buildSubtitleRequest(
     return requestBuilder.build()
 }
 
-/**
- * Tries [validated] first. On any SSLException, reruns the whole redirect chain on [permissive] without
- * host-scoped stream or subtitle headers, so self-signed hosts still work.
- */
-internal fun executeSubtitleRequest(
-    request: Request,
-    validated: OkHttpClient = subtitleHttpClient,
-    permissive: OkHttpClient = subtitleUnvalidatedTlsHttpClient
-): okhttp3.Response =
-    try {
-        validated.newCall(request).execute()
-    } catch (e: SSLException) {
-        permissive.newCall(request.withoutCredentialHeaders()).execute()
-    }
-
 private fun PlayerRuntimeController.executeSubtitleDownload(
     url: String,
     languageHint: String? = null,
@@ -423,12 +389,12 @@ private fun PlayerRuntimeController.executeSubtitleDownload(
         explicitHeaders = explicitHeaders
     )
 
-    val response = executeSubtitleRequest(request)
+    val response = subtitleHttpClient.newCall(request).execute()
     response.use {
         if (!response.isSuccessful) {
             error(context.getString(com.kovelyx.tv.R.string.subtitle_download_failed_http, response.code))
         }
-        val bodyBytes = response.body?.bytes()
+        val bodyBytes = response.body?.readSubtitleBytes()
             ?: error(context.getString(com.kovelyx.tv.R.string.subtitle_download_empty_content))
         if (bodyBytes.isEmpty()) {
             error(context.getString(com.kovelyx.tv.R.string.subtitle_download_empty_content))

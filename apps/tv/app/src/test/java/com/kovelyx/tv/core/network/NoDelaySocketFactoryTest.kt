@@ -65,8 +65,7 @@ class NoDelaySocketFactoryTest {
     @Test
     fun `playback clients and their copies use it`() {
         assertSame(PlaybackSocketFactory, PlayerPlaybackNetworking.playbackHttpClient.socketFactory)
-        assertSame(PlaybackSocketFactory, PlayerPlaybackNetworking.trustAllPlaybackHttpClient.socketFactory)
-        assertSame(PlaybackSocketFactory, PlayerPlaybackNetworking.createHttpClient(mapOf("Authorization" to "x")).socketFactory)
+        assertSame(PlaybackSocketFactory, PlayerPlaybackNetworking.createHttpClient().socketFactory)
         PlaybackSocketFactory.createSocket().use { assertTrue(it.tcpNoDelay) }
     }
 }

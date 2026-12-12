@@ -21,8 +21,6 @@ import javax.inject.Singleton
 @Singleton
 class SubtitleFileCache @Inject constructor(
     @ApplicationContext private val context: Context,
-    // Callers pass addon-provided subtitle URLs, so use the permissive addon client.
-    // Keep it that way: anything routed through here inherits permissive TLS.
     @param:Named("addonPermissive") private val okHttpClient: OkHttpClient
 ) {
     private val cacheDir: File
@@ -47,11 +45,11 @@ class SubtitleFileCache @Inject constructor(
                 if (localUri != null) {
                     input.copy(url = localUri.toString())
                 } else {
-                    Log.w(TAG, "Failed to download subtitle: ${input.name}")
+                    Log.w(TAG, "Failed to download subtitle")
                     null
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "Error caching subtitle: ${input.name}", e)
+                Log.w(TAG, "Error caching subtitle")
                 null
             }
         }
@@ -74,11 +72,11 @@ class SubtitleFileCache @Inject constructor(
         try {
             okHttpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
-                    Log.w(TAG, "HTTP ${response.code} downloading subtitle: ${input.url}")
+                    Log.w(TAG, "HTTP ${response.code} downloading subtitle")
                     return@withContext null
                 }
 
-                val bodyBytes = response.body?.bytes() ?: return@withContext null
+                val bodyBytes = response.body?.readSubtitleBytes() ?: return@withContext null
                 val normalizedText = SubtitleCharsetDetector.decode(bodyBytes, languageHint = input.lang)
                 val sanitizedText = com.kovelyx.tv.ui.screens.player.SubtitleMojibakeSanitizer.sanitize(normalizedText).toString()
                 file.writeText(sanitizedText, Charsets.UTF_8)
@@ -91,7 +89,7 @@ class SubtitleFileCache @Inject constructor(
                 file
             )
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to download subtitle file: ${input.url}", e)
+            Log.w(TAG, "Failed to download subtitle file")
             file.delete()
             null
         }

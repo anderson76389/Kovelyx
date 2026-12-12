@@ -444,7 +444,7 @@ object StreamsRepository {
                         type = type,
                         id = videoId,
                     )
-                    log.d { "Fetching streams from: $url" }
+
 
                     val displayName = addon.addonName
                     val group = runCatchingUnlessCancelled {
@@ -469,7 +469,7 @@ object StreamsRepository {
                             )
                         },
                         onFailure = { err ->
-                            log.w(err) { "Failed to fetch streams from ${displayName}" }
+                            log.w { "Stream request failed" }
                             AddonStreamGroup(
                                 addonName = displayName,
                                 addonId = addon.addonId,

@@ -30,7 +30,6 @@ private const val DEFAULT_USER_AGENT =
     "Mozilla/5.0 (Linux; Android 12; Android TV) AppleWebKit/537.36 " +
         "(KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36"
 private const val PREFERRED_SEPARATE_CLIENT = "visionos"
-private const val FALLBACK_API_KEY = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
 
 private val VIDEO_ID_REGEX = Regex("^[a-zA-Z0-9_-]{11}$")
 private val API_KEY_REGEX = Regex("\"INNERTUBE_API_KEY\":\"([^\"]+)\"")
@@ -209,7 +208,7 @@ class InAppYouTubeExtractor internal constructor(
 
     // --- Cached watch config (api key + visitor data) ---
     private data class CachedConfig(
-        val apiKey: String,
+        val apiKey: String?,
         val visitorData: String?,
         val fetchedAt: Long = System.currentTimeMillis(),
         val ttlMs: Long = CONFIG_TTL_MS
@@ -277,11 +276,11 @@ class InAppYouTubeExtractor internal constructor(
                     return@withLock stale
                 }
                 // The watch page can be replaced by a consent or bot-check page while the player
-                // API still answers, so continue with the fallback key. It is cached only briefly,
+                // API still answers, so try a request without a key. It is cached only briefly,
                 // so the watch page is tried again soon, but not on every extraction.
-                Log.w(TAG, "Watch page failed (${watchResponse.status}), using the fallback key")
+                Log.w(TAG, "Watch page failed (${watchResponse.status}), trying without a key")
                 val fallback = CachedConfig(
-                    apiKey = FALLBACK_API_KEY,
+                    apiKey = null,
                     visitorData = null,
                     ttlMs = FALLBACK_CONFIG_TTL_MS
                 )
@@ -290,10 +289,10 @@ class InAppYouTubeExtractor internal constructor(
             }
 
             val parsed = getWatchConfig(watchResponse.body)
-            val apiKey = parsed.apiKey ?: FALLBACK_API_KEY
             val newConfig = CachedConfig(
-                apiKey = apiKey,
-                visitorData = parsed.visitorData
+                apiKey = parsed.apiKey,
+                visitorData = parsed.visitorData,
+                ttlMs = if (parsed.apiKey == null) FALLBACK_CONFIG_TTL_MS else CONFIG_TTL_MS
             )
             cachedConfig.set(newConfig)
             Log.d(TAG, "Watch config cached (visitor=${!parsed.visitorData.isNullOrBlank()})")
@@ -339,12 +338,12 @@ class InAppYouTubeExtractor internal constructor(
             Log.w(
                 TAG,
                 "YouTube is rate limiting, skipping extraction for another " +
-                    "${rateLimitGate.remainingMs() / 1000}s: ${summarizeUrl(youtubeUrl)}"
+                    "${rateLimitGate.remainingMs() / 1000}s"
             )
             return@withContext null
         }
 
-        Log.d(TAG, "Starting Kotlin extraction for ${summarizeUrl(youtubeUrl)}")
+        Log.d(TAG, "Starting Kotlin extraction")
         var source: TrailerPlaybackSource? = null
         try {
             source = try {
@@ -357,26 +356,26 @@ class InAppYouTubeExtractor internal constructor(
             }
         } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
             // A timeout is a failed attempt, not a cancellation of the caller.
-            Log.w(TAG, "Kotlin extractor timed out for $youtubeUrl")
+            Log.w(TAG, "Kotlin extractor timed out")
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: RateLimitedException) {
             val cooldownMs = rateLimitGate.onRateLimited()
-            Log.w(TAG, "YouTube is rate limiting (${e.message}), pausing extraction for ${cooldownMs / 1000}s")
+            Log.w(TAG, "YouTube is rate limiting, pausing extraction for ${cooldownMs / 1000}s")
         } catch (e: StaleConfigException) {
-            Log.w(TAG, "Every client still asks to sign in with a fresh watch config for $youtubeUrl")
+            Log.w(TAG, "Every client still asks to sign in with a fresh watch config")
         } catch (error: Exception) {
-            Log.w(TAG, "Kotlin extractor failed for $youtubeUrl: ${error.message}")
+            Log.w(TAG, "Kotlin extractor failed")
         }
 
         if (source == null) {
-            Log.w(TAG, "Kotlin extraction returned no playable source for ${summarizeUrl(youtubeUrl)}")
+            Log.w(TAG, "Kotlin extraction returned no playable source")
         } else {
             rateLimitGate.onSuccess()
             Log.d(
                 TAG,
-                "Kotlin extraction success for ${summarizeUrl(youtubeUrl)} " +
-                    "(video=${summarizeUrl(source.videoUrl)}, audioPresent=${!source.audioUrl.isNullOrBlank()})"
+                "Kotlin extraction success " +
+                    "(audioPresent=${!source.audioUrl.isNullOrBlank()})"
             )
         }
 
@@ -402,7 +401,7 @@ class InAppYouTubeExtractor internal constructor(
 
         // Use cached config instead of fetching watch page every time
         val config = ensureWatchConfig(forceRefresh = forceRefreshConfig)
-        Log.d(TAG, "Using config: apiKey=${config.apiKey.take(10)}... visitor=${!config.visitorData.isNullOrBlank()}")
+        Log.d(TAG, "Using config: visitor=${!config.visitorData.isNullOrBlank()}")
 
         val streams = ClientStreams()
         val pendingClients = CLIENTS.iterator()
@@ -429,7 +428,7 @@ class InAppYouTubeExtractor internal constructor(
                         // "Sign in to confirm you're not a bot": YouTube is throttling this IP.
                         BOT_CHECK_REGEX.containsMatchIn(reason) -> {
                             botCheckCount++
-                            Log.w(TAG, "Client ${client.key}: bot check ($reason)")
+                            Log.w(TAG, "Client ${client.key}: bot check")
                         }
                         // Age-restricted: a property of the video, a fresh config won't help.
                         AGE_CHECK_REGEX.containsMatchIn(reason) ->
@@ -449,7 +448,7 @@ class InAppYouTubeExtractor internal constructor(
                 throw e
             } catch (error: Exception) {
                 if (BuildConfig.DEBUG) {
-                    Log.w(TAG, "Client ${client.key} failed: ${error.message}")
+                    Log.w(TAG, "Client ${client.key} failed")
                 }
             }
         }
@@ -632,7 +631,7 @@ class InAppYouTubeExtractor internal constructor(
                 }
             } catch (error: Exception) {
                 if (BuildConfig.DEBUG) {
-                    Log.w(TAG, "Manifest parse failed: ${error.message}")
+                    Log.w(TAG, "Manifest parse failed")
                 }
             }
         }
@@ -684,13 +683,14 @@ class InAppYouTubeExtractor internal constructor(
     }
 
     private fun fetchPlayerResponse(
-        apiKey: String,
+        apiKey: String?,
         videoId: String,
         client: YouTubeClient,
         visitorData: String?,
         cookieHeader: String?
     ): Map<*, *> {
-        val endpoint = "https://www.youtube.com/youtubei/v1/player?key=${Uri.encode(apiKey)}"
+        val endpoint = "https://www.youtube.com/youtubei/v1/player" +
+            (apiKey?.let { "?key=${Uri.encode(it)}" } ?: "")
 
         val headers = buildMap {
             putAll(DEFAULT_HEADERS)
@@ -1003,15 +1003,6 @@ class InAppYouTubeExtractor internal constructor(
         return runCatching {
             URL(URL(baseUrl), maybeRelative).toString()
         }.getOrElse { maybeRelative }
-    }
-
-    private fun summarizeUrl(url: String): String {
-        return runCatching {
-            val parsed = URL(url)
-            val host = parsed.host ?: "unknown-host"
-            val path = parsed.path ?: "/"
-            "$host$path"
-        }.getOrDefault(url.take(80))
     }
 
     private fun performRequest(
