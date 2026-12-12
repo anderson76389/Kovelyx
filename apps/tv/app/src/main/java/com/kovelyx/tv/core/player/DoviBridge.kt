@@ -86,11 +86,11 @@ object DoviBridge {
         }
 
         val bridgeVersion = runCatching { nativeGetBridgeVersion() }
-            .onFailure { Log.w(TAG, "probe version failed host=${streamUrl.safeHost()}") }
+            .onFailure { Log.w(TAG, "probe version failed") }
             .getOrNull()
 
         val ready = runCatching { nativeIsConversionPathReady() }
-            .onFailure { Log.w(TAG, "probe readiness failed host=${streamUrl.safeHost()}") }
+            .onFailure { Log.w(TAG, "probe readiness failed") }
             .getOrDefault(false)
 
         val selfTest = runStartupSelfTest(streamUrl)
@@ -171,7 +171,7 @@ object DoviBridge {
         cachedSelfTestResult = result
         Log.i(
             TAG,
-            "Self-test host=${streamUrl.safeHost()} passed=${result.passed} " +
+            "Self-test passed=${result.passed} " +
                 "reason=${result.reason} bytes=${result.inputBytes}->${result.outputBytes}"
         )
         return result
@@ -309,10 +309,6 @@ object DoviBridge {
             Log.w(TAG, "Failed to load native library $LIB_NAME")
             false
         }
-    }
-
-    private fun String.safeHost(): String {
-        return runCatching { android.net.Uri.parse(this).host ?: "unknown" }.getOrDefault("unknown")
     }
 
     @JvmStatic
