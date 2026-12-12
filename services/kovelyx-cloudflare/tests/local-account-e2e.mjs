@@ -625,8 +625,13 @@ try {
   // Site Ma-Collection VRAIMENT publié, transféré à un Worker D1 LOCAL jetable.
   // Aucune requête authentifiée vers les comptes Cloudflare de production.
   const siteRoot="https://anderson76389.github.io/Ma-Collection";
+  // Resolve the actual published asset version from the live HTML, not an old cached URL.
+  const liveIndex=await fetch(siteRoot+"/?qa="+randomUUID(),{cache:"no-store",signal:AbortSignal.timeout(20000)});
+  assert.equal(liveIndex.status,200);
+  const scriptPath=(await liveIndex.text()).match(/src="(kovelyx-cloud-push\.js\?v=[^"]+)"/)?.[1];
+  assert.ok(scriptPath,"La page publiée doit référencer le script Cloud versionné");
   const siteSources=await Promise.all([
-    fetch(siteRoot+"/kovelyx-cloud-push.js?v=1",{signal:AbortSignal.timeout(20000)}),
+    fetch(siteRoot+"/"+scriptPath,{cache:"no-store",signal:AbortSignal.timeout(20000)}),
     fetch(siteRoot+"/export/nuvio-collection-fr.json",{signal:AbortSignal.timeout(20000)})
   ]);
   for(const response of siteSources)assert.equal(response.status,200,
@@ -775,6 +780,15 @@ try {
     assert.ok(ids.has(liveCategory.folders[1].id),"Le nouveau dossier arrive sur chaque appareil");
     const layout=await readWebsiteSnapshot(token,"layout");
     assert.ok(layout.items.some(row=>row.is_collection===true && row.collection_id===liveCategory.id && row.enabled===true),"La disposition du profil doit être relue avec les trois sessions");
+  }
+  // Reorder already published folders, keeping unrelated profile data intact.
+  await publishWebsite([liveCategory.folders[1],liveCategory.folders[0]]);
+  for(const token of [tvToken,mobileToken,alice.token]) {
+    const remote=await readWebsiteSnapshot(token);
+    assert.deepEqual(remote.find(category=>category.id===liveCategory.id).folders.map(x=>x.id),
+      [liveCategory.folders[1].id,liveCategory.folders[0].id], "Le nouvel ordre du site doit remplacer l’ancien dans les trois sessions");
+    const untouched=await req("/v1/sync?profileId="+profileId+"&mode=collection-settings","GET",null,token);
+    assert.equal(untouched.status,200,"Le profil principal reste accessible et séparé");
   }
   assert.equal((await req("/v1/sync?profileId="+websiteProfileId,"GET",null,bob.token)).status,404,
     "Un autre utilisateur ne doit pas accéder aux catalogues publiés");

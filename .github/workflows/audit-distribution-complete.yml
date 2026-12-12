@@ -1,0 +1,66 @@
+name: Audit complet des quatre installateurs publiés
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/audit-distribution-complete.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [windows, linux, mobile, tv]
+    steps:
+      - name: Télécharger les octets de la Release stable et vérifier son empreinte
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLATFORM: ${{ matrix.platform }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq '.tagName')"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          case "$PLATFORM" in
+            windows) name="Kovelyx-Windows-Setup-$tag.exe";;
+            linux) name="Kovelyx-Linux-x86_64-$tag.AppImage";;
+            mobile) name="Kovelyx-Android-$tag.apk";;
+            tv) name="Kovelyx-TV-$tag-universal.apk";;
+          esac
+          mkdir -p /tmp/kv-audit
+          cd /tmp/kv-audit
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets > release.json
+          python3 - "$name" <<'PY'
+          import json,sys
+          r=json.load(open("release.json"))
+          assert not r["isDraft"] and not r["isPrerelease"]
+          assert len(r["assets"])==8, "Exactly 4 direct installers + 4 checksum files expected"
+          names={a["name"] for a in r["assets"]}
+          assert sys.argv[1] in names and sys.argv[1]+".sha256" in names
+          PY
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$name" --pattern "$name.sha256"
+          python3 - "$name" "$PLATFORM" <<'PY'
+          import hashlib,pathlib,re,sys,zipfile
+          name,platform=sys.argv[1:]
+          p=pathlib.Path(name)
+          assert p.stat().st_size>1_000_000
+          line=pathlib.Path(name+".sha256").read_text().strip()
+          match=re.fullmatch(r"([a-fA-F0-9]{64})\s+\*?(.+)",line)
+          assert match and match[2].removeprefix("./")==name
+          with p.open("rb") as f:
+              assert hashlib.file_digest(f,"sha256").hexdigest()==match[1].lower()
+          with p.open("rb") as f: header=f.read(4)
+          if platform=="windows": assert header.startswith(b"MZ")
+          elif platform=="linux": assert header==b"\x7fELF"
+          else:
+              with zipfile.ZipFile(p) as z:
+                  assert z.testzip() is None
+                  assert "AndroidManifest.xml" in z.namelist()
+                  assert any(n.startswith("classes") and n.endswith(".dex") for n in z.namelist())
+          print("PASS:",platform,name,p.stat().st_size,"bytes; SHA-256 confirmed")
+          PY
+          echo "Release $tag : $PLATFORM, fichier complet et SHA-256 vérifiés." >> "$GITHUB_STEP_SUMMARY"
