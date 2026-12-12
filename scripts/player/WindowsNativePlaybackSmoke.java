@@ -170,6 +170,7 @@ public final class WindowsNativePlaybackSmoke {
                             log.newLine();
                             log.flush();
                         }
+                        System.out.println("Episode " + episode + " before close: " + stats.invoke(bridge, handle));
                         type.getMethod("dispose", long.class).invoke(bridge, handle);
                         handle = 0;
                         Thread.sleep(1500);

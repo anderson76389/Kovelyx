@@ -36,6 +36,9 @@ import com.kovelyx.app.features.player.desktop.DesktopPlayerPictureInPicture
 import com.kovelyx.app.features.player.desktop.NativePlayerController
 import com.kovelyx.app.features.player.desktop.NativePlayerHost
 import com.kovelyx.app.features.player.desktop.desktopFullscreenChanges
+import com.kovelyx.app.core.ui.trimDesktopPostersForPlayback
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 
@@ -234,8 +237,19 @@ private fun NativePlayerSurface(
         controller.setResizeMode(resizeMode)
     }
 
+    // Avoid evicting posters for a quick preview, failed launch or source change.
+    LaunchedEffect(controller, sourceAvailable, sourceUrl, playWhenReady, playerControlsState.isPlaying) {
+        if (sourceAvailable && playWhenReady && playerControlsState.isPlaying) {
+            delay(10_000L)
+            withContext(Dispatchers.Default) { trimDesktopPostersForPlayback() }
+        }
+    }
+
     LaunchedEffect(controller, playerControlsState) {
         controller.updateControls(playerControlsState)
+    }
+
+    LaunchedEffect(controller, playerControlsState.pipWindowTitle) {
         DesktopPlayerPictureInPicture.setWindowTitle(playerControlsState.pipWindowTitle)
     }
 
@@ -246,6 +260,7 @@ private fun NativePlayerSurface(
     }
 
     LaunchedEffect(controller) {
+        if (DesktopHostOs.current != DesktopHostOs.MACOS) return@LaunchedEffect
         AppPresenceState.current.collect { snapshot ->
             val player = snapshot as? PresenceSnapshot.Player
             controller.setNowPlayingMetadata(player?.title, player?.episodeLabel, player?.posterUrl)
