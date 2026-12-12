@@ -1260,7 +1260,11 @@ compose.desktop {
             ?: System.getenv("NUVIO_DESKTOP_SMOKE_PLAYER_URL")
         // Let the Windows heap grow with the catalogue instead of sizing its
         // initial commitment as a fraction of all installed system RAM.
-        if (isWindowsHost) jvmArgs += "-Xms32m"
+        if (isWindowsHost) jvmArgs += listOf(
+            "-Xms16m",
+            "-XX:MinHeapFreeRatio=20",
+            "-XX:MaxHeapFreeRatio=40",
+        )
         jvmArgs += listOfNotNull(
             "-Dapple.awt.application.appearance=NSAppearanceNameDarkAqua",
             // Keep AWT from loading its own GTK (Swing L&F/file dialogs): the

@@ -1268,11 +1268,13 @@ public:
     }
 
     bool isLoading() {
-        bool paused = isPaused();
+        return loadingFromPlaybackState(isPaused(), doubleProperty("duration", 0.0), flagProperty("paused-for-cache", false));
+    }
+
+    bool loadingFromPlaybackState(bool paused, double duration, bool bufferingCache) {
         bool eofReached = isEnded();
         bool idle = flagProperty("core-idle", true);
-        bool bufferingCache = flagProperty("paused-for-cache", false);
-        bool fileReady = doubleProperty("duration", 0.0) > 0.0 || int64Property("track-list/count", 0) > 0;
+        bool fileReady = duration > 0.0 || int64Property("track-list/count", 0) > 0;
         return !fileReady || (idle && !paused && !eofReached) || bufferingCache;
     }
 
@@ -1848,7 +1850,9 @@ private:
                 setMpvOptionStringLocked("cscale", "spline36");
             }
             setMpvOptionStringLocked("demuxer-max-bytes", "150MiB");
-            setMpvOptionStringLocked("demuxer-max-back-bytes", "50MiB");
+            // Keep the full forward buffer for slow networks. Only shrink
+            // history, which mpv can refill on a longer backward seek.
+            setMpvOptionStringLocked("demuxer-max-back-bytes", "16MiB");
             setMpvOptionStringLocked("demuxer-seekable-cache", "yes");
             setMpvOptionStringLocked(
                 "stream-lavf-o",
@@ -2005,7 +2009,8 @@ private:
         double position = doubleProperty("time-pos", 0.0);
         double volumeLevel = volume();
         bool paused = isPaused();
-        bool loading = isLoading();
+        const bool cachePaused = flagProperty("paused-for-cache", false);
+        bool loading = loadingFromPlaybackState(paused, duration, cachePaused);
 
         std::ostringstream script;
         script << "window.playerUpdate({duration:" << duration
@@ -2013,7 +2018,7 @@ private:
                << ",volumeLevel:" << volumeLevel
                << ",paused:" << (paused ? "true" : "false")
                << ",loading:" << (loading ? "true" : "false");
-        if (!observingCacheWait) observeCacheWait(!paused && flagProperty("paused-for-cache", false));
+        if (!observingCacheWait) observeCacheWait(!paused && cachePaused);
         script << ",windowsDiagnostics:true";
         if (diagnosticsVisible) script << ",stats:" << playbackStatsJson();
         if (!observingTracks || tracksChanged.exchange(false)) {
