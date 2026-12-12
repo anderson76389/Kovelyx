@@ -109,7 +109,7 @@ class AddonRepositoryImpl(
             return
         }
         if (!authManager.isAuthenticated && CloudflareTvAccountClient.account == null) {
-            Log.d(TAG, "triggerRemoteSync: skipped (not authenticated, state=${authManager.authState.value})")
+            Log.d(TAG, "triggerRemoteSync: skipped (not authenticated)")
             return
         }
         Log.d(TAG, "triggerRemoteSync: scheduling push in 500ms")
@@ -117,7 +117,7 @@ class AddonRepositoryImpl(
         syncJob = syncScope.launch {
             delay(500)
             val result = addonSyncService.pushToRemote()
-            Log.d(TAG, "triggerRemoteSync: push result=${result.isSuccess} ${result.exceptionOrNull()?.message ?: ""}")
+            Log.d(TAG, "triggerRemoteSync: push result=${result.isSuccess}")
         }
     }
 
@@ -203,7 +203,7 @@ class AddonRepositoryImpl(
             bumpManifestCacheRevision()
             Log.d(TAG, "Loaded ${cached.size} cached manifests from disk")
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to load manifest cache from disk", e)
+            Log.w(TAG, "Failed to load manifest cache from disk")
         }
     }
 
@@ -214,7 +214,7 @@ class AddonRepositoryImpl(
                 val prefs = context.getSharedPreferences(MANIFEST_CACHE_PREFS, Context.MODE_PRIVATE)
                 prefs.edit().putString(MANIFEST_CACHE_KEY, gson.toJson(snapshot)).apply()
             } catch (e: Exception) {
-                Log.w(TAG, "Failed to persist manifest cache to disk", e)
+                Log.w(TAG, "Failed to persist manifest cache to disk")
             }
         }
     }
@@ -302,12 +302,12 @@ class AddonRepositoryImpl(
             is NetworkResult.Success -> {
                 val addon = result.data.toDomain(cleanBaseUrl)
                 if (putCachedManifestIfChanged(cleanBaseUrl, addon)) {
-                    Log.d(TAG, "Updated addon manifest cache url=$cleanBaseUrl version=${addon.version} configVersion=${addon.configVersion}")
+                    Log.d(TAG, "Updated addon manifest cache version=${addon.version} configVersion=${addon.configVersion}")
                 }
                 NetworkResult.Success(addon)
             }
             is NetworkResult.Error -> {
-                Log.w(TAG, "Failed to fetch addon manifest for url=$manifestUrl code=${result.code} message=${result.message}")
+                Log.w(TAG, "Failed to fetch addon manifest code=${result.code}")
                 result
             }
             NetworkResult.Loading -> NetworkResult.Loading

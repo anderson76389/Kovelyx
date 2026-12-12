@@ -216,7 +216,7 @@ object TraktAuthRepository : TrackingAuthProvider {
             )
         }.onFailure { error ->
             if (error is CancellationException) throw error
-            log.w { "Failed to fetch Trakt user settings: ${error.message}" }
+            log.w { "Failed to fetch Trakt user settings" }
         }.getOrNull() ?: return null
 
         val parsed = runCatching {
@@ -244,7 +244,7 @@ object TraktAuthRepository : TrackingAuthProvider {
 
         val parsedUrl = runCatching { Url(callbackUrl) }
             .onFailure {
-                log.w { "Invalid Trakt callback URL: ${it.message}" }
+                log.w { "Invalid Trakt callback URL" }
             }
             .getOrNull()
 
@@ -315,7 +315,7 @@ object TraktAuthRepository : TrackingAuthProvider {
             )
         }.onFailure { error ->
             if (error is CancellationException) throw error
-            log.w { "Failed to exchange Trakt auth code: ${error.message}" }
+            log.w { "Failed to exchange Trakt auth code" }
         }.getOrNull()
 
         if (response == null) {
@@ -374,7 +374,7 @@ object TraktAuthRepository : TrackingAuthProvider {
                 )
             }.onFailure { error ->
                 if (error is CancellationException) throw error
-                log.w { "Failed to revoke Trakt token: ${error.message}" }
+                log.w { "Failed to revoke Trakt token" }
             }
         }
 
@@ -417,7 +417,7 @@ object TraktAuthRepository : TrackingAuthProvider {
             )
         }.onFailure { error ->
             if (error is CancellationException) throw error
-            log.w { "Trakt token refresh transport failure: ${error.message}" }
+            log.w { "Trakt token refresh transport failure" }
         }.getOrNull() ?: return@withLock false
 
         if (ProfileRepository.activeProfileId != profileId || authState.refreshToken != refreshToken) {
@@ -475,7 +475,7 @@ object TraktAuthRepository : TrackingAuthProvider {
         } else {
             runCatching { json.decodeFromString<TraktAuthState>(payload) }
                 .getOrElse {
-                    log.w { "Failed to parse Trakt auth payload: ${it.message}" }
+                    log.w { "Failed to parse Trakt auth payload" }
                     TraktAuthState()
                 }
         }

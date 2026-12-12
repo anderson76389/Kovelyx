@@ -88,15 +88,14 @@ internal class PlayerPlaybackAnalyticsDiagnostics {
     private var totalBytesLoaded: Long = 0L
     private var lastLoad: PlaybackIssuePlaybackLoadInput? = null
     private var lastLoadError: PlaybackIssuePlaybackLoadErrorInput? = null
-    private var traceHost: String = "unknown"
     private var traceEngine: String = "unknown"
     private var launchStartedAtElapsedMs: Long? = null
     private var initializationStartedAtWallTimeMs: Long = 0L
     private var startPositionMs: Long? = null
     private var lastHealthSnapshotAtElapsedMs: Long = 0L
 
+    @Suppress("UNUSED_PARAMETER")
     fun setTraceContext(host: String?, engine: String?) {
-        traceHost = host?.takeIf { it.isNotBlank() } ?: "unknown"
         traceEngine = engine?.takeIf { it.isNotBlank() } ?: "unknown"
     }
 
@@ -620,7 +619,7 @@ internal class PlayerPlaybackAnalyticsDiagnostics {
             dataType = load.dataType,
             trackType = load.trackType,
             exceptionClass = error.javaClass.name,
-            message = error.message,
+            message = null,
             httpStatus = error.findHttpStatus(),
             wasCanceled = wasCanceled,
             bytesLoaded = load.bytesLoaded,
@@ -631,7 +630,6 @@ internal class PlayerPlaybackAnalyticsDiagnostics {
             eventTime = eventTime,
             details = loadDetails(load) + details(
                 "exception" to error.javaClass.name,
-                "message" to error.message,
                 "httpStatus" to error.findHttpStatus()?.toString(),
                 "wasCanceled" to wasCanceled.toString()
             )
@@ -647,7 +645,6 @@ internal class PlayerPlaybackAnalyticsDiagnostics {
                 "errorCodeName" to error.errorCodeName,
                 "exception" to error.javaClass.name,
                 "cause" to error.cause?.javaClass?.name,
-                "message" to error.message
             )
         )
     }
@@ -683,9 +680,6 @@ internal class PlayerPlaybackAnalyticsDiagnostics {
         val firstFrameElapsed = firstFrameElapsedMs
         val combinedRawEventLines = buildList {
             addAll(rawEventLines)
-            PlaybackConnectionEvents.resolvedHost()?.let {
-                add("resolved_serving_host host=$it")
-            }
             addAll(PlaybackConnectionEvents.recentEvents())
             addAll(LoggingDataSource.recentEvents())
         }
@@ -853,7 +847,7 @@ internal class PlayerPlaybackAnalyticsDiagnostics {
         bufferedPositionMs: Long?,
         details: Map<String, String>
     ): String =
-        "EXO_EVENT: name=$name elapsedMs=$elapsedMs host=$traceHost engine=$traceEngine " +
+        "EXO_EVENT: name=$name elapsedMs=$elapsedMs engine=$traceEngine " +
             "state=${playbackStateName ?: "n/a"} playWhenReady=${playWhenReady ?: false} " +
             "isPlaying=${isPlaying ?: false} isLoading=${isLoading ?: false} " +
             "speed=${playbackSpeed ?: -1f} pitch=${playbackPitch ?: -1f} " +
@@ -904,7 +898,7 @@ private fun String.rawPlaybackLine(): String =
 private fun LoadEventInfo.toPlaybackLoad(mediaLoadData: MediaLoadData): PlaybackIssuePlaybackLoadInput {
     val requestUri = uri
     return PlaybackIssuePlaybackLoadInput(
-        host = requestUri.host,
+        host = null,
         scheme = requestUri.scheme,
         dataType = mediaLoadData.dataType.dataTypeName(),
         trackType = mediaLoadData.trackType.trackTypeName(),
@@ -966,7 +960,6 @@ private fun Format.formatDetails(trackType: String?): Map<String, String> =
 
 private fun loadDetails(load: PlaybackIssuePlaybackLoadInput?): Map<String, String> =
     details(
-        "host" to load?.host,
         "dataType" to load?.dataType,
         "trackType" to load?.trackType,
         "method" to load?.httpMethod,

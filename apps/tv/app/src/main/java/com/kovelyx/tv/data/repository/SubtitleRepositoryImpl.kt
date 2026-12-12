@@ -53,7 +53,7 @@ class SubtitleRepositoryImpl @Inject constructor(
         val addons = try {
             addonRepository.getInstalledAddons().first().enabledAddons()
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to get installed addons", e)
+            Log.e(TAG, "Failed to get installed addons")
             return@withContext emptyList()
         }
 
@@ -88,7 +88,7 @@ class SubtitleRepositoryImpl @Inject constructor(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        Log.e(TAG, "Exception fetching subtitles from ${addon.name}", e)
+                        Log.e(TAG, "Exception fetching subtitles from ${addon.name}")
                         emptyList()
                     }
                     onProgress?.invoke(completedCount.incrementAndGet(), total, addon.displayName)
@@ -183,7 +183,7 @@ class SubtitleRepositoryImpl @Inject constructor(
             "$basePath/subtitles/$encodedType/$encodedActualId.json$baseQuery"
         }
         
-        Log.d(TAG, "Fetching subtitles from ${addon.name}: $subtitleUrl")
+        Log.d(TAG, "Fetching subtitles from ${addon.name}")
         
         return try {
             when (val result = safeApiCall(context) { api.getSubtitles(subtitleUrl) }) {
@@ -206,13 +206,13 @@ class SubtitleRepositoryImpl @Inject constructor(
                     subtitles
                 }
                 is NetworkResult.Error -> {
-                    Log.e(TAG, "Failed to fetch subtitles from ${addon.name}: code=${result.code} message=${result.message}")
+                    Log.e(TAG, "Failed to fetch subtitles from ${addon.name}: code=${result.code}")
                     emptyList()
                 }
                 NetworkResult.Loading -> emptyList()
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Exception fetching subtitles from ${addon.name}", e)
+            Log.e(TAG, "Exception fetching subtitles from ${addon.name}")
             emptyList()
         }
     }

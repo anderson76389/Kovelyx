@@ -280,7 +280,7 @@ internal class NativePlayerController(
         // Resolving the AWT peer must happen on the EDT; everything after it must not.
         val hostViewPtr = runCatching { resolveHostView() }
             .getOrElse { error ->
-                log.w(error) { "attach failed to resolve host source=${pending.sourceUrl.toPlaybackLogKey()}" }
+                log.w { "attach failed to resolve host source=${pending.sourceUrl.toPlaybackLogKey()}" }
                 if (!releaseRequested && pendingSource === pending) pending.onError(error.message)
                 return
             }
@@ -353,7 +353,7 @@ internal class NativePlayerController(
                         applyPendingSubtitleSettings()
                     }
                 }.onFailure { error ->
-                    log.w(error) { "attach failed source=${pending.sourceUrl.toPlaybackLogKey()}" }
+                    log.w { "attach failed source=${pending.sourceUrl.toPlaybackLogKey()}" }
                     SwingUtilities.invokeLater {
                         if (!releaseRequested && pendingSource === pending) pending.onError(error.message)
                     }
@@ -520,7 +520,7 @@ internal class NativePlayerController(
 
     private fun handlePlayerEvent(type: String, value: Double) {
         if (type.shouldLogNativeControlEvent()) {
-            log.d { "event received handle=$handle type=$type value=$value" }
+            log.d { "event received handle=$handle type=$type" }
         }
         when (type) {
             "cursorActivity" -> host.noteCursorActivity()
@@ -1121,11 +1121,11 @@ internal class NativePlayerController(
     }
 }
 
-private fun String.toPlaybackLogKey(): String {
-    val scheme = substringBefore(':', missingDelimiterValue = "unknown")
-        .takeIf { it.isNotBlank() }
-        ?: "unknown"
-    return "scheme=$scheme length=$length hash=${hashCode()}"
+private fun String.toPlaybackLogKey(): String = when {
+    startsWith("https://", ignoreCase = true) -> "https"
+    startsWith("http://", ignoreCase = true) -> "http"
+    startsWith("file:", ignoreCase = true) -> "file"
+    else -> "other"
 }
 
 private fun String.shouldLogNativeControlEvent(): Boolean {

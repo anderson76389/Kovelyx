@@ -1,5 +1,6 @@
 package com.kovelyx.tv.ui.screens.player
 
+import okhttp3.Request
 import okhttp3.Dns
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
@@ -50,6 +51,7 @@ class SubtitleCredentialScopeTest {
                 "http://video.example.com/v.mkv".toHttpUrl()
             )
         )
+        assertFalse(isInHeaderScope("https://video.example.com:8443/a.srt".toHttpUrl(), stream))
         // A sibling host under the same domain is outside.
         assertFalse(isInHeaderScope("https://subs.example.com/a.srt".toHttpUrl(), stream))
         assertFalse(isInHeaderScope("https://example.com/a.srt".toHttpUrl(), stream))
@@ -133,12 +135,6 @@ class SubtitleCredentialScopeTest {
         assertEquals(setOf("x-api-key"), request.tag(SubtitleOwnHeaders::class.java)?.names)
         assertTrue(request.tag(ForwardedStreamHeaders::class.java)?.names.orEmpty().none { it.lowercase() == "x-api-key" })
 
-        // The TLS retry drops both sets, but keeps cross-host headers.
-        val retry = request.withoutCredentialHeaders()
-        assertNull(retry.header("X-Api-Key"))
-        assertNull(retry.header("Authorization"))
-        assertEquals("https://subs.example/", retry.header("Referer"))
-        assertEquals("Player", retry.header("User-Agent"))
     }
 
     @Test
@@ -252,7 +248,7 @@ class SubtitleCredentialScopeTest {
     }
 
     @Test
-    fun `a redirect to a host failing hostname verification is retried without credentials`() {
+    fun `a redirect to a host failing hostname verification is rejected before the redirected request`() {
         val tls = testTls()
         // Cert only covers 127.0.0.1, so localhost fails verification. DNS is pinned to IPv4, otherwise
         // OkHttp reports the refused ::1 route instead.
@@ -274,28 +270,33 @@ class SubtitleCredentialScopeTest {
                 .retryOnConnectionFailure(false)
                 .sslSocketFactory(tls.socketFactory, tls.trustManager)
                 .build()
-            val permissive = subtitleUnvalidatedTlsHttpClient.newBuilder()
-                .dns(loopbackOnly)
-                .retryOnConnectionFailure(false)
-                .build()
+            val failure = runCatching { validated.newCall(request).execute().use { } }.exceptionOrNull()
+            assertTrue(failure is javax.net.ssl.SSLPeerUnverifiedException)
+            assertEquals(1, server.requestsTo("/redirect.srt").size)
+            assertTrue(server.requestsTo("/landed.srt").isEmpty())
+        }
+    }
 
-            executeSubtitleRequest(request, validated, permissive).use { assertEquals(200, it.code) }
-
-            // Validated attempt, with credentials.
-            val redirectHops = server.requestsTo("/redirect.srt")
-            assertEquals(2, redirectHops.size)
-            assertEquals("secret", redirectHops[0]["x-api-key"])
-            assertEquals("own", redirectHops[0]["x-subtitle-key"])
-            // Retry, without them.
-            assertNull(redirectHops[1]["x-api-key"])
-            assertNull(redirectHops[1]["cookie"])
-            assertNull(redirectHops[1]["x-subtitle-key"])
-            val landed = server.requestsTo("/landed.srt").single()
-            assertNull(landed["x-api-key"])
-            assertNull(landed["cookie"])
-            assertNull(landed["authorization"])
-            assertNull(landed["x-subtitle-key"])
-            assertEquals("https://addon.example/", landed["referer"])
+    @Test
+    fun `playback redirect to a different port strips caller credentials and retains range`() {
+        HeaderRecordingServer().use { origin ->
+            HeaderRecordingServer().use { target ->
+                origin.redirects["/start"] = "http://127.0.0.1:${target.port}/end"
+                val request = Request.Builder().url("http://127.0.0.1:${origin.port}/start")
+                    .header("Authorization", "Bearer test")
+                    .header("Cookie", "test=1")
+                    .header("X-Api-Key", "test")
+                    .header("Range", "bytes=0-10")
+                    .build()
+                PlayerPlaybackNetworking.createHttpClient().newCall(request).execute().use { assertEquals(200, it.code) }
+                assertEquals("Bearer test", origin.requestsTo("/start").single()["authorization"])
+                target.requestsTo("/end").single().let {
+                    assertNull(it["authorization"])
+                    assertNull(it["cookie"])
+                    assertNull(it["x-api-key"])
+                    assertEquals("bytes=0-10", it["range"])
+                }
+            }
         }
     }
 

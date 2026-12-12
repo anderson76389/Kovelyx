@@ -289,9 +289,9 @@ object MetaDetailsRepository {
 
         return try {
             TmdbSettingsRepository.ensureLoaded()
-            log.d { "Fetching meta from: $url" }
+
             val payload = fetchAddonResponseText(url)
-            log.d { "Raw payload length=${payload.length}, first 500 chars: ${payload.take(500)}" }
+
             val result = MetaDetailsParser.parse(payload)
             val tmdbEnriched = withTimeoutOrNull(TMDB_ENRICH_TIMEOUT_MS) {
                 TmdbMetadataService.enrichMeta(
@@ -312,15 +312,11 @@ object MetaDetailsRepository {
             } else {
                 tmdbEnriched
             }
-            log.d { "Parsed meta: type=${enriched.type}, name=${enriched.name}, videos=${enriched.videos.size}" }
-            if (enriched.videos.isNotEmpty()) {
-                val first = enriched.videos.first()
-                log.d { "First video: id=${first.id} title=${first.title} s=${first.season} e=${first.episode} embeddedStreams=${first.streams.size}" }
-            }
+
             enriched
         } catch (e: Throwable) {
             if (e is CancellationException) throw e
-            log.e(e) { "Failed to fetch/parse meta from $url (manifest=${manifest.transportUrl})" }
+            log.e { "Failed to fetch or parse metadata" }
             null
         }
     }
@@ -477,7 +473,7 @@ object MetaDetailsRepository {
                     fallbackItemType = fallbackItemType,
                 )
             }.onFailure { error ->
-                log.w { "Failed to load Simkl related titles for ${meta.id}: ${error.message}" }
+                log.w { "Failed to load Simkl related titles" }
             }.getOrDefault(emptyList())
 
             return meta.copy(
@@ -500,7 +496,7 @@ object MetaDetailsRepository {
                     fallbackItemType = fallbackItemType,
                 )
             }.onFailure { error ->
-                log.w { "Failed to load Trakt related titles for ${meta.id}: ${error.message}" }
+                log.w { "Failed to load Trakt related titles" }
             }.getOrDefault(emptyList())
 
             return meta.copy(

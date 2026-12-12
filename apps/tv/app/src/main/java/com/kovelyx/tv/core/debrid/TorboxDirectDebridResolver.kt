@@ -37,7 +37,7 @@ class TorboxDirectDebridResolver @Inject constructor(
         val authorization = "Bearer $apiKey"
 
         return try {
-            Log.d(TAG, "resolve: createTorrent hash=${resolve.infoHash?.take(12)}...")
+            Log.d(TAG, "resolve: createTorrent")
             val createStartMs = System.currentTimeMillis()
             val create = api.createTorrent(
                 authorization = authorization,
@@ -48,7 +48,7 @@ class TorboxDirectDebridResolver @Inject constructor(
             Log.d(TAG, "resolve: createTorrent done in ${System.currentTimeMillis() - createStartMs}ms code=${create.code()}")
             val torrentId = create.extractTorrentId() ?: return create.toFailureForCreate()
 
-            Log.d(TAG, "resolve: getTorrent id=$torrentId")
+            Log.d(TAG, "resolve: getTorrent")
             val getTorrentStartMs = System.currentTimeMillis()
             val torrent = api.getTorrent(
                 authorization = authorization,
@@ -62,7 +62,7 @@ class TorboxDirectDebridResolver @Inject constructor(
                 ?: return DirectDebridResolveResult.Stale
             val fileId = file.id ?: return DirectDebridResolveResult.Stale
 
-            Log.d(TAG, "resolve: requestDownloadLink torrentId=$torrentId fileId=$fileId")
+            Log.d(TAG, "resolve: requestDownloadLink")
             val linkStartMs = System.currentTimeMillis()
             val link = api.requestDownloadLink(
                 authorization = authorization,
@@ -85,7 +85,7 @@ class TorboxDirectDebridResolver @Inject constructor(
             )
         } catch (error: Exception) {
             if (error is CancellationException) throw error
-            Log.w(TAG, "resolve: failed with ${error::class.simpleName}: ${error.message}")
+            Log.w(TAG, "resolve: failed with ${error::class.simpleName}")
             DirectDebridResolveResult.Error
         }
     }

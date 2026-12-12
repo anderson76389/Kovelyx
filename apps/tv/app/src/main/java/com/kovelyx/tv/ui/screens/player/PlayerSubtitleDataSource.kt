@@ -12,6 +12,7 @@ import androidx.media3.datasource.TransferListener
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
+import com.kovelyx.tv.core.player.readSubtitleBytes
 import java.io.IOException
 
 /** An addon subtitle's original URL and own headers. */
@@ -62,13 +63,13 @@ internal class SubtitleRoutingDataSourceFactory(
     private val routes: Map<String, SubtitleRoute>
 ) : DataSource.Factory {
     override fun createDataSource(): DataSource = SubtitleRoutingDataSource(media, routes) { route, dataSpec ->
-        executeSubtitleRequest(subtitleRouteRequest(route, streamUrl, streamHeaders)).use { response ->
+        subtitleHttpClient.newCall(subtitleRouteRequest(route, streamUrl, streamHeaders)).execute().use { response ->
             if (!response.isSuccessful) {
                 throw HttpDataSource.InvalidResponseCodeException(
                     response.code, response.message, null, response.headers.toMultimap(), dataSpec, ByteArray(0)
                 )
             }
-            response.body?.bytes()?.takeIf { it.isNotEmpty() }
+            response.body?.readSubtitleBytes()?.takeIf { it.isNotEmpty() }
                 ?: throw IOException("Subtitle download returned no body")
         }
     }

@@ -82,7 +82,7 @@ object TraktCommentsRepository {
                 body = "",
             )
         } catch (e: Exception) {
-            log.e(e) { "Failed to load comments from $url" }
+            log.e { "Failed to load Trakt comments" }
             throw e
         }
 
@@ -187,7 +187,7 @@ object TraktCommentsRepository {
             val pathId = ids?.bestPathId() ?: return null
             ResolvedCommentsTarget(type, pathId)
         } catch (e: Exception) {
-            log.w(e) { "TMDB→Trakt lookup failed for tmdbId=$tmdbId" }
+            log.w { "TMDB to Trakt lookup failed" }
             null
         }
     }
