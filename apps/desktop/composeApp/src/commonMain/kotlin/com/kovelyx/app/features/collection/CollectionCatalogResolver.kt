@@ -19,13 +19,11 @@ internal fun List<ManagedAddon>.findCollectionCatalog(
         return ResolvedCollectionCatalog(addon = declaredAddon, catalog = declaredCatalog)
     }
 
-    val exact = activeAddons.firstNotNullOfOrNull { addon ->
-        val catalog = addon.manifest?.catalogs?.find {
-            it.id == source.catalogId && it.type == source.type
-        } ?: return@firstNotNullOfOrNull null
+    val exact = activeAddons.mapNotNull { addon ->
+        val catalog = addon.manifest?.catalogs?.findSourceCatalog(source) ?: return@mapNotNull null
         ResolvedCollectionCatalog(addon = addon, catalog = catalog)
     }
-    if (exact != null) return exact
+    if (exact.isNotEmpty()) return exact.singleOrNull()
     // AIO Metadata prefixes change between configured instances. Only an
     // unambiguous semantic catalog ID may reconnect an imported collection.
     val semantic = source.catalogId.aioMetadataCatalogKey() ?: return null
@@ -40,17 +38,18 @@ internal fun List<AvailableCatalog>.findAvailableCatalog(
     source: CollectionCatalogSource,
 ): AvailableCatalog? {
     val declaredCatalogs = filter { it.addonId == source.addonId }
-    return declaredCatalogs.findSourceCatalog(source)
-        ?: firstOrNull { it.catalogId == source.catalogId && it.type == source.type }
-        ?: source.catalogId.aioMetadataCatalogKey()?.let { semantic ->
-            filter { it.type == source.type && it.catalogId.aioMetadataCatalogKey() == semantic }.singleOrNull()
-        }
+    declaredCatalogs.findSourceCatalog(source)?.let { return it }
+    val exact = groupBy { it.addonId }.values.mapNotNull { it.findSourceCatalog(source) }
+    if (exact.isNotEmpty()) return exact.singleOrNull()
+    val semantic = source.catalogId.aioMetadataCatalogKey() ?: return null
+    return filter { it.type == source.type && it.catalogId.aioMetadataCatalogKey() == semantic }.singleOrNull()
 }
 
-internal fun String.aioMetadataCatalogKey(): String? =
+private val aioMetadataCatalogPattern =
     Regex("^aiometa-[A-Za-z0-9_-]+\\.(tmdb\\.(?:list\\.[0-9]+|discover\\.[A-Za-z0-9_-]+))$")
-        .matchEntire(this)?.groupValues?.get(1)
 
+internal fun String.aioMetadataCatalogKey(): String? =
+    aioMetadataCatalogPattern.matchEntire(substringBefore(","))?.groupValues?.get(1)
 
 private fun List<AddonCatalog>.findSourceCatalog(source: CollectionCatalogSource): AddonCatalog? =
     find { it.id == source.catalogId && it.type == source.type }
