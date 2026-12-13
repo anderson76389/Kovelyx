@@ -132,13 +132,13 @@ internal object PlayerSubtitleCueParser {
     private fun parseStartEndTimeMs(timingLine: String): Pair<Long, Long>? {
         val parts = timingLine.split("-->")
         if (parts.size != 2) return null
-        val startTimeMs = parseTimestampMs(parts[0].trim().substringBefore(' ')) ?: return null
-        val endTimeMs = parseTimestampMs(parts[1].trim().substringBefore(' ')) ?: return null
+        val startTimeMs = parseTimestampMs(parts[0].trim().takeWhile { !it.isWhitespace() }) ?: return null
+        val endTimeMs = parseTimestampMs(parts[1].trim().takeWhile { !it.isWhitespace() }) ?: return null
         return startTimeMs to endTimeMs
     }
 
     private fun parseStartTimeMs(timingLine: String): Long? {
-        val startToken = timingLine.substringBefore("-->").trim().substringBefore(' ')
+        val startToken = timingLine.substringBefore("-->").trim().takeWhile { !it.isWhitespace() }
         return parseTimestampMs(startToken)
     }
 

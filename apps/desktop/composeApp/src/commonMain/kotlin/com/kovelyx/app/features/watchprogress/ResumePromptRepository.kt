@@ -22,6 +22,7 @@ object ResumePromptRepository {
     }
 
     suspend fun consumeResumePrompt(): ContinueWatchingItem? {
+        val profile = ProfileRepository.activeProfileId
         val wasInPlayer = ResumePromptStorage.loadWasInPlayer()
         if (!wasInPlayer) return null
 
@@ -32,6 +33,7 @@ object ResumePromptRepository {
         if (videoId.isNullOrBlank()) return null
 
         WatchProgressRepository.ensureLoaded()
+        if (profile != ProfileRepository.activeProfileId) return null
         val entry = WatchProgressRepository.progressForVideo(videoId) ?: return null
 
         if (entry.isResumable) {
@@ -46,11 +48,13 @@ object ResumePromptRepository {
         ) ?: return null
 
         EpisodeShuffleRepository.ensureLoaded()
+        if (profile != ProfileRepository.activeProfileId) return null
         val settings = EpisodeShuffleRepository.uiState.value.settings(meta.id, meta.type)
         val nextEpisode = if (settings.enabled) {
             WatchedRepository.ensureLoaded()
+            if (profile != ProfileRepository.activeProfileId) return null
             EpisodeShuffleRepository.shuffle.select(
-                ProfileRepository.activeProfileId, meta.id, meta.videos, settings.includeWatched,
+                profile, meta.id, meta.videos, settings.includeWatched,
                 watchedShuffleEpisodes(meta.id, meta.type, meta.videos, WatchedRepository.uiState.value.watchedKeys),
                 shuffleEpisodeProgress(meta.id, WatchProgressRepository.uiState.value.entries),
                 ShuffleSurface.PLAYBACK, current = entry.seasonNumber!! to entry.episodeNumber!!,
@@ -60,7 +64,7 @@ object ResumePromptRepository {
             episodeNumber = entry.episodeNumber,
             todayIsoDate = CurrentDateProvider.todayIsoDate(),
         )
-        if (nextEpisode == null) return null
+        if (profile != ProfileRepository.activeProfileId || nextEpisode == null) return null
 
         return entry.toUpNextContinueWatchingItem(nextEpisode).let { item ->
             if (settings.enabled) item.copy(shufflePlayback = true, isReleaseAlert = false, isNewSeasonRelease = false)

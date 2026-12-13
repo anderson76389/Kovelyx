@@ -53,7 +53,7 @@ class KovelyxApplication : Application(), SingletonImageLoader.Factory, Configur
             .memoryCache {
                 MemoryCache.Builder().maxSizePercent(context, memoryFraction).build()
             }
-            .crossfade(true)
+            .crossfade(!lowRamDevice)
             .diskCachePolicy(CachePolicy.ENABLED)
             .memoryCachePolicy(CachePolicy.ENABLED)
             .components {

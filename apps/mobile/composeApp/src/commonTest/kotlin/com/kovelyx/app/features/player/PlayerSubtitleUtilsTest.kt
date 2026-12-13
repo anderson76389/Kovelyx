@@ -7,6 +7,15 @@ import kotlin.test.assertTrue
 class PlayerSubtitleUtilsTest {
 
     @Test
+    fun webVttWithTabBeforeSettingsKeepsFrenchCue() {
+        val text = "WEBVTT\n\n00:01.250 --> 00:04.500\talign:start\nOù êtes-vous ?\n"
+        val cue = PlayerSubtitleCueParser.parseFromText(text, "fr.vtt").single()
+        assertEquals(1250L, cue.startTimeMs)
+        assertEquals(4500L, cue.endTimeMs)
+        assertEquals("Où êtes-vous ?", cue.text)
+    }
+
+    @Test
     fun testParseFromTextSrtWithEndTimes() {
         val srtText = """
             1
