@@ -14,7 +14,7 @@ function corsHeaders(origin) {
     ? { "access-control-allow-origin": origin,
         "access-control-allow-headers": "content-type, authorization, if-match",
         "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-        "access-control-expose-headers": "set-auth-token, x-kovelyx-media-version",
+        "access-control-expose-headers": "set-auth-token, x-kovelyx-media-version, retry-after",
         "vary": "Origin" }
     : {};
 }
