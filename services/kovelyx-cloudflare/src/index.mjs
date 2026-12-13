@@ -306,23 +306,22 @@ async function productionReadiness(env) {
   if (!env.DB || !env.BETTER_AUTH_SECRET || env.BETTER_AUTH_SECRET.length < 32)
     return unavailable();
   try {
-    const tables = await env.DB.prepare(
-      "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('user','session','account','kv_profiles')"
+    // Un seul parcours du schéma, sans conserver un état de santé périmé.
+    const {results} = await env.DB.prepare(
+      `SELECT name,sql FROM sqlite_master WHERE
+       (type='table' AND name IN ('user','session','account','kv_profiles','kv_sync',
+       'kv_profile_media','kv_profile_media_chunks','kv_profile_media_uploads',
+       'kv_profile_media_upload_chunks','kv_profile_pins'))
+       OR (type='index' AND name='idx_kv_sync_cursor')`
     ).all();
-    const found = new Set((tables.results || []).map(row => row.name));
-    if (!["user","session","account","kv_profiles"].every(name => found.has(name)))
-      return unavailable();
-    const sync = await env.DB.prepare(
-      "SELECT sql FROM sqlite_master WHERE type='table' AND name='kv_sync'"
-    ).first();
-    if (typeof sync?.sql !== "string" || !sync.sql.includes("'watched_items'"))
-      return unavailable();
-    const media = await env.DB.prepare("SELECT name,sql FROM sqlite_master WHERE type='table' AND name IN ('kv_profile_media','kv_profile_media_chunks','kv_profile_media_uploads','kv_profile_media_upload_chunks')").all();
-    if ((media.results || []).length !== 4 || !media.results.some(row => row.name === "kv_profile_media" && row.sql?.includes("18000000")) || !media.results.some(row => row.name === "kv_profile_media_chunks" && row.sql?.includes("0 AND 34"))) return unavailable();
-    const pins=await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='kv_profile_pins'").first();
-    if(!pins)return unavailable();
-    const cursor = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_kv_sync_cursor'").first();
-    if (!cursor && /\bsync_seq\b/i.test(sync.sql)) return unavailable();
+    const schema = new Map(results.map(row => [row.name,row.sql]));
+    if (!["user","session","account","kv_profiles","kv_profile_media_uploads",
+          "kv_profile_media_upload_chunks","kv_profile_pins"].every(name=>schema.has(name)) ||
+        !schema.get("kv_sync")?.includes("'watched_items'") ||
+        !schema.get("kv_profile_media")?.includes("18000000") ||
+        !schema.get("kv_profile_media_chunks")?.includes("0 AND 34")) return unavailable();
+    const cursor = schema.has("idx_kv_sync_cursor");
+    if (!cursor && /\bsync_seq\b/i.test(schema.get("kv_sync"))) return unavailable();
     const owner=privateOwnerId(env);
     if(owner && !await env.DB.prepare('SELECT id FROM "user" WHERE id=?').bind(owner).first())
       return unavailable();
@@ -354,6 +353,19 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/health")
       return respond(jsonResponse({service:"Kovelyx Cloud",provider:env.KOVELYX_PROVIDER || "Cloudflare D1",status:"ok",version:"0.1.0"}));
+    // Ne jamais partager ce budget avec la synchronisation, les médias ou les profils.
+    const probe = url.pathname === "/ready" && request.method === "GET" ? "ready"
+      : url.pathname === "/api/auth/sign-in/email" && request.method === "POST" ? "login" : null;
+    const ip = request.headers.get("CF-Connecting-IP");
+    if (probe && ip && env.PUBLIC_PROBE_LIMIT) {
+      try {
+        const {success} = await env.PUBLIC_PROBE_LIMIT.limit({key:probe+":"+ip});
+        if (!success) return respond(jsonResponse({error:"Trop de demandes, réessayez dans une minute"},429,{"retry-after":"60"}));
+      } catch {
+        // Le limiteur Better Auth reste actif si le service de limitation est indisponible.
+        console.warn("Limiteur Cloudflare temporairement indisponible");
+      }
+    }
     if (url.pathname === "/ready" && request.method === "GET")
       return respond(await productionReadiness(env));
     if (!env.DB) return respond(jsonResponse({error:"D1 non configuré"},503));
