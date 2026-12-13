@@ -1,21 +1,22 @@
 package com.kovelyx.app.features.watchprogress
 
 import com.kovelyx.app.core.storage.DesktopStorage
+import com.kovelyx.app.core.storage.ProfileScopedKey
 
 internal actual object ResumePromptStorage {
     private val store = DesktopStorage.store("nuvio_resume_prompt")
 
     actual fun loadWasInPlayer(): Boolean =
-        store.getBoolean("was_in_player") ?: false
+        store.getBoolean(ProfileScopedKey.of("was_in_player")) ?: false
 
     actual fun saveWasInPlayer(value: Boolean) {
-        store.putBoolean("was_in_player", value)
+        store.putBoolean(ProfileScopedKey.of("was_in_player"), value)
     }
 
     actual fun loadLastPlayerVideoId(): String? =
-        store.getString("last_player_video_id")
+        store.getString(ProfileScopedKey.of("last_player_video_id"))
 
     actual fun saveLastPlayerVideoId(videoId: String?) {
-        store.putString("last_player_video_id", videoId?.takeIf { it.isNotBlank() })
+        store.putString(ProfileScopedKey.of("last_player_video_id"), videoId?.takeIf { it.isNotBlank() })
     }
 }

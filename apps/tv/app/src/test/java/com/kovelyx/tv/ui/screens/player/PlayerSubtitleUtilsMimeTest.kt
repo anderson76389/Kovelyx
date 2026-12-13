@@ -8,6 +8,15 @@ import org.junit.Test
 class PlayerSubtitleUtilsMimeTest {
 
     @Test
+    fun webVttWithTabBeforeSettingsKeepsFrenchCue() {
+        val text = "WEBVTT\n\n00:01.250 --> 00:04.500\talign:start\nOù êtes-vous ?\n"
+        val cue = PlayerSubtitleCueParser.parseFromText(text, "fr.vtt").single()
+        assertEquals(1250L, cue.startTimeMs)
+        assertEquals(4500L, cue.endTimeMs)
+        assertEquals("Où êtes-vous ?", cue.text)
+    }
+
+    @Test
     fun mimeTypeFromUrl_detectsCommonExtensions() {
         assertEquals(MimeTypes.APPLICATION_SUBRIP, PlayerSubtitleUtils.mimeTypeFromUrl("https://x/a.srt"))
         assertEquals(MimeTypes.TEXT_VTT, PlayerSubtitleUtils.mimeTypeFromUrl("https://x/a.vtt?token=1"))

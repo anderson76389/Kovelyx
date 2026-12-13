@@ -25,9 +25,13 @@ class CustomPosterFallbackInterceptor : Interceptor {
 
         if (result is ErrorResult) {
             val fallbackUrl = chain.request.memoryCacheKeyExtras[FALLBACK_URL_KEY]
-            if (!fallbackUrl.isNullOrBlank()) {
+            if (!fallbackUrl.isNullOrBlank() && fallbackUrl != chain.request.data.toString()) {
                 val fallbackRequest = chain.request.newBuilder()
                     .data(fallbackUrl)
+                    // Let Coil resolve the original URL from disk, even offline.
+                    // Never write the original under a custom poster cache key.
+                    .memoryCacheKey(null as String?)
+                    .diskCacheKey(null)
                     .memoryCacheKeyExtras(
                         chain.request.memoryCacheKeyExtras - FALLBACK_URL_KEY
                     )
