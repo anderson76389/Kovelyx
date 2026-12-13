@@ -9,3 +9,14 @@ binding = "DB"
 database_name = "kovelyx-accounts"
 database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
 migrations_dir = "migrations"
+
+# Compteurs indépendants par IP et usage, avant toute lecture D1.
+[[ratelimits]]
+name = "PUBLIC_PROBE_LIMIT"
+namespace_id = "7638911"
+simple = { limit = 30, period = 60 }
+
+[[previews.ratelimits]]
+name = "PUBLIC_PROBE_LIMIT"
+namespace_id = "7638912"
+simple = { limit = 30, period = 60 }
