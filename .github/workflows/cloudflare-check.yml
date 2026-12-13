@@ -103,7 +103,7 @@ jobs:
         run: node --check scripts/setup.mjs
       - name: Installer les dépendances Worker
         working-directory: services/kovelyx-cloudflare
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Contrôler les appels sécurisés et le contrat
         working-directory: services/kovelyx-cloudflare
         run: npm test
