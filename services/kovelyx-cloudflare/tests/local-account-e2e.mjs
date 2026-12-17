@@ -787,10 +787,17 @@ try {
     "Un autre utilisateur ne doit pas accéder aux catalogues publiés");
   const accessPath="/v1/catalogue-access?profileId="+websiteProfileId;
   assert.equal((await req(accessPath,"GET",null,tvToken)).data.present,false);
-  siteNodes.get("mc-tmdb-key").value=demoKey;
-  await siteNodes.get("mc-tmdb-share").handlers.click();
-  assert.match(siteNodes.get("mc-tmdb-result").textContent,/vérifié/);
-  assert.equal(siteNodes.get("mc-tmdb-key").value,"");
+  // Le site et les applications sont déployés indépendamment.
+  const share={profileId:websiteProfileId,consent:true,revision:0,tmdbKey:demoKey,traktClientId:""};
+  if(siteNodes.has("mc-tmdb-share")){
+    siteNodes.get("mc-tmdb-key").value=demoKey;
+    await siteNodes.get("mc-tmdb-share").handlers.click();
+    assert.match(siteNodes.get("mc-tmdb-result").textContent,/vérifié/);
+    assert.equal(siteNodes.get("mc-tmdb-key").value,"");
+  } else {
+    console.log("Site antérieur au partage TMDB : vérification directe du contrat Kovelyx.");
+    assert.equal((await req("/v1/catalogue-access","POST",share,alice.token)).status,200);
+  }
   for(const token of [alice.token,tvToken,mobileToken]){
     const access=await req(accessPath,"GET",null,token);
     assert.equal(access.status,200);
@@ -800,6 +807,18 @@ try {
     assert.ok(!JSON.stringify(delta.data).includes(demoKey));
   }
   assert.equal((await req(accessPath,"GET",null,bob.token)).status,404);
+  assert.equal((await req("/v1/catalogue-access","POST",share,tvToken)).status,409);
+  const updated={...share,revision:1,tmdbKey:randomUUID().replaceAll("-","")};
+  assert.equal((await req("/v1/catalogue-access","POST",updated,mobileToken)).status,200);
+  assert.equal((await req(accessPath,"GET",null,tvToken)).data.tmdbKey,updated.tmdbKey);
+  const revoke=revision=>req("/v1/catalogue-access","DELETE",{profileId:websiteProfileId,revision},alice.token);
+  assert.equal((await revoke(1)).status,409);
+  assert.equal((await revoke(2)).status,200);
+  for(const token of [tvToken,mobileToken,alice.token]){
+    const cleared=await req(accessPath,"GET",null,token);
+    assert.deepEqual(cleared.data,{schema:1,revision:3,present:false});
+  }
+  console.log("PASS: accès TMDB, trois sessions, conflit et révocation D1");
   assert.equal((await req("/v1/profiles?profileId="+websiteProfileId,"DELETE",{},alice.token)).status,200,
     "Profil de test isolé effacé de D1 locale uniquement");
   console.log("PASS: vrai JS GitHub Pages Ma-Collection et vrais catalogues FR -> Worker+D1 locaux -> trois sessions PC/Android/TV ; fusion sans perte, SHA-256, isolation");
