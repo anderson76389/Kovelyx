@@ -103,7 +103,7 @@ test("portable Better Auth and profile sync survive restart",{timeout:90000},asy
     assert.deepEqual(Buffer.from(await imageFromTv.arrayBuffer()),image,
       "Byte-identical profile image via a separate session");
     // Published catalogue snapshot may only become visible once all chunks exist.
-    const snapshot=JSON.stringify({list:["Film é","Série 🎬"]});
+    const snapshot=JSON.stringify([{id:"audit",title:"Films et séries 🎬",folders:[{id:"b",title:"Deux"},{id:"a",title:"Un"}]}]);
     const sha=createHash("sha256").update(snapshot).digest("hex");
     const chunk={profileId,category:"catalogues",itemKey:"snapshot:collections:"+sha+":000000",
       payload:{index:0,text:snapshot},revision:0,deleted:false};
@@ -120,6 +120,10 @@ test("portable Better Auth and profile sync survive restart",{timeout:90000},asy
       "&snapshotKind=collections&snapshotHash="+sha,"GET",null,tvToken);
     assert.equal(catalog.status,200);
     assert.equal(catalog.data.items[0].payload.text,snapshot);
+    const layoutText=JSON.stringify({items:[{key:"collection_audit",is_collection:true,collection_id:"audit",enabled:true,order:0}]});
+    const layoutSha=createHash("sha256").update(layoutText).digest("hex");
+    assert.equal((await call("/v1/catalogue-chunk","POST",{...chunk,itemKey:"snapshot:layout:"+layoutSha+":000000",payload:{index:0,text:layoutText}},token)).status,201);
+    assert.equal((await call("/v1/catalogue-manifest","POST",{profileId,kind:"layout",sha256:layoutSha,parts:1,utf8Bytes:Buffer.byteLength(layoutText),revision:0},token)).status,201);
     const foreignEmail="other-"+randomUUID()+"@example.test";
     assert.equal((await call("/api/auth/sign-up/email","POST",
       {email:foreignEmail,name:"Other",password},null)).status,200);
@@ -161,6 +165,16 @@ test("portable Better Auth and profile sync survive restart",{timeout:90000},asy
     assert.equal((await call("/v1/profiles","GET",null,tvToken)).data.profiles[0].id,profileId);
     assert.ok((await call("/v1/sync?profileId="+profileId,"GET",null,newToken))
       .data.items.some(r=>r.itemKey===record.itemKey));
-    console.log("PASS: owner-only deployment, new device sign-in, existing owner sessions and private profile data preserved; other account and registration refused");
+    for(const deviceToken of [token,tvToken,newToken]) {
+      const manifests=await call("/v1/sync?profileId="+profileId+"&mode=collection-settings","GET",null,deviceToken);
+      assert.deepEqual(manifests.data.items.map(x=>x.itemKey),["catalogue_collections","catalogue_layout"]);
+      for(const [kind,hash,text] of [["collections",sha,snapshot],["layout",layoutSha,layoutText]]) {
+        const loaded=await call("/v1/sync?profileId="+profileId+"&snapshotKind="+kind+"&snapshotHash="+hash,"GET",null,deviceToken);
+        assert.equal(loaded.status,200);
+        assert.equal(loaded.data.items[0].payload.text,text,"Les catalogues et la disposition survivent au verrouillage et au redémarrage");
+      }
+    }
+    assert.equal((await call("/v1/sync?profileId="+profileId+"&mode=collection-settings","GET",null,foreignToken)).status,401);
+    console.log("PASS: owner-only deployment, new device sign-in, existing owner sessions, catalogues and layout preserved; other account and registration refused");
   }finally{await stop();rmSync(dir,{recursive:true,force:true});}
 });

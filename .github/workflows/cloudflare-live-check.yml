@@ -1,6 +1,10 @@
 name: Vérifier le Worker Cloudflare Kovelyx déployé
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/cloudflare-live-check.yml'
   push:
     branches: [main]
     paths:
@@ -52,7 +56,11 @@ jobs:
           assert data.get('service') == 'Kovelyx Cloud', 'Mauvais service'
           assert data.get('status') == 'ok', 'Backend non prêt'
           assert data.get('schema') == '0004_profile_media_gifs', 'La migration historique D1 manque'
-          print('Production Cloudflare D1 : schéma des comptes et historique confirmé.')
+          assert data.get('ownerOnly') is True, 'Le mode propriétaire exclusif doit rester actif'
+          assert data.get('registrationOpen') is False, 'Les inscriptions doivent rester fermées'
+          for field in ('catalogueSnapshotSchema','collectionLayoutSchema','metadataLanguageSchema','profilePinSchema'):
+              assert data.get(field) == 1, 'Capacité de synchronisation absente : ' + field
+          print('Production Cloudflare D1 : schéma, compte privé et capacités de synchronisation confirmés.')
           PY
           echo '✅ Vérification lecture seule du schéma D1 0004 réussie. Les tests multi-appareils restent nécessaires.' >> "$GITHUB_STEP_SUMMARY"
       - name: Vérifier route Better Auth sans créer de compte
