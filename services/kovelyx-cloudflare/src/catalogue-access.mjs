@@ -98,5 +98,5 @@ export async function handleCatalogueAccess(request,env,user,url,readJson){
   // Le curseur de la migration 0006 ajoute une écriture via un trigger D1.
   // La clé primaire et la révision limitent la requête directe à une seule ligne.
   if(!(Number(result.meta?.changes)>0))return jsonResponse({error:'Configuration modifiée sur un autre appareil'},409);
-  return jsonResponse({schema:1,revision:revision+1,present:!deleted});
+  return jsonResponse({schema:1,revision:revision+1,present:!deleted,...(values?.tmdbLocked ? {tmdbLocked:true} : {})});
 }
