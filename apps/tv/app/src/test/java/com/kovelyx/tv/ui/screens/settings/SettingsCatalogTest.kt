@@ -6,6 +6,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsCatalogTest {
+    @Test
+    fun searchMatchesWordsRegardlessOfCaseAccentsAndOrder() {
+        assertTrue(matchesSetting("Lecteur · Sous-titres · Vidéo", "video SOUS titres"))
+        assertTrue(matchesSetting("Langue TMDB", "tmdb"))
+        assertFalse(matchesSetting("Profils", "audio"))
+    }
+
 
     @Test
     fun `primary profile in advanced debug build sees every category in group order`() {

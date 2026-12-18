@@ -692,6 +692,10 @@ private fun MobileSettingsScreen(
                         },
                         isTablet = false,
                         showSearchField = rootSearchVisible,
+                        onSearchTab = { active ->
+                            rootSearchVisible = active
+                            if (!active) settingsSearchQuery = ""
+                        },
                         animateSearchField = rootSearchRevealAnimating,
                         onQueryChange = { settingsSearchQuery = it },
                         onTargetClick = { openSearchTarget(it) },
@@ -1140,6 +1144,10 @@ private fun TabletSettingsScreen(
                             },
                             isTablet = true,
                             showSearchField = rootSearchVisible,
+                        onSearchTab = { active ->
+                            rootSearchVisible = active
+                            if (!active) settingsSearchQuery = ""
+                        },
                             animateSearchField = rootSearchRevealAnimating,
                             onQueryChange = { settingsSearchQuery = it },
                             onTargetClick = { openSearchTarget(it) },

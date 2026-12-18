@@ -411,9 +411,11 @@ fun SettingsScreen(
                 bottom = KovelyxTheme.spacing.xl
             )
     ) {
+        Column(Modifier.fillMaxSize()) {
+        var finderOpen by remember { mutableStateOf(false) }
+        SettingsFinderButton { finderOpen = true }
         SettingsWorkspaceSurface(
-            modifier = Modifier
-                .fillMaxSize()
+            modifier = Modifier.fillMaxWidth().weight(1f)
         ) {
 
             val onSectionClick: (SettingsSectionSpec) -> Unit = { section ->
@@ -435,6 +437,14 @@ fun SettingsScreen(
                     selectedCategory = section.category
                     pendingContentFocusCategory = section.category
                     pendingContentFocusRequestId += 1L
+                }
+            }
+
+            if (finderOpen) {
+                SettingsFinder(visibleSections, onDismiss = { finderOpen = false }) { section ->
+                    finderOpen = false
+                    railFocusCategoryName = section.category.name
+                    onSectionClick(section)
                 }
             }
 
@@ -802,6 +812,7 @@ fun SettingsScreen(
                 }
             }
             }
+        }
         }
     }
 }
