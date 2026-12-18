@@ -626,7 +626,7 @@ try {
   // Aucune requête authentifiée vers les comptes Cloudflare de production.
   const siteRoot="https://anderson76389.github.io/Ma-Collection";
   const siteSources=await Promise.all([
-    fetch(siteRoot+"/kovelyx-cloud-push.js?v=1",{signal:AbortSignal.timeout(20000)}),
+    fetch(siteRoot+"/kovelyx-cloud-push.js?v=14",{signal:AbortSignal.timeout(20000)}),
     fetch(siteRoot+"/export/nuvio-collection-fr.json",{signal:AbortSignal.timeout(20000)})
   ]);
   for(const response of siteSources)assert.equal(response.status,200,
@@ -708,11 +708,18 @@ try {
     MaCollectionKovelyx:{buildExport:async()=>""},
     confirm:()=>true
   };
-  const browserFetch=(url,options={})=>fetch(url,{
+  // Réponse TMDB simulée uniquement. Aucune clé réelle ni requête vers TMDB.
+  const demoKey=randomUUID().replaceAll("-","");
+  const browserFetch=(url,options={})=>{
+    if(url==="https://api.themoviedb.org/3/movie/550?api_key="+demoKey)
+      return Promise.resolve(Response.json({id:550}));
+    assert.ok(url.startsWith(base+"/"), "Seul le Worker local est autorisé");
+    return fetch(url,{
     ...options,headers:{...options.headers,Origin:origin},signal:AbortSignal.timeout(15000)
-  });
+    });
+  };
   vm.runInNewContext(livePushSource,{
-    window:websiteApp,document:fakeDocument,fetch:browserFetch,
+    window:websiteApp,document:fakeDocument,fetch:browserFetch,AbortSignal,
     TextEncoder,structuredClone,crypto:webcrypto,console
   },{timeout:3000,filename:"Ma-Collection-deployed/kovelyx-cloud-push.js"});
   const sitePush=websiteApp.MaCollectionCloudPush;
@@ -778,6 +785,40 @@ try {
   }
   assert.equal((await req("/v1/sync?profileId="+websiteProfileId,"GET",null,bob.token)).status,404,
     "Un autre utilisateur ne doit pas accéder aux catalogues publiés");
+  const accessPath="/v1/catalogue-access?profileId="+websiteProfileId;
+  assert.equal((await req(accessPath,"GET",null,tvToken)).data.present,false);
+  // Le site et les applications sont déployés indépendamment.
+  const share={profileId:websiteProfileId,consent:true,revision:0,tmdbKey:demoKey,traktClientId:""};
+  if(siteNodes.has("mc-tmdb-share")){
+    siteNodes.get("mc-tmdb-key").value=demoKey;
+    await siteNodes.get("mc-tmdb-share").handlers.click();
+    assert.match(siteNodes.get("mc-tmdb-result").textContent,/vérifié/);
+    assert.equal(siteNodes.get("mc-tmdb-key").value,"");
+  } else {
+    console.log("Site antérieur au partage TMDB : vérification directe du contrat Kovelyx.");
+    assert.equal((await req("/v1/catalogue-access","POST",share,alice.token)).status,200);
+  }
+  for(const token of [alice.token,tvToken,mobileToken]){
+    const access=await req(accessPath,"GET",null,token);
+    assert.equal(access.status,200);
+    assert.equal(access.data.tmdbKey,demoKey);
+    const delta=await req("/v1/sync?mode=delta&since=0&profileId="+websiteProfileId,"GET",null,token);
+    assert.ok(delta.data.items.some(r=>r.category==="profile_settings"&&r.itemKey==="catalogue_access_v1"));
+    assert.ok(!JSON.stringify(delta.data).includes(demoKey));
+  }
+  assert.equal((await req(accessPath,"GET",null,bob.token)).status,404);
+  assert.equal((await req("/v1/catalogue-access","POST",share,tvToken)).status,409);
+  const updated={...share,revision:1,tmdbKey:randomUUID().replaceAll("-","")};
+  assert.equal((await req("/v1/catalogue-access","POST",updated,mobileToken)).status,200);
+  assert.equal((await req(accessPath,"GET",null,tvToken)).data.tmdbKey,updated.tmdbKey);
+  const revoke=revision=>req("/v1/catalogue-access","DELETE",{profileId:websiteProfileId,revision},alice.token);
+  assert.equal((await revoke(1)).status,409);
+  assert.equal((await revoke(2)).status,200);
+  for(const token of [tvToken,mobileToken,alice.token]){
+    const cleared=await req(accessPath,"GET",null,token);
+    assert.deepEqual(cleared.data,{schema:1,revision:3,present:false});
+  }
+  console.log("PASS: accès TMDB, trois sessions, conflit et révocation D1");
   assert.equal((await req("/v1/profiles?profileId="+websiteProfileId,"DELETE",{},alice.token)).status,200,
     "Profil de test isolé effacé de D1 locale uniquement");
   console.log("PASS: vrai JS GitHub Pages Ma-Collection et vrais catalogues FR -> Worker+D1 locaux -> trois sessions PC/Android/TV ; fusion sans perte, SHA-256, isolation");

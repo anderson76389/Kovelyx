@@ -7,7 +7,11 @@ class MaCollectionArchiveTest {
     @Test fun archivedIdsAndPagination() {
         assertEquals(0, MaCollectionArchive.offset(8659010, 1))
         assertEquals(20, MaCollectionArchive.offset(8659010, 2))
-        assertNull(MaCollectionArchive.offset(8690687, 1))
+        assertEquals(0, MaCollectionArchive.offset(8690687, 1))
+        assertTrue(MaCollectionArchive.tryEmptyPage(8690687, 1))
+        assertFalse(MaCollectionArchive.tryEmptyPage(8690687, 2))
+        assertFalse(MaCollectionArchive.tryEmptyPage(44, 1))
+        assertNull(MaCollectionArchive.offset(8690688, 1))
         assertNull(MaCollectionArchive.offset(44, 1))
         assertNull(MaCollectionArchive.offset(8659010, Int.MAX_VALUE))
     }

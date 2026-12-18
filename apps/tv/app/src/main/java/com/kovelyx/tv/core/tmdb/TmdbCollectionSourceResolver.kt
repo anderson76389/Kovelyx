@@ -172,6 +172,9 @@ class TmdbCollectionSourceResolver @Inject constructor(
             null
         } ?: return resolveArchivedList(source, id, language, page)
             ?: error(string(R.string.tmdb_error_list_not_found))
+        if (body.items.isNullOrEmpty() && MaCollectionArchive.tryEmptyPage(id, page)) {
+            resolveArchivedList(source, id, language, page)?.let { return it }
+        }
         val items = body.items.orEmpty()
             .mapNotNull { it.toPreview() }
             .sortedFor(source.sortBy)

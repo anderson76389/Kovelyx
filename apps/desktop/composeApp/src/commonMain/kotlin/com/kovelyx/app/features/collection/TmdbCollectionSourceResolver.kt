@@ -216,6 +216,9 @@ object TmdbCollectionSourceResolver {
             query = mapOf("language" to language, "page" to page.toString()),
         )?.takeIf { it.items != null } ?: return resolveArchivedList(source, id, apiKey, language, page)
             ?: error(getString(Res.string.collections_tmdb_list_not_found))
+        if (body.items.isNullOrEmpty() && MaCollectionArchive.tryEmptyPage(id, page)) {
+            resolveArchivedList(source, id, apiKey, language, page)?.let { return it }
+        }
         val items = body.items.orEmpty()
             .mapNotNull { it.toPreview() }
             .sortedFor(source.sortBy)

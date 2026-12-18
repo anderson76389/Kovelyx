@@ -80,6 +80,8 @@ export async function handleCatalogueAccess(request,env,user,url,readJson){
       .bind(owner,profile,CATALOGUE_ACCESS_ITEM,payload,deleted?1:0,now).run()
     :await env.DB.prepare("UPDATE kv_sync SET payload=?,revision=revision+1,deleted=?,updated_at=? WHERE owner_id=? AND profile_id=? AND category='profile_settings' AND item_key=? AND revision=?")
       .bind(payload,deleted?1:0,now,owner,profile,CATALOGUE_ACCESS_ITEM,revision).run();
-  if(Number(result.meta?.changes||0)!==1)return jsonResponse({error:'Configuration modifiée sur un autre appareil'},409);
+  // Le curseur de la migration 0006 ajoute une écriture via un trigger D1.
+  // La clé primaire et la révision limitent la requête directe à une seule ligne.
+  if(!(Number(result.meta?.changes)>0))return jsonResponse({error:'Configuration modifiée sur un autre appareil'},409);
   return jsonResponse({schema:1,revision:revision+1,present:!deleted});
 }

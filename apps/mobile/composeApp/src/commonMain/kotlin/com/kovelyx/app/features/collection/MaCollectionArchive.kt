@@ -5,7 +5,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** Secours Ma-Collection : liste d'identifiants effectivement archivés au 02/12/2026.
+/** Secours Ma-Collection : liste d'identifiants effectivement archivés au 17/12/2026.
  * Aucun compte, clé TMDB ou profil transmis au Worker. Les titres restent lus via TMDB.
  * Les listes ordinaires et les références non archivées ne sont jamais redirigées.
  */
@@ -41,8 +41,11 @@ internal object MaCollectionArchive {
         8690658, 8690659, 8690660, 8690661, 8690662, 8690663, 8690664, 8690665, 8690666,
         8690667, 8690668, 8690669, 8690670, 8690671, 8690672, 8690673, 8690674, 8690675,
         8690676, 8690677, 8690678, 8690679, 8690680, 8690681, 8690682, 8690683, 8690684,
-        8690685, 8690686, 8690691, 8690692, 8690693, 8690694, 8690695, 8690696, 8690697,
+        8690685, 8690686, 8690687, 8690691, 8690692, 8690693, 8690694, 8690695, 8690696, 8690697,
     )
+    // Une page suivante vide marque la fin de la liste, jamais un retour au début.
+    fun tryEmptyPage(id: Int, page: Int): Boolean = page == 1 && id in knownIds
+
     fun offset(id: Int, page: Int): Int? =
         if (id in knownIds && page in 1..50001) (page - 1) * PAGE_SIZE else null
 
