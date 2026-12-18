@@ -626,7 +626,7 @@ try {
   // Aucune requête authentifiée vers les comptes Cloudflare de production.
   const siteRoot="https://anderson76389.github.io/Ma-Collection";
   const siteSources=await Promise.all([
-    fetch(siteRoot+"/kovelyx-cloud-push.js?v=14",{signal:AbortSignal.timeout(20000)}),
+    fetch(siteRoot+"/kovelyx-cloud-push.js?v=17",{signal:AbortSignal.timeout(20000)}),
     fetch(siteRoot+"/export/nuvio-collection-fr.json",{signal:AbortSignal.timeout(20000)})
   ]);
   for(const response of siteSources)assert.equal(response.status,200,
@@ -818,6 +818,26 @@ try {
     const cleared=await req(accessPath,"GET",null,token);
     assert.deepEqual(cleared.data,{schema:1,revision:3,present:false});
   }
+  // Lock only the test profile through the published UI, then simulate
+  // clients holding a current revision but attempting an ordinary overwrite.
+  siteNodes.get("mc-tmdb-key").value=demoKey;
+  await siteNodes.get("mc-tmdb-lock").handlers.click();
+  assert.match(siteNodes.get("mc-tmdb-result").textContent,/1\/1 profils verrouillés/);
+  assert.equal(siteNodes.get("mc-tmdb-key").value,"");
+  for(const token of [tvToken,mobileToken,alice.token]){
+    const lock=await req(accessPath,"GET",null,token);
+    assert.equal(lock.data.tmdbLocked,true);
+    assert.equal(lock.data.tmdbKey,demoKey);
+    assert.equal(lock.data.revision,4);
+    assert.equal((await req("/v1/catalogue-access","POST",{...updated,revision:4},token)).status,409);
+    const delta=await req("/v1/sync?mode=delta&since=0&profileId="+websiteProfileId,"GET",null,token);
+    assert.equal(delta.status,200);
+    assert.ok(!JSON.stringify(delta.data).includes(demoKey));
+  }
+  assert.equal((await req(accessPath,"GET",null,bob.token)).status,404);
+  assert.equal((await revoke(4)).status,200);
+  assert.equal((await req(accessPath,"GET",null,tvToken)).data.present,false);
+  console.log("PASS: verrouillage TMDB du site publié, trois sessions et révocation");
   console.log("PASS: accès TMDB, trois sessions, conflit et révocation D1");
   assert.equal((await req("/v1/profiles?profileId="+websiteProfileId,"DELETE",{},alice.token)).status,200,
     "Profil de test isolé effacé de D1 locale uniquement");
