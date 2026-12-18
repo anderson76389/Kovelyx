@@ -1,20 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="320dp" android:height="180dp"
-    android:viewportWidth="320" android:viewportHeight="180">
-    <path android:fillColor="#101024" android:pathData="M0,0 H320 V180 H0 Z"/>
-    <path android:fillColor="#271747" android:pathData="M153,0 L320,0 320,180 220,180 Z"/>
-    <path android:fillColor="#7C54DA" android:fillAlpha="0.12" android:pathData="M0,120 L320,25 V70 L0,165 Z"/>
-    <group android:translateX="8" android:translateY="31" android:scaleX="0.22" android:scaleY="0.22">
-      <path android:fillColor="#B778FF" android:pathData="M138,97 C117,97 104,112 104,135 V371 C104,392 117,409 139,416 L189,431 V126 C189,111 172,101 155,98 Z"/>
-      <path android:fillColor="#E5AEFF" android:pathData="M188,232 L339,109 C356,95 376,95 391,108 L411,125 C430,142 429,164 410,180 L242,308 L188,283 Z"/>
-      <path android:fillColor="#734BEC" android:pathData="M187,244 L411,344 C434,355 439,379 418,397 L399,414 C382,429 366,430 345,418 L188,334 Z"/>
-      <path android:fillColor="#F7D1FF" android:pathData="M187,218 L270,264 L188,322 Z"/>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp" android:height="180dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:pathData="M0 0H320V180H0Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="0" android:startY="180" android:endX="230.39999999999998" android:endY="0" android:startColor="#251354" android:endColor="#090A1B"/></aapt:attr></path>
+    <path android:pathData="M0 0H238Q128 8 0 124Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="0" android:startY="0" android:endX="119" android:endY="76" android:startColor="#38216D" android:endColor="#191234"/></aapt:attr></path>
+    <path android:pathData="M118 180Q248 173 320 65V180Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="209" android:startY="138" android:endX="318" android:endY="190" android:startColor="#16102E" android:endColor="#4A218B"/></aapt:attr></path>
+    <path android:pathData="M211 180Q295 157 320 124V180Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="332" android:startY="207" android:endX="262" android:endY="151" android:startColor="#6338BA" android:endColor="#2F1858"/></aapt:attr></path>
+    <group android:translateX="8" android:translateY="36" android:scaleX="1.06" android:scaleY="1.06">
+    <path android:pathData="M18 20Q18 12 26 14L38 18Q41 19 41 24V83Q41 90 34 88L23 85Q18 84 18 78Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="18" android:startY="14" android:endX="39" android:endY="89" android:startColor="#F3BFFF" android:endColor="#7441F9"/></aapt:attr></path>
+    <path android:pathData="M41 43L80 15Q85 12 89 17L94 24Q97 29 92 33L53 60L41 58Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="41" android:startY="49" android:endX="89" android:endY="18" android:startColor="#A886FF" android:endColor="#F9CAFF"/></aapt:attr></path>
+    <path android:pathData="M41 43L93 70Q98 73 95 78L88 87Q85 91 79 88L41 65Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="45" android:startY="46" android:endX="87" android:endY="89" android:startColor="#B25AFF" android:endColor="#5A38EC"/></aapt:attr></path>
+    <path android:pathData="M41 43L61 53.3L41 65Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="41" android:startY="43" android:endX="59" android:endY="57" android:startColor="#FFFFFF" android:endColor="#E7DBFF"/></aapt:attr></path>
     </group>
-    <!-- Outlined lettering stays sharp on launchers at every density. -->
-    <group android:translateX="114" android:translateY="76">
-        <path android:fillColor="#F5F3FF" android:pathData="M0,0h5v11l10,-11h7L10,13l13,15h-7L5,15v13H0z M26,6l6,-6h10l6,6v16l-6,6H32l-6,-6z M32,8v12l3,3h4l3,-3V8l-3,-3h-4z" android:fillType="evenOdd"/>
-        <path android:fillColor="#F5F3FF" android:pathData="M51,0h6l6,21l7,-21h6l-10,28h-6z M80,0h19v5H86v6h12v5H86v7h13v5H80z"/>
-        <path android:fillColor="#D3AEFF" android:pathData="M104,0h6v23h13v5h-19z M122,0h7l6,10l6,-10h7l-10,16v12h-6V16z M149,0h7l7,10l7,-10h7l-10,14l10,14h-7l-7,-10l-7,10h-7l10,-14z"/>
+    <group android:translateX="119">
+    <path android:fillColor="#FCFAFF" android:pathData="M3.21 103.0V70.02H8.72V85.32L21.89 70.02H28.67L14.5 86.19L29.63 103.0H22.63L8.72 87.61V103.0ZM43.21 103.69Q39.5 103.69 36.73 102.02Q33.96 100.34 32.44 97.4Q30.91 94.46 30.91 90.63Q30.91 86.74 32.47 83.81Q34.03 80.88 36.8 79.23Q39.57 77.58 43.21 77.58Q46.94 77.58 49.72 79.25Q52.49 80.92 54.02 83.87Q55.55 86.81 55.55 90.63Q55.55 94.48 54.01 97.42Q52.46 100.37 49.69 102.03Q46.92 103.69 43.21 103.69ZM43.21 98.51Q46.51 98.51 48.11 96.31Q49.72 94.11 49.72 90.63Q49.72 87.04 48.09 84.9Q46.46 82.76 43.21 82.76Q40.99 82.76 39.56 83.75Q38.13 84.75 37.44 86.52Q36.75 88.3 36.75 90.63Q36.75 94.23 38.39 96.37Q40.03 98.51 43.21 98.51ZM66.73 103.0 57.75 78.27H63.27L69.5 96.2L75.71 78.27H81.25L72.27 103.0ZM96.06 103.69Q92.31 103.69 89.47 102.06Q86.63 100.44 85.04 97.55Q83.45 94.66 83.45 90.91Q83.45 86.86 85.0 83.87Q86.56 80.88 89.33 79.23Q92.1 77.58 95.74 77.58Q99.59 77.58 102.28 79.38Q104.97 81.18 106.28 84.45Q107.58 87.73 107.26 92.17H101.79V90.15Q101.77 86.12 100.37 84.27Q98.97 82.41 95.97 82.41Q92.58 82.41 90.93 84.51Q89.29 86.6 89.29 90.63Q89.29 94.39 90.93 96.45Q92.58 98.51 95.74 98.51Q97.78 98.51 99.26 97.61Q100.74 96.7 101.54 94.98L106.99 96.63Q105.57 99.98 102.6 101.83Q99.64 103.69 96.06 103.69ZM87.55 92.17V88.0H104.56V92.17ZM112.3 103.0V69.34H117.82V103.0ZM127.39 113.99 132.15 100.92 132.25 104.76 121.46 78.27H127.21L134.86 97.87H133.39L140.83 78.27H146.35L132.57 113.99ZM147.67 103.0 156.71 90.5 147.85 78.27H154.35L159.92 86.17L165.39 78.27H171.89L163.03 90.5L172.12 103.0H165.62L159.92 94.82L154.17 103.0Z"/>
     </group>
 </vector>

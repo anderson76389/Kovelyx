@@ -6,6 +6,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -1154,11 +1157,28 @@ internal fun LazyListScope.settingsSearchRootContent(
     entries: @Composable () -> List<SettingsSearchEntry>,
     isTablet: Boolean,
     showSearchField: Boolean,
+    onSearchTab: (Boolean) -> Unit,
     animateSearchField: Boolean,
     onQueryChange: (String) -> Unit,
     onTargetClick: (SettingsSearchTarget) -> Unit,
 ) {
-    if (showSearchField || query.isNotBlank()) {
+    val searching = showSearchField || query.isNotBlank()
+    item(key = "settings-search-tabs") {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FilterChip(
+                selected = !searching,
+                onClick = { onSearchTab(false) },
+                label = { Text(stringResource(Res.string.compose_nav_settings)) },
+            )
+            FilterChip(
+                selected = searching,
+                onClick = { onSearchTab(true) },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                label = { Text(stringResource(Res.string.compose_nav_search)) },
+            )
+        }
+    }
+    if (searching) {
         item(key = "settings-search-field") {
             SettingsSearchRevealItem(animate = animateSearchField) {
                 SettingsSearchField(
@@ -1307,20 +1327,34 @@ private fun SettingsSearchEmptyState(isTablet: Boolean) {
     }
 }
 
+private fun String.foldSettingText(): String = buildString {
+    for (c in this@foldSettingText.lowercase()) append(when (c) {
+        'é', 'è', 'ê', 'ë' -> 'e'
+        'à', 'â', 'ä' -> 'a'
+        'î', 'ï' -> 'i'
+        'ô', 'ö' -> 'o'
+        'ù', 'û', 'ü' -> 'u'
+        'ç' -> 'c'
+        '-', '’', '\'' -> ' '
+        else -> c
+    })
+}
+
 private fun settingsSearchResults(
     query: String,
     entries: List<SettingsSearchEntry>,
 ): List<SettingsSearchEntry> {
     val terms = query
         .trim()
-        .lowercase()
+        .foldSettingText()
         .split(Regex("\\s+"))
         .filter { it.isNotBlank() }
 
     if (terms.isEmpty()) return emptyList()
 
     return entries.filter { entry ->
-        terms.all { term -> entry.searchableText.contains(term) }
+        val searchable = entry.searchableText.foldSettingText()
+        terms.all { term -> searchable.contains(term) }
     }
 }
 
