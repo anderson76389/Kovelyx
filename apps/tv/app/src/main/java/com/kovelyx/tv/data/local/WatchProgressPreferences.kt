@@ -513,6 +513,24 @@ class WatchProgressPreferences @Inject constructor(
         return preservedLocalItems
     }
 
+    // Recheck local playback under the storage lock. A cloud tombstone applies
+    // only to its exact key, never to sibling episodes or the entire series.
+    suspend fun applyCloudHistory(
+        profileId: Int,
+        updates: Map<String, WatchProgress>,
+        removals: Map<String, Long>,
+        originallyPresent: Set<String>
+    ) {
+        if (updates.isEmpty() && removals.isEmpty()) return
+        storageMutex.withLock {
+            ensureStorageLocked(profileId)
+            val current = readBucketsLocked(profileId)
+            val local = mergeWatchProgressBuckets(current.recent, current.archive)
+            mergeCloudHistory(local, updates, removals, originallyPresent)
+            writeBucketsLocked(profileId, current, splitWatchProgressEntries(local))
+        }
+    }
+
     suspend fun applyRemoteChanges(
         upserts: Map<String, WatchProgress>,
         deletes: Collection<String>,
@@ -788,18 +806,6 @@ class WatchProgressPreferences @Inject constructor(
         }
     }
 
-    private fun mergeDisplayMetadata(remote: WatchProgress, existing: WatchProgress?): WatchProgress {
-        if (existing == null) return remote
-        return remote.copy(
-            name = existing.name.takeIf { it.isNotBlank() } ?: remote.name.takeIf { it.isNotBlank() } ?: existing.name,
-            poster = existing.poster ?: remote.poster,
-            backdrop = existing.backdrop ?: remote.backdrop,
-            logo = existing.logo ?: remote.logo,
-            episodeTitle = existing.episodeTitle ?: remote.episodeTitle,
-            addonBaseUrl = remote.addonBaseUrl ?: existing.addonBaseUrl
-        )
-    }
-
     private fun parseProgressMap(json: String): Map<String, WatchProgress> {
         return try {
             // Parse entry-by-entry so one malformed value doesn't wipe the entire map.
@@ -904,4 +910,34 @@ class WatchProgressPreferences @Inject constructor(
         return null
     }
 
+}
+
+internal fun mergeCloudHistory(
+    local: MutableMap<String, WatchProgress>,
+    updates: Map<String, WatchProgress>,
+    removals: Map<String, Long>,
+    originallyPresent: Set<String>
+) {
+    removals.forEach { (key, time) ->
+        val entry = local[key] ?: return@forEach
+        if (time > 0L && entry.lastWatched <= time) local.remove(key)
+    }
+    updates.forEach { (key, remote) ->
+        val existing = local[key]
+        if (existing == null && key in originallyPresent) return@forEach
+        if (existing == null || remote.lastWatched > existing.lastWatched)
+            local[key] = mergeDisplayMetadata(remote, existing)
+    }
+}
+
+private fun mergeDisplayMetadata(remote: WatchProgress, existing: WatchProgress?): WatchProgress {
+    if (existing == null) return remote
+    return remote.copy(
+        name = existing.name.takeIf { it.isNotBlank() } ?: remote.name.takeIf { it.isNotBlank() } ?: existing.name,
+        poster = existing.poster ?: remote.poster,
+        backdrop = existing.backdrop ?: remote.backdrop,
+        logo = existing.logo ?: remote.logo,
+        episodeTitle = existing.episodeTitle ?: remote.episodeTitle,
+        addonBaseUrl = remote.addonBaseUrl ?: existing.addonBaseUrl
+    )
 }

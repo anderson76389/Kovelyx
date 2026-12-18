@@ -53,4 +53,17 @@ test('profile ownership, revision conflict, revocation and no plaintext in D1',a
   assert.equal((await req('DELETE',{profileId:profile,revision:0})).status,409);
   assert.equal((await req('DELETE',{profileId:profile,revision:1})).status,200);
   assert.deepEqual(await (await req('GET')).json(),{schema:1,revision:2,present:false});
+  assert.equal((await req('POST',{...input,revision:2,lockTmdb:true})).status,200);
+  assert(!row.payload.includes(values.tmdbKey));
+  assert.equal((await (await req('GET')).json()).tmdbLocked,true);
+  const rotate={...input,revision:3,tmdbKey:'f'.repeat(32)};
+  assert.equal((await req('POST',rotate)).status,409);
+  assert.equal((await req('POST',{...rotate,lockTmdb:false})).status,400);
+  assert.equal((await req('POST',{...rotate,lockTmdb:true},'other')).status,404);
+  assert.equal((await req('POST',{...input,revision:3,traktClientId:''})).status,200);
+  assert.equal((await (await req('GET')).json()).tmdbLocked,true);
+  assert.equal((await req('POST',{...rotate,revision:4,lockTmdb:true})).status,200);
+  assert.equal((await (await req('GET')).json()).tmdbKey,rotate.tmdbKey);
+  assert.equal((await req('DELETE',{profileId:profile,revision:5})).status,200);
+  assert.equal((await (await req('GET')).json()).present,false);
 });
