@@ -14,7 +14,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val TAG = "TmdbService"
-private val TMDB_API_KEY = BuildConfig.TMDB_API_KEY
+private val TMDB_API_KEY: String
+    get() = com.kovelyx.tv.core.sync.CloudflareTvCatalogueAccess.pinnedTmdbKey().ifBlank { BuildConfig.TMDB_API_KEY }
 
 /**
  * Service to handle TMDB ID conversions and lookups.
@@ -75,7 +76,7 @@ class TmdbService @Inject constructor(
             )
             
             if (!response.isSuccessful) {
-                Log.e(TAG, "TMDB API error: ${response.code()} - ${response.message()}")
+                Log.e(TAG, "TMDB API error: ${response.code()}")
                 requestDeferred.complete(null)
                 return@withContext null
             }
@@ -115,7 +116,7 @@ class TmdbService @Inject constructor(
             requestDeferred.cancel(e)
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Error looking up TMDB ID for $imdbId: ${e.message}", e)
+            Log.e(TAG, "Error looking up TMDB ID for $imdbId")
             requestDeferred.complete(null)
             null
         } finally {
@@ -156,7 +157,7 @@ class TmdbService @Inject constructor(
             }
             
             if (!response.isSuccessful) {
-                Log.e(TAG, "TMDB API error: ${response.code()} - ${response.message()}")
+                Log.e(TAG, "TMDB API error: ${response.code()}")
                 requestDeferred.complete(null)
                 return@withContext null
             }
@@ -189,7 +190,7 @@ class TmdbService @Inject constructor(
             requestDeferred.cancel(e)
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Error looking up IMDB ID for $tmdbId: ${e.message}", e)
+            Log.e(TAG, "Error looking up IMDB ID for $tmdbId")
             requestDeferred.complete(null)
             null
         } finally {

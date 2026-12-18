@@ -12,7 +12,7 @@ import kotlinx.serialization.json.*
 /** Only catalogue access, in memory, scoped to the verified account and active profile. */
 internal object CloudflareCatalogueAccess {
     internal class Target(val session: CloudflareAccountClient.Session, val profile: Int, val uuid: String)
-    private class Entry(val target: Target, val version: Int, val tmdb: String, val trakt: String)
+    private class Entry(val target: Target, val version: Int, val tmdb: String, val trakt: String, val locked: Boolean = false)
     private val lock = Mutex()
     private val state = MutableStateFlow<Entry?>(null)
     private val changes = MutableStateFlow(0)
@@ -32,6 +32,9 @@ internal object CloudflareCatalogueAccess {
         b != null && a.session == b.session && a.profile == b.profile && a.uuid == b.uuid
     private fun active(): Entry? = state.value?.takeIf { same(it.target, target()) }
     fun tmdbKey(): String = active()?.tmdb.orEmpty()
+    // Only first-party TMDB calls may use this override. Plugin runtimes keep
+    // using the separate local setting, never a private cloud credential.
+    fun pinnedTmdbKey(): String = active()?.takeIf { it.locked }?.tmdb.orEmpty()
     fun traktClientId(): String = active()?.trakt.orEmpty()
     fun isShared(): Boolean = active()?.let { it.tmdb.isNotBlank() || it.trakt.isNotBlank() } ?: false
 
@@ -39,7 +42,7 @@ internal object CloudflareCatalogueAccess {
         val old = state.value
         if (old == null && entry == null) return
         if (old != null && entry != null && same(old.target, entry.target) &&
-            old.version == entry.version && old.tmdb == entry.tmdb && old.trakt == entry.trakt) return
+            old.version == entry.version && old.tmdb == entry.tmdb && old.trakt == entry.trakt && old.locked == entry.locked) return
         state.value = entry
         changes.value += 1
     }
@@ -65,7 +68,7 @@ internal object CloudflareCatalogueAccess {
         val trakt = if (present) value["traktClientId"]?.jsonPrimitive?.content.orEmpty() else ""
         check((tmdb.isEmpty() || tmdb.matches(Regex("[a-fA-F0-9]{32}"))) &&
             (trakt.isEmpty() || trakt.matches(Regex("[a-fA-F0-9]{64}"))))
-        update(Entry(target, receivedVersion, tmdb, trakt))
+        update(Entry(target, receivedVersion, tmdb, trakt, value["tmdbLocked"]?.jsonPrimitive?.booleanOrNull == true))
     }
 
     suspend fun publish(expected: Target, tmdb: String, trakt: String) = lock.withLock {
@@ -76,7 +79,7 @@ internal object CloudflareCatalogueAccess {
         check(same(expected, target())) { "Profil modifié" }
         val result = CloudflareAccountClient.writeCatalogueAccess(expected.uuid, version, tmdb, trakt)
         check(same(expected, target())) { "Profil modifié" }
-        update(Entry(expected, result["revision"]?.jsonPrimitive?.intOrNull ?: error("Version absente"), tmdb, trakt))
+        update(Entry(expected, result["revision"]?.jsonPrimitive?.intOrNull ?: error("Version absente"), tmdb, trakt, result["tmdbLocked"]?.jsonPrimitive?.booleanOrNull == true))
         CloudflareDataSync.request(expected.profile)
     }
 

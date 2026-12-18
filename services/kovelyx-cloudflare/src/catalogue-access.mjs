@@ -8,7 +8,7 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8',{fatal:true});
 const hex32=/^[a-f0-9]{32}$/i;
 const hex64=/^[a-f0-9]{64}$/i;
-const fields=new Set(['profileId','consent','tmdbKey','traktClientId','revision']);
+const fields=new Set(['profileId','consent','tmdbKey','traktClientId','revision','lockTmdb']);
 function b64(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes)));}
 function unb64(value){return Uint8Array.from(atob(value),c=>c.charCodeAt(0));}
 function context(owner,profile){return encoder.encode(JSON.stringify(['kovelyx-catalogue-access-v1',owner,profile]));}
@@ -18,7 +18,8 @@ export function normalizeCatalogueAccess(body){
   const tmdbKey=typeof body.tmdbKey==='string'?body.tmdbKey.trim():'';
   const traktClientId=typeof body.traktClientId==='string'?body.traktClientId.trim():'';
   if((tmdbKey&&!hex32.test(tmdbKey))||(traktClientId&&!hex64.test(traktClientId))||(!tmdbKey&&!traktClientId))return null;
-  return {tmdbKey,traktClientId};
+  if ('lockTmdb' in body && (body.lockTmdb!==true || !tmdbKey)) return null;
+  return body.lockTmdb ? {tmdbKey,traktClientId,tmdbLocked:true} : {tmdbKey,traktClientId};
 }
 async function keyFor(secret,owner,profile){
   if(typeof secret!=='string'||secret.length<32)throw Error('catalogue access encryption unavailable');
@@ -40,7 +41,8 @@ export async function openCatalogueAccess(secret,owner,profile,envelope){
   const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(envelope.nonce),
     additionalData:context(owner,profile),tagLength:128},key,unb64(envelope.sealed));
   const values=JSON.parse(decoder.decode(bytes));
-  if(!values||Object.keys(values).length!==2||typeof values.tmdbKey!=='string'||typeof values.traktClientId!=='string'||
+  if(!values||Object.keys(values).length!==(values.tmdbLocked===true?3:2) ||
+     ('tmdbLocked' in values && (values.tmdbLocked!==true || !values.tmdbKey))||typeof values.tmdbKey!=='string'||typeof values.traktClientId!=='string'||
      (!values.tmdbKey&&!values.traktClientId)||(values.tmdbKey&&!hex32.test(values.tmdbKey))||
      (values.traktClientId&&!hex64.test(values.traktClientId)))throw Error('invalid catalogue values');
   return values;
@@ -72,6 +74,19 @@ export async function handleCatalogueAccess(request,env,user,url,readJson){
   if(deleted&&Object.keys(body).some(k=>!['profileId','revision'].includes(k)))return jsonResponse({error:'Données invalides'},400);
   const values=deleted?null:normalizeCatalogueAccess(body);
   if(!deleted&&!values)return jsonResponse({error:'Consentement et identifiants de catalogue valides requis'},400);
+  // A normal device sync must never rotate a pinned key, even if a stale
+  // client knows the current revision. Explicit revocation stays available.
+  if (!deleted && row && row.deleted!==1) {
+    let previous;
+    try {
+      previous=await openCatalogueAccess(env.BETTER_AUTH_SECRET,owner,profile,JSON.parse(row.payload));
+    } catch { return jsonResponse({error:'Révoquez l’accès illisible avant de le remplacer'},409); }
+    if (previous.tmdbLocked) {
+      if (values.tmdbKey!==previous.tmdbKey && !body.lockTmdb)
+        return jsonResponse({error:'Clé TMDB verrouillée pour ce profil'},409);
+      values.tmdbLocked=true;
+    }
+  }
   if(deleted&&(!row||row.deleted===1))return jsonResponse({schema:1,revision,present:false});
   const payload=JSON.stringify(deleted?{schema:1,removed:true}:await sealCatalogueAccess(env.BETTER_AUTH_SECRET,owner,profile,values));
   const now=Date.now();
@@ -83,5 +98,5 @@ export async function handleCatalogueAccess(request,env,user,url,readJson){
   // Le curseur de la migration 0006 ajoute une écriture via un trigger D1.
   // La clé primaire et la révision limitent la requête directe à une seule ligne.
   if(!(Number(result.meta?.changes)>0))return jsonResponse({error:'Configuration modifiée sur un autre appareil'},409);
-  return jsonResponse({schema:1,revision:revision+1,present:!deleted});
+  return jsonResponse({schema:1,revision:revision+1,present:!deleted,...(values?.tmdbLocked ? {tmdbLocked:true} : {})});
 }

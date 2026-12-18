@@ -40,7 +40,8 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
 private const val TAG = "TmdbMetadataService"
-private val TMDB_API_KEY = BuildConfig.TMDB_API_KEY
+private val TMDB_API_KEY: String
+    get() = com.kovelyx.tv.core.sync.CloudflareTvCatalogueAccess.pinnedTmdbKey().ifBlank { BuildConfig.TMDB_API_KEY }
 private const val TMDB_TRAILER_FALLBACK_LANGUAGE = "en-US"
 private const val TMDB_SEASON_REQUEST_CONCURRENCY = 4
 private val YOUTUBE_VIDEO_ID_REGEX = Regex("^[a-zA-Z0-9_-]{11}$")
@@ -205,7 +206,7 @@ class TmdbMetadataService(
                             }
                         }
                     }.getOrElse {
-                        Log.w(TAG, "Failed to fetch English credits fallback for $numericId: ${it.message}")
+                        Log.w(TAG, "Failed to fetch English credits fallback for $numericId")
                         emptyMap()
                     }
                 } else {
@@ -494,7 +495,7 @@ class TmdbMetadataService(
                 requestDeferred.cancel(e)
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to fetch TMDB enrichment: ${e.message}", e)
+                Log.e(TAG, "Failed to fetch TMDB enrichment")
                 requestDeferred.complete(null)
                 null
             } finally {
@@ -514,14 +515,14 @@ class TmdbMetadataService(
             "tv" -> runCatching {
                 tmdbApi.getTvVideos(tmdbId, TMDB_API_KEY, preferredLanguage).body()?.results.orEmpty()
             }.getOrElse {
-                Log.w(TAG, "Failed to fetch localized TV trailers for $tmdbId: ${it.message}")
+                Log.w(TAG, "Failed to fetch localized TV trailers for $tmdbId")
                 emptyList()
             }
 
             else -> runCatching {
                 tmdbApi.getMovieVideos(tmdbId, TMDB_API_KEY, preferredLanguage).body()?.results.orEmpty()
             }.getOrElse {
-                Log.w(TAG, "Failed to fetch localized movie trailers for $tmdbId: ${it.message}")
+                Log.w(TAG, "Failed to fetch localized movie trailers for $tmdbId")
                 emptyList()
             }
         }
@@ -537,7 +538,7 @@ class TmdbMetadataService(
                     tmdbApi.getTvVideos(tmdbId, TMDB_API_KEY, TMDB_TRAILER_FALLBACK_LANGUAGE)
                         .body()?.results.orEmpty()
                 }.getOrElse {
-                    Log.w(TAG, "Failed to fetch fallback TV trailers for $tmdbId: ${it.message}")
+                    Log.w(TAG, "Failed to fetch fallback TV trailers for $tmdbId")
                     emptyList()
                 }
 
@@ -545,7 +546,7 @@ class TmdbMetadataService(
                     tmdbApi.getMovieVideos(tmdbId, TMDB_API_KEY, TMDB_TRAILER_FALLBACK_LANGUAGE)
                         .body()?.results.orEmpty()
                 }.getOrElse {
-                    Log.w(TAG, "Failed to fetch fallback movie trailers for $tmdbId: ${it.message}")
+                    Log.w(TAG, "Failed to fetch fallback movie trailers for $tmdbId")
                     emptyList()
                 }
             }
@@ -624,7 +625,7 @@ class TmdbMetadataService(
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
-                                Log.w(TAG, "Failed to fetch TMDB season $season: ${e.message}")
+                                Log.w(TAG, "Failed to fetch TMDB season $season")
                                 emptyMap()
                             }
                         }
@@ -771,7 +772,7 @@ class TmdbMetadataService(
             moreLikeThisCache[cacheKey] = items
             items
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to fetch recommendations for $tmdbId: ${e.message}")
+            Log.w(TAG, "Failed to fetch recommendations for $tmdbId")
             emptyList()
         }
     }
@@ -872,7 +873,7 @@ class TmdbMetadataService(
             collectionCache[cacheKey] = collection
             collection
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to fetch collection for $collectionId: ${e.message}")
+            Log.w(TAG, "Failed to fetch collection for $collectionId")
             TmdbMovieCollection(name = null, items = emptyList())
         }
     }
@@ -991,7 +992,7 @@ class TmdbMetadataService(
                 }
             }
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to fetch ${entityKind.routeValue} header for $entityId: ${e.message}")
+            Log.w(TAG, "Failed to fetch ${entityKind.routeValue} header for $entityId")
             null
         } ?: fallbackName?.takeIf { it.isNotBlank() }?.let {
             TmdbEntityHeader(
@@ -1098,7 +1099,7 @@ class TmdbMetadataService(
         } catch (e: Exception) {
             Log.w(
                 TAG,
-                "Failed to fetch ${entityKind.routeValue} rail ${railType.value}/${mediaType.value} for $entityId: ${e.message}"
+                "Failed to fetch ${entityKind.routeValue} rail ${railType.value}/${mediaType.value} for $entityId"
             )
             TmdbEntityRailPageResult(items = emptyList(), hasMore = false)
         }
@@ -1402,7 +1403,7 @@ class TmdbMetadataService(
                 personCache[cacheKey] = detail
                 detail
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to fetch person detail: ${e.message}", e)
+                Log.e(TAG, "Failed to fetch person detail")
                 null
             }
         }

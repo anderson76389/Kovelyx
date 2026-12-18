@@ -16,7 +16,7 @@ object TmdbService {
     private val cacheMutex = Mutex()
 
     suspend fun ensureTmdbId(videoId: String, mediaType: String, fallbackImdbId: String? = null): String? {
-        val apiKey = TmdbSettingsRepository.effectiveApiKey()
+        val apiKey = com.kovelyx.app.core.cloud.CloudflareCatalogueAccess.pinnedTmdbKey().ifBlank { TmdbSettingsRepository.effectiveApiKey() }
 
         val normalized = videoId
             .removePrefix("tmdb:")
@@ -45,7 +45,7 @@ object TmdbService {
     }
 
     suspend fun tmdbToImdb(tmdbId: Int, mediaType: String): String? {
-        val apiKey = TmdbSettingsRepository.effectiveApiKey()
+        val apiKey = com.kovelyx.app.core.cloud.CloudflareCatalogueAccess.pinnedTmdbKey().ifBlank { TmdbSettingsRepository.effectiveApiKey() }
 
         val cacheKey = "$tmdbId:${normalizeMediaType(mediaType)}"
         cacheMutex.withLock {
@@ -106,7 +106,7 @@ object TmdbService {
         return runCatching {
             json.decodeFromString<T>(httpGetText(url))
         }.onFailure { error ->
-            log.w { "TMDB request failed for $endpoint: ${error.message}" }
+            log.w { "TMDB request failed for $endpoint" }
         }.getOrNull()
     }
 

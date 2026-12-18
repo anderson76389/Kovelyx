@@ -117,6 +117,23 @@ def main():
     for b in original:
         if b.get("name") not in ("KOVELYX_OWNER_USER_ID","KOVELYX_REGISTRATION_OPEN") and b.get("type") in ("plain_text","json","secret_text","d1"):
             require(after.get(b.get("name")) == b, "Un autre réglage du Worker a changé ; contrôler la production.")
+    # Confirm that authenticated clients can rely on the new lock before
+    # reporting success. This probe has no account data or credentials.
+    import time
+    url = os.environ["KOVELYX_CLOUDFLARE_URL"].rstrip("/") + "/ready"
+    for attempt in range(6):
+        try:
+            with urlopen(url, timeout=12) as response:
+                ready = json.load(response)
+            if (ready.get("service") == "Kovelyx Cloud" and ready.get("ownerOnly") is True
+                    and ready.get("tmdbLockSchema") == 1):
+                break
+        except (OSError, ValueError):
+            pass
+        if attempt < 5:
+            time.sleep(4)
+    else:
+        raise RuntimeError("Verrouillage TMDB non confirmé sur le Worker propriétaire.")
     print("Worker publié : compte propriétaire épinglé, inscriptions fermées, autres réglages préservés.", flush=True)
 
 if __name__ == "__main__":

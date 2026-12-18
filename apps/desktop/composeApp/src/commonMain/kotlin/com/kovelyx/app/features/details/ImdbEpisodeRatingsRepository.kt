@@ -98,7 +98,7 @@ object ImdbEpisodeRatingsRepository {
             toRatingsMap(SeriesGraphApi.getSeasonRatings(tmdbId), "SeriesGraph").forEach { (key, value) ->
                 if (key !in ratings) ratings[key] = value
             }
-            val apiKey = TmdbSettingsRepository.effectiveApiKey()
+            val apiKey = com.kovelyx.app.core.cloud.CloudflareCatalogueAccess.pinnedTmdbKey().ifBlank { TmdbSettingsRepository.effectiveApiKey() }
             if (apiKey.isNotBlank()) {
                 val missingSeasons = (expectedEpisodes - ratings.keys).map { it.first }.distinct().sorted()
                 for (season in missingSeasons) {

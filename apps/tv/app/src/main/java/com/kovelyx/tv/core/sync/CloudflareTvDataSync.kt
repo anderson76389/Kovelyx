@@ -362,6 +362,8 @@ class CloudflareTvDataSync @Inject constructor(
     private suspend fun syncProgress(profileId: Int, uuid: String, remote: Map<String, JSONObject>,
                                      deletedKeys: Set<String>) {
         val local = progress.getAllRawEntries(profileId)
+        val updates = mutableMapOf<String, WatchProgress>()
+        val removals = mutableMapOf<String, Long>()
         for ((key, record) in remote) {
             if (!key.startsWith("watch_progress|")) continue
             val localKey = key.removePrefix("watch_progress|")
@@ -369,7 +371,7 @@ class CloudflareTvDataSync @Inject constructor(
                 val existing = local[localKey]
                 if (existing != null &&
                     record.optLong("updatedAt", Long.MAX_VALUE) >= existing.lastWatched) {
-                    progress.removeProgress(existing.contentId, existing.season, existing.episode, profileId)
+                    removals[localKey] = record.optLong("updatedAt", 0L)
                 }
                 continue
             }
@@ -381,7 +383,9 @@ class CloudflareTvDataSync @Inject constructor(
             val lastUpdated = data.optLong("lastUpdatedEpochMs")
             val existing = local[localKey]
             if (existing != null && existing.lastWatched >= lastUpdated) continue
-            progress.saveProgress(WatchProgress(
+            val canonical = if (season != null && episode != null) "${contentId}_s${season}e${episode}" else contentId
+            if (canonical != localKey || lastUpdated <= 0L) continue
+            updates[localKey] = WatchProgress(
                 contentId = contentId,
                 contentType = data.optString("parentMetaType", "movie"),
                 name = data.optString("title"),
@@ -391,8 +395,9 @@ class CloudflareTvDataSync @Inject constructor(
                 position = data.optLong("lastPositionMs"),
                 duration = data.optLong("durationMs"),
                 lastWatched = lastUpdated
-            ), profileId)
+            )
         }
+        progress.applyCloudHistory(profileId, updates, removals, local.keys)
         val writes = mutableListOf<CloudflareTvAccountClient.SyncWrite>()
         for ((key, item) in local) {
             if (key in deletedKeys) continue

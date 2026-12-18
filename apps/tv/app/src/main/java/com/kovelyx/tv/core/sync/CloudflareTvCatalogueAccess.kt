@@ -12,7 +12,7 @@ import org.json.JSONObject
 internal object CloudflareTvCatalogueAccess {
     private class Entry(
         val account: CloudflareTvAccountClient.Account, val manager: ProfileManager,
-        val profile: Int, val uuid: String, val version: Int, val tmdb: String, val trakt: String
+        val profile: Int, val uuid: String, val version: Int, val tmdb: String, val trakt: String, val locked: Boolean = false
     )
     private val lock = Mutex()
     private val state = MutableStateFlow<Entry?>(null)
@@ -23,6 +23,7 @@ internal object CloudflareTvCatalogueAccess {
             manager.profiles.value.singleOrNull { it.cloudProfileId == uuid }?.id == profile
     private fun active(): Entry? = state.value?.takeIf { matches(it.account, it.manager, it.profile, it.uuid) }
     fun tmdbKey(): String = active()?.tmdb.orEmpty()
+    fun pinnedTmdbKey(): String = active()?.takeIf { it.locked }?.tmdb.orEmpty()
     fun traktClientId(): String = active()?.trakt.orEmpty()
 
     private fun update(entry: Entry?) {
@@ -48,6 +49,6 @@ internal object CloudflareTvCatalogueAccess {
         val trakt = if (present) value.optString("traktClientId") else ""
         check((tmdb.isEmpty() || tmdb.matches(Regex("[a-fA-F0-9]{32}"))) &&
             (trakt.isEmpty() || trakt.matches(Regex("[a-fA-F0-9]{64}"))))
-        update(Entry(account, manager, profile, uuid, value.getInt("revision"), tmdb, trakt))
+        update(Entry(account, manager, profile, uuid, value.getInt("revision"), tmdb, trakt, value.optBoolean("tmdbLocked")))
     }
 }
