@@ -1122,7 +1122,7 @@ internal fun LazyListScope.settingsSearchRootContent(
             FilterChip(
                 selected = !searching,
                 onClick = { onSearchTab(false) },
-                label = { Text(stringResource(Res.string.compose_nav_settings)) },
+                label = { Text(stringResource(Res.string.compose_settings_page_root)) },
             )
             FilterChip(
                 selected = searching,
