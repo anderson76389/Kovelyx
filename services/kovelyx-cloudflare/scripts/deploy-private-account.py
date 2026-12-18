@@ -32,6 +32,17 @@ def select_owner(rows, explicit="", previous=""):
             "Identité propriétaire invalide.")
     return owner
 
+def owner_ready(url):
+    # The public endpoint may deny the default urllib client. Identify this
+    # probe just like the control-plane client, without sending its credentials.
+    request = Request(url, headers={"User-Agent": "Kovelyx-private-owner",
+                                    "Accept": "application/json", "Cache-Control": "no-cache"})
+    with urlopen(request, timeout=12) as response:
+        ready = json.load(response)
+    return (isinstance(ready, dict) and ready.get("service") == "Kovelyx Cloud"
+            and ready.get("status") == "ok" and ready.get("ownerOnly") is True
+            and ready.get("registrationOpen") is False and ready.get("tmdbLockSchema") == 1)
+
 def main():
     account = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
     database = os.environ.get("KOVELYX_D1_DATABASE_ID", "").strip()
@@ -123,10 +134,7 @@ def main():
     url = os.environ["KOVELYX_CLOUDFLARE_URL"].rstrip("/") + "/ready"
     for attempt in range(6):
         try:
-            with urlopen(url, timeout=12) as response:
-                ready = json.load(response)
-            if (ready.get("service") == "Kovelyx Cloud" and ready.get("ownerOnly") is True
-                    and ready.get("tmdbLockSchema") == 1):
+            if owner_ready(url):
                 break
         except (OSError, ValueError):
             pass
