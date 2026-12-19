@@ -1,14 +1,19 @@
 # Kovelyx — recette finale de stabilisation
 
-> Version de référence au 14 novembre 2026 : **v1.1.1151**, commit
-> `d75c6ef122d72125c38ecd51ca44f76839591db3`.
-> Ne pas annoncer « 100 % sans bug », « à vie » ou « aucun appel externe » :
-> les tests automatisés et les preuves sur appareils réels sont distincts.
+## Référence du 19 décembre 2026
 
-## Ce qui a été vérifié automatiquement
+Les quatre applications de la [v1.1.1369](https://github.com/anderson76389/Kovelyx/releases/tag/v1.1.1369) proviennent du commit `f29da849528cc3fa89042822b8ff49d4c3722432`. Les preuves ci-dessous portent sur les essais automatisés.
 
-- La même révision produit Windows (EXE, MSI, ZIP), Linux x86_64 (AppImage,
-  DEB, RPM), Android mobile et Android TV ; SHA-256 attaché à chaque paquet.
+| Vérification | Résultat |
+| --- | --- |
+| [Tests Android](https://github.com/anderson76389/Kovelyx/actions/runs/50536094553) | Sur TV, 2 216 tests réussis, aucun échec et un test ignoré qui exige une URL vidéo externe. |
+| [Publication des quatre versions](https://github.com/anderson76389/Kovelyx/actions/runs/50536094554) | Signatures des APK identiques à celles de la v1.1.1368. Tailles et empreintes des fichiers vérifiées avant publication. |
+| [Android mobile](https://github.com/anderson76389/Kovelyx/actions/runs/50538031518) et [Google TV](https://github.com/anderson76389/Kovelyx/actions/runs/50538031529) | Installation et démarrage sur émulateur. Navigation à la télécommande sur TV. |
+| [Windows](https://github.com/anderson76389/Kovelyx/actions/runs/50536094599) et [Linux](https://github.com/anderson76389/Kovelyx/actions/runs/50536094589) | Compilation et tests de bureau réussis. |
+
+## Contrôles automatiques
+
+- Les téléchargements publics sont un EXE, une AppImage et deux APK distincts. Chaque fichier possède son empreinte SHA-256.
 - Le pipeline de publication vérifie le certificat des deux APK, le maintien de
   la signature par rapport à la Release stable précédente, et les jobs Windows,
   Linux, français et fonctionnels du même commit.
@@ -20,9 +25,9 @@
   **Une vraie restauration des comptes avec la clé privée reste à faire.**
 
 Le workflow `.github/workflows/stability-watchdog.yml` vérifie une fois par
-semaine, sans compilation ni accès aux comptes privés : 8 installateurs et 8
-empreintes, provenance du tag, archive native, dernier export chiffré D1,
-protection de `main`, anciennes PR, disponibilité et schéma `/ready`.
+semaine les 4 installateurs et leurs 4 fichiers de contrôle, la provenance
+du tag, l’archive native, le dernier export chiffré D1, la
+protection de `main`, les anciennes PR, la disponibilité et le schéma de `/ready`.
 Les avertissements (branche non protégée, PR anciennes) ne sont pas confondus
 avec un échec technique. Il n'efface ni base, ni Release, ni branche.
 
@@ -35,14 +40,23 @@ existante**, sans désinstaller l'application et sans effacer les données.
 | --- | --- |
 | HONOR Magic V6 / Android | Mise à jour par bannière sans réinstallation ; identité et connexion ; navigation et lecture ; lecteur externe ; favoris, bibliothèque, ajout/retrait et progression ; relance et permissions. |
 | Android TV / Google TV | Mise à jour en place ; démarrage et navigation télécommande/D-pad ; paramètres par couples, mode invité, profils, lecture et reprise ; suppression des addons ; sessions longues, sortie de veille. |
-| Windows | MSI/Setup ou installation portable, mise à jour et réouverture ; lecture/lecteur externe ; bibliothèque et profils ; absence de processus persistant non souhaité après fermeture. |
-| Linux x86_64 | Test d'AppImage, DEB et RPM **sur distributions adaptées** ; première exécution, lecture, liens, mise à jour et fermeture ; vérifier libmpv/WebKitGTK/codecs système. |
+| Windows | Installation par EXE, mise à jour et réouverture ; lecture/lecteur externe ; bibliothèque et profils ; absence de processus persistant non souhaité après fermeture. |
+| Linux x86_64 | Essai de l’AppImage publiée sur une distribution compatible ; première exécution, lecture, liens, mise à jour et fermeture ; vérifier libmpv/WebKitGTK/codecs système. |
 
 **Scénario commun** : ajouter une œuvre sur mobile, contrôler l'apparition sur
 Windows et TV, marquer comme vue, vérifier la progression, supprimer, fermer puis
 relancer les applications et confirmer l'état sur les trois appareils. Tester
 séparément l'import et le partage volontaire des extensions/catalogues selon le
 profil. Les catalogues externes peuvent dépendre de leurs fournisseurs.
+
+### Dernier essai commun avec Ma-Collection
+
+- [ ] Sur un profil de test, importer deux dossiers depuis le Studio et vérifier leur ordre sur PC, téléphone et TV. Confirmer que le deuxième profil reste inchangé.
+- [ ] Hors ligne, masquer un dossier sur le téléphone. Renommer ce dossier sur le PC connecté. Rétablir le réseau puis vérifier que les deux changements persistent après redémarrage.
+- [ ] Sur TV, sélectionner une fiche indisponible pendant la coupure. Rétablir la connexion, passer sur une autre fiche puis revenir. Le titre et ses informations doivent apparaître sans relancer l’application.
+- [ ] Contrôler la progression dans le [Studio](https://anderson76389.github.io/Ma-Collection/), télécharger l’historique puis se déconnecter. Le panneau doit se vider et désactiver l’export.
+
+Consigner la version, le modèle, le système et le résultat de chaque étape. Garder les exports de profils sur un support privé.
 
 **Mesures à relever avant/après 3 mises à jour** : taille réelle du stockage
 application + cache + téléchargements, RAM au repos/en lecture, CPU en lecture,
