@@ -2,6 +2,7 @@
 
 This test uses a disposable RSA certificate. It NEVER accesses production.
 """
+from contextlib import closing
 import hashlib
 import importlib.util
 import json
@@ -63,6 +64,25 @@ class PrivateBackupRehearsal(unittest.TestCase):
                 ("a", "p", "library", "movie:fixture",
                  '{"id":"fixture","type":"movie"}', 1)
             )
+            def sync(category, key, payload):
+                db.execute("INSERT INTO kv_sync(owner_id,profile_id,category,item_key,payload,updated_at) "
+                           "VALUES (?,?,?,?,?,?)", ("a", "p", category, key, json.dumps(payload), 2))
+
+            sync("watch_progress", "movie:fixture", {"lastPositionMs": 45000})
+            parts = ['[{"id":"c","title":"', 'Cinéma 🎬","folders":[]}]']
+            data = "".join(parts).encode()
+            fingerprint = hashlib.sha256(data).hexdigest()
+            for index, part in enumerate(parts):
+                sync("catalogues", f"snapshot:collections:{fingerprint}:{index:06d}",
+                     {"index": index, "text": part})
+            sync("preferences", "catalogue_collections", {"schema": 1, "parts": len(parts),
+                 "sha256": fingerprint, "utf8Bytes": len(data)})
+            image = b"GIF89a" + bytes(range(256)) * 2100
+            db.execute("INSERT INTO kv_profile_media VALUES (?,?,?,?,?,?,?)",
+                       ("a", "p", "avatar", hashlib.sha256(image).hexdigest(), "image/gif", len(image), 1))
+            for index, part in enumerate([image[:524288], image[524288:]]):
+                db.execute("INSERT INTO kv_profile_media_chunks VALUES (?,?,?,?,?)",
+                           ("a", "p", "avatar", index, part))
             plain.write_text("\n".join(db.iterdump()) + "\n", encoding="utf-8")
         encrypted = self.directory / "kovelyx-d1.sql.cms"
         subprocess.run([
@@ -85,6 +105,34 @@ class PrivateBackupRehearsal(unittest.TestCase):
         result = module.verify_artifact(self.directory, self.key, self.cert)
         self.assertTrue(result["restored"])
         self.assertGreaterEqual(result["tables_verified"], 12)
+
+        self.assertEqual(result["environment"], "in-memory-sqlite-only")
+        self.assertEqual(result["catalogues_checked"], 1)
+        self.assertEqual(result["media_checked"], 1)
+
+    def test_offline_portable_copy_is_opt_in_and_never_overwrites(self):
+        target = self.root / "portable.sqlite"
+        result = module.verify_artifact(self.directory, self.key, self.cert, portable_output=target)
+        self.assertEqual(result["environment"], "portable-sqlite")
+        with closing(sqlite3.connect(target)) as db:
+            progress = db.execute("SELECT payload FROM kv_sync WHERE category='watch_progress'").fetchone()
+            self.assertEqual(json.loads(progress[0])["lastPositionMs"], 45000)
+            self.assertEqual(db.execute("SELECT count(*) FROM kv_profile_media_chunks").fetchone()[0], 2)
+            self.assertEqual(db.execute("SELECT count(*) FROM kv_profile_pins").fetchone()[0], 1)
+            self.assertEqual(db.execute("SELECT count(*) FROM kv_sync WHERE category='catalogues'").fetchone()[0], 2)
+        before = sha(target)
+        with self.assertRaises(FileExistsError):
+            module.verify_artifact(self.directory, self.key, self.cert, portable_output=target)
+        self.assertEqual(sha(target), before)
+
+    def test_bad_inventory_never_creates_a_copy(self):
+        target = self.root / "absent.sqlite"
+        manifest = json.loads(self.manifest_file.read_text())
+        manifest["counts"]["verified_catalogues"] = 0
+        self.manifest_file.write_text(json.dumps(manifest))
+        with self.assertRaises(ValueError):
+            module.verify_artifact(self.directory, self.key, self.cert, portable_output=target)
+        self.assertFalse(target.exists())
 
     def test_corrupted_ciphertext_is_rejected(self):
         encrypted = self.directory / "kovelyx-d1.sql.cms"

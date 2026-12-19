@@ -33,3 +33,25 @@ test("profile scan handles equal keys across categories, exact boundaries and to
     }
   } finally { sqlite.close(); }
 });
+
+test("history pagination skips other profile settings and preserves original cursor indices", async () => {
+  const sqlite = new DatabaseSync(":memory:");
+  try {
+    sqlite.exec("CREATE TABLE kv_sync(owner_id,profile_id,category,item_key,payload,revision,deleted,updated_at,PRIMARY KEY(owner_id,profile_id,category,item_key))");
+    const insert = sqlite.prepare("INSERT INTO kv_sync VALUES('a','p',?,?, '{}', 3, 0, 0)");
+    for (const category of ["addons", "preferences", "library", "watch_progress", "watched_items", "profile_settings", "plugins", "favorites"]) {
+      for (let i=0; i<25; i++) insert.run(category, "title-" + i);
+    }
+    const db = createLocalD1(sqlite);
+    let cursor = "start";
+    for (const [category, prefix] of [["library","2-"], ["watch_progress","6-"], ["watched_items",null]]) {
+      const page = await readProfilePage(db, "a", "p", decodeProfileCursor(cursor), 25, true);
+      assert.equal(page.rows.length, 25);
+      assert.ok(page.rows.every(row => row.category === category));
+      cursor = page.nextCursor;
+      assert.equal(cursor?.slice(0,2) ?? null, prefix);
+    }
+    const full = await readProfilePage(db, "a", "p", decodeProfileCursor("start"), 25);
+    assert.ok(full.rows.every(row => row.category === "addons"));
+  } finally { sqlite.close(); }
+});

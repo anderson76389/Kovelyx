@@ -1479,11 +1479,15 @@ private suspend fun resolveHomeNextUpCandidate(
         contentId = contentId,
     )
     val resolvedWatchedItems = watchedItems
-    val resolvedWatchedKeys = resolvedWatchedItems.mapTo(linkedSetOf()) { item ->
-        watchedItemKey(item.type, item.id, item.season, item.episode)
-    }
-
     if (!providerOwnsCompletedHistory) {
+        val resolvedWatchedKeys = resolvedWatchedItems.mapTo(hashSetOf()) { item ->
+            watchedItemKey(item.type, item.id, item.season, item.episode)
+        }
+        // Index once for the whole series, including duplicate progress records.
+        val completedIds = resolvedProgressEntries.asSequence()
+            .filter { it.isEffectivelyCompleted }
+            .map { it.videoId }
+            .toHashSet()
         WatchedRepository.reconcileFullyWatchedSeriesState(
             meta = meta,
             todayIsoDate = todayIsoDate,
@@ -1491,10 +1495,7 @@ private suspend fun resolveHomeNextUpCandidate(
                 watchedItemKey(meta.type, meta.id, episode.season, episode.episode) in resolvedWatchedKeys
             },
             isEpisodeCompleted = { episode ->
-                val playbackId = meta.episodePlaybackId(episode)
-                resolvedProgressEntries.any { entry ->
-                    entry.videoId == playbackId && entry.isEffectivelyCompleted
-                }
+                meta.episodePlaybackId(episode) in completedIds
             },
         )
     }

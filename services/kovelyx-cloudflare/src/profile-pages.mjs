@@ -1,6 +1,8 @@
 const categories = ["addons", "favorites", "library", "plugins", "preferences",
   "profile_settings", "watch_progress", "watched_items"];
 
+const historyCategories = new Set(["library", "watch_progress", "watched_items"]);
+
 export function decodeProfileCursor(cursor) {
   if (cursor === "start") return {index: 0, key: ""};
   const match = /^([0-7])-((?:[0-9a-f]{2}){1,800})$/.exec(cursor);
@@ -15,9 +17,11 @@ export function decodeProfileCursor(cursor) {
 }
 
 // Equality on category lets SQLite seek directly in the existing composite primary key.
-export async function readProfilePage(db, owner, profile, cursor, limit) {
+export async function readProfilePage(db, owner, profile, cursor, limit, historyOnly = false) {
   const rows = [];
   for (let i = cursor.index; i < categories.length && rows.length <= limit; i++) {
+    // Keep absolute category indices so existing cursors and clients remain compatible.
+    if (historyOnly && !historyCategories.has(categories[i])) continue;
     const key = i === cursor.index ? cursor.key : "";
     const page = await db.prepare(
       "SELECT category,item_key AS itemKey,payload,revision,deleted,updated_at AS updatedAt " +

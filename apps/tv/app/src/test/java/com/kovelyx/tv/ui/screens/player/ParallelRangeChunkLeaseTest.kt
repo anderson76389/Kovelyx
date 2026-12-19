@@ -3,6 +3,7 @@ package com.kovelyx.tv.ui.screens.player
 import android.net.Uri
 import android.os.SystemClock
 import androidx.media3.common.C
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.upstream.Allocation
@@ -381,6 +382,42 @@ class ParallelRangeChunkLeaseTest {
         reader.close()
         assertEquals("first reader got bytes of another chunk, ${reader.stats()}", 0, reader.mismatches)
         assertEquals("second reader, ${cursor.stats()}", 0, cursor.mismatches)
+        assertAllMemoryReturned()
+    }
+
+    @Test
+    fun `aborted chunk returns its buffer even when the reader raises an error`() {
+        serve()
+        val reader = Reader(source())
+        holdChunkOne(reader)
+        val session = checkNotNull(field(reader.source, "session"))
+        val upstream = mockk<DataSource>(relaxed = true)
+        val failure = AssertionError("test read interrupted")
+        every { upstream.read(any<ByteArray>(), any(), any()) } throws failure
+        val index = 100L
+        val error = runCatching {
+            call(reader.source, "readIntoChunk", session, index, upstream,
+                CompletableFuture<Unit>(), CHUNK, true)
+        }.exceptionOrNull()
+        assertTrue(error?.cause === failure)
+        assertFalse((field(session, "inFlight") as Map<*, *>).containsKey(index))
+        reader.close()
+        assertAllMemoryReturned()
+    }
+
+    @Test
+    fun `prestart keeps the pending download without leaking an active reader`() {
+        serve()
+        val initial = activeSourceCount()
+        val factory = ParallelRangeDataSource.Factory(OkHttpDataSource.Factory(OkHttpClient()),
+            parallelConnections = 2, chunkSize = CHUNK, useNativeMemory = true)
+        factory.prestartChunk0(fileUri)
+        assertEquals(initial, activeSourceCount())
+        val pending = ParallelRangeDataSource::class.java.getDeclaredField("pendingChunkSession")
+            .apply { isAccessible = true }.get(null)
+        val futures = field(checkNotNull(pending), "futures") as Map<*, *>
+        (futures[0L] as CompletableFuture<*>).get(10, TimeUnit.SECONDS)
+        assertTrue(memory.allocated.get() > 0)
         assertAllMemoryReturned()
     }
 

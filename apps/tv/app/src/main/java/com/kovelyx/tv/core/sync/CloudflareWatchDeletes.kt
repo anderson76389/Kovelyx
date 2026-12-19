@@ -1,5 +1,7 @@
 package com.kovelyx.tv.core.sync
 
+import com.kovelyx.tv.domain.model.WatchedMutationKey
+
 internal data class CloudflareDeleteRow(
     val itemKey: String,
     val revision: Int,
@@ -35,14 +37,17 @@ internal suspend fun flushCloudflareWatchDeletes(
     mutations.acknowledgeProgressDeletes(progressDeletes, profileId)
     val watchedKeys = mutableSetOf<String>()
     val watchedDeletes = mutations.watchedDeleteTimes(profileId)
-    for ((pending, time) in watchedDeletes) {
-        val matching = watchedRows.filter { row ->
-            row.contentId == pending.contentId &&
-                ((pending.season == null && pending.episode == null) ||
-                    (row.season == pending.season && row.episode == pending.episode))
-        }
-        for (row in matching) {
-            if (time > 0 && !row.deleted && row.activityAt > time) continue
+    if (watchedDeletes.isNotEmpty()) {
+        val replayed = mutations.pendingWatchedUpserts(profileId)
+        for (row in watchedRows) {
+            val episode = WatchedMutationKey(row.contentId, row.season, row.episode)
+            val series = WatchedMutationKey(row.contentId, null, null)
+            // A whole-show removal and an episode removal can target the same revision.
+            val time = maxOf(watchedDeletes[episode] ?: -1L, watchedDeletes[series] ?: -1L)
+            if (time < 0L || row.itemKey in watchedKeys) continue
+            if (time > 0L && !row.deleted && row.activityAt > time) continue
+            // An episode watched again offline must be published before any newer tombstone.
+            if ((replayed[episode]?.watchedAt ?: 0L) > time) continue
             if (!row.deleted) write("watched_items", row.itemKey, row.revision)
             watchedKeys += row.itemKey
         }

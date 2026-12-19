@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.kovelyx.tv.R
 import com.kovelyx.tv.core.build.AppFeaturePolicy
+import com.kovelyx.tv.core.sync.CloudflareTvCatalogueAccess
 import com.kovelyx.tv.data.local.AVAILABLE_TMDB_LANGUAGES
 import com.kovelyx.tv.data.local.displayName
 
@@ -53,6 +54,8 @@ fun TmdbSettingsContent(
     initialFocusRequester: FocusRequester? = null
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val revision by CloudflareTvCatalogueAccess.revision.collectAsStateWithLifecycle()
+    val locked = revision.let { CloudflareTvCatalogueAccess.pinnedTmdbKey().isNotBlank() }
     var showLanguageDialog by remember { mutableStateOf(false) }
 
     Column(
@@ -61,7 +64,8 @@ fun TmdbSettingsContent(
     ) {
         SettingsDetailHeader(
             title = stringResource(R.string.tmdb_title),
-            subtitle = stringResource(R.string.tmdb_subtitle)
+            subtitle = if (locked) "Clé TMDB verrouillée pour ce profil dans Ma Collection."
+                else "Pour verrouiller la clé de ce profil, recherchez « Verrouiller TMDB » dans Ma Collection."
         )
 
         SettingsGroupCard(

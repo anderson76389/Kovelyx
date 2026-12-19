@@ -39,3 +39,18 @@ La lecture nécessite parfois des services de métadonnées, des addons choisis 
 Ni cet audit ni les tests CI ne mesurent le **trafic réel sur une TV physique** ni ne garantissent la confidentialité de chaque addon ou dépendance tierce. L'inventaire des URL codées en dur ne voit pas les URL construites à l'exécution ; il ne sert donc **pas** de liste blanche et ne coupe pas les connexions nécessaires. Une validation réseau réelle doit se faire sur des appareils de test, avec captures **locales et expurgées**.
 
 **Priorités à préserver :** ne jamais commiter de secret, ne pas publier de SQL D1 en clair, ne pas désinstaller l'APK pour changer de signature, ne pas purger la base avant d'avoir testé une vraie récupération.
+
+## Reprise facultative sur le serveur portable
+
+Le contrôle ci-dessus reste en mémoire par défaut. Pour préparer une base SQLite locale depuis une sauvegarde chiffrée, le propriétaire peut préciser un fichier **neuf** sur un volume chiffré privé, hors du dépôt et des dossiers synchronisés. La base produite contient les données personnelles **en clair**. Restreindre les droits du dossier au propriétaire, en particulier sous Windows.
+
+```bash
+python3 services/kovelyx-cloudflare/scripts/verify-private-backup.py \
+  --artifact-dir "/volume-prive/sauvegarde-extraite" \
+  --private-key "/autre-volume-prive/cle-de-recuperation.pem" \
+  --portable-output "/volume-prive/reprise.sqlite"
+```
+
+Le programme vérifie le manifeste, les tables, les médias et les catalogues avant de copier la base validée. Un fichier existant est refusé. Cette commande ne démarre aucun serveur et ne modifie ni D1 ni la configuration des applications. Le serveur portable nécessite toujours sa configuration privée, dont le secret Better Auth. Conserver l’archive chiffrée et la clé séparément. Après un exercice, retirer la copie de travail du volume privé si elle ne sert plus.
+
+Les essais automatiques utilisent des comptes fictifs et une clé temporaire. Une répétition avec la sauvegarde et la clé du propriétaire reste nécessaire sur son poste pour valider la reprise réelle.

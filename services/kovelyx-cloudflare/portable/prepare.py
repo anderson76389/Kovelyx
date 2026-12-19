@@ -8,6 +8,7 @@ machine in a temporary private directory.
 from __future__ import annotations
 
 import argparse
+from contextlib import closing
 import os
 from pathlib import Path
 import sqlite3
@@ -15,7 +16,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from backup_validation import REQUIRED_TABLES, validate_export
+from backup_validation import REQUIRED_TABLES, validated_snapshot
 
 MIGRATIONS = ROOT / "migrations"
 
@@ -38,25 +39,30 @@ def check_database(db: sqlite3.Connection, expected: dict | None = None) -> dict
 
 
 def create_database(output: Path, sql_path: Path | None = None) -> dict:
+    if sql_path is not None:
+        with validated_snapshot(sql_path) as (source, counts):
+            return save_database(output, source, counts["tables"])
+    return save_database(output)
+
+
+def save_database(output: Path, source: sqlite3.Connection | None = None,
+                  expected: dict | None = None) -> dict:
+    """Copy the checked in-memory database once. Never re-open or rerun the SQL."""
     output = output.absolute()
     if not output.parent.is_dir():
         raise ValueError("Output directory does not exist")
-    expected = None
-    if sql_path is not None:
-        # Validate in memory before writing any persistent private data.
-        expected = validate_export(sql_path)["tables"]
     flags = os.O_CREAT | os.O_EXCL | os.O_RDWR
     if hasattr(os, "O_NOFOLLOW"):
         flags |= os.O_NOFOLLOW
     fd = os.open(output, flags, 0o600)
     os.close(fd)
     try:
-        with sqlite3.connect(output) as db:
+        with closing(sqlite3.connect(output)) as db:
             # D1 migrations 0002/0004 replace parent tables: defer FK checks
             # until the full migration sequence has completed.
             db.execute("PRAGMA foreign_keys=OFF")
-            if sql_path is not None:
-                db.executescript(sql_path.read_text(encoding="utf-8"))
+            if source is not None:
+                source.backup(db)
                 # Old verified exports predate the additive cursor migration.
                 columns = {row[1] for row in db.execute("PRAGMA table_info(kv_sync)")}
                 if "sync_seq" not in columns:

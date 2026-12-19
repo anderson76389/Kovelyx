@@ -3,7 +3,7 @@ package com.kovelyx.maintenance.ui
 internal fun settingAliases(key: String): String = when (key) {
     "tmdb-more-like-this", "meta-more-like-this", "trakt-more-like-this-source" ->
         "films recommandés recommander suggestions similaires séries à voir aussi recommandations"
-    "sync-status" -> "sync synchro synchronisation synchroniser cloud cloudflare historique historiques visionnage vus reprise progression bibliothèque catalogues ma collection extensions addons profils appareils sauvegarde diagnostic en attente clé tmdb verrouillage"
+    "sync-status" -> "sync synchro syncro synchronisation synchroniser hors ligne cloud cloudflare historique de visionnage vus reprise progression bibliothèque synchronisation des catalogues et historiques ma collection extensions addons profils mes appareils sauvegarde diagnostic en attente clé tmdb verrouillage"
     "recent-searches" -> "historique historiques recherches récentes effacer supprimer"
     "account" -> "cloud cloudflare synchro synchronisation compte profils appareils"
     "tracking", "trakt-watch-progress" -> "historique progression reprise lecture vus bibliothèque"
@@ -12,7 +12,7 @@ internal fun settingAliases(key: String): String = when (key) {
     "addons" -> "extensions addons modules manifest json"
     "playback" -> "lecteur vidéo vlc exoplayer beta externe sous titres audio"
     "switch-profile" -> "profil profils code pin verrouillage"
-    "tmdb-api-key" -> "clé clef api tmdb tdmb verrou verrouiller verrouillée verrouillage lock profil partage appareils ma collection"
+    "tmdb-api-key" -> "clé clef api tmdb tdmb verrou verrouiller verrouillée verrouillage lock partage de la clé sur mes profils appareils ma collection"
     "check-updates" -> "mise à jour version"
     else -> ""
 }
