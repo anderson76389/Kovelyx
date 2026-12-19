@@ -608,6 +608,20 @@ try {
   assert.equal(isolated.status,201);
   const isolatedId=isolated.data?.profile?.id;
   assert.match(isolatedId||"",/^[a-f0-9-]{36}$/i);
+
+  for (const [key, payload] of Object.entries({
+      player_choices_v1:{preferred_audio_language:"fr", subtitle_secondary_language:"", subtitle_bold:false},
+      metadata_modules_v1:{tmdb_use_more_like_this:true,tmdb_use_credits:false},
+      recommendation_source_v1:{more_like_this_source:"TMDB"}
+  })) {
+    assert.equal((await threeWayWrite(alice.token,"profile_settings",key,0,payload,false,isolatedId)).status,201);
+    for(const token of [tvToken,mobileToken]) {
+      assert.deepEqual((await threeWayRow(token,"profile_settings",key,isolatedId)).payload,payload);
+      assert.equal(await threeWayRow(token,"profile_settings",key),undefined);
+    }
+    assert.equal((await threeWayWrite(tvToken,"profile_settings",key,0,payload,false,isolatedId)).status,409);
+  }
+  console.log("PASS: réglages partagés sur trois sessions, conflit et isolation par profil");
   const isolatedKey="movie:tt-secondary-private";
   assert.equal((await threeWayWrite(mobileToken,"library",isolatedKey,0,
     {id:"tt-secondary-private",type:"movie",name:"Second profil",savedAtEpochMs:Date.now()},
