@@ -235,16 +235,11 @@ object TmdbCollectionSourceResolver {
     ): CatalogPage? {
         val offset = MaCollectionArchive.offset(id, page) ?: return null
         return kotlinx.coroutines.withTimeoutOrNull(20_000L) {
-            val snapshot = try {
+            val snapshot = MaCollectionArchive.snapshot(id, offset) {
                 json.decodeFromString<MaCollectionArchivePage>(
                     httpGetText("${MaCollectionArchive.BASE}/v1/tmdb/lists/$id?offset=$offset&limit=${MaCollectionArchive.PAGE_SIZE}")
                 )
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                return@withTimeoutOrNull null
-            }
-            if (!MaCollectionArchive.validate(id, offset, snapshot)) return@withTimeoutOrNull null
+            } ?: return@withTimeoutOrNull null
             val hydrated = MaCollectionArchive.hydrate(snapshot) { item ->
                 fetch<TmdbListItem>("${item.mediaType}/${item.mediaId}", apiKey, mapOf("language" to language))
                     ?.takeIf { it.id == item.mediaId }

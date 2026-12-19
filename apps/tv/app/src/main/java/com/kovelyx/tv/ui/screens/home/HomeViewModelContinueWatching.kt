@@ -783,10 +783,6 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                 val conclusivelyProcessedOlderContentIds = ConcurrentHashMap.newKeySet<String>()
                 val resolvedOlderNextUpContentIds = ConcurrentHashMap.newKeySet<String>()
                 if (true) {
-                    val recentSeedContentIds = recentNextUpSeeds
-                        .filter { isSeriesTypeCW(it.contentType) && it.season != null && it.episode != null }
-                        .map { it.contentId }
-                        .toSet()
                     val allSeedContentIds = nextUpSeeds
                         .filter { isSeriesTypeCW(it.contentType) && it.season != null && it.episode != null }
                         .map { it.contentId }
@@ -814,13 +810,19 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                             .filter { it.contentId in uncachedOlderSeedIds }
                             .filter { isSeriesTypeCW(it.contentType) && it.season != null && it.episode != null && it.season != 0 }
                             .filter { shouldUseAsCompletedSeed(it) }
-                        val seedsFromWatchedItems = uncachedOlderSeedIds
-                            .filter { contentId -> seedsFromNextUp.none { it.contentId == contentId } }
+                        // Preserve the encounter order and the first record on a tie.
+                        // Scan the history at most once, even with many older shows.
+                        val missingIds = uncachedOlderSeedIds - seedsFromNextUp.mapTo(hashSetOf()) { it.contentId }
+                        val latestById = if (missingIds.isEmpty()) emptyMap() else allWatchedItems
+                            .asSequence()
+                            .filter { it.contentId in missingIds && it.season != null && it.episode != null }
+                            .groupingBy { it.contentId }
+                            .reduce { _, previous, current ->
+                                if (compareValuesBy(current, previous, { it.season }, { it.episode }) > 0) current else previous
+                            }
+                        val seedsFromWatchedItems = missingIds
                             .mapNotNull { contentId ->
-                                val latestEpisode = allWatchedItems
-                                    .filter { it.contentId == contentId && it.season != null && it.episode != null }
-                                    .maxWithOrNull(compareBy({ it.season }, { it.episode }))
-                                    ?: return@mapNotNull null
+                                val latestEpisode = latestById[contentId] ?: return@mapNotNull null
                                 WatchProgress(
                                     contentId = contentId,
                                     contentType = "series",
@@ -1034,10 +1036,11 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                 val rejectedByFreshPipeline = synchronized(cwLastProcessedNextUpContentIds) {
                     cwLastProcessedNextUpContentIds.toSet()
                 } - recentIds
+                val diskIds = cachedOlderNextUp.mapTo(hashSetOf()) { it.info.contentId }
                 val olderToInclude = (persistedOlderItems + cachedOlderNextUp)
                     .distinctBy { it.info.contentId }
                     .filter {
-                        val isCachedFromDisk = cachedOlderNextUp.any { c -> c.info.contentId == it.info.contentId }
+                        val isCachedFromDisk = it.info.contentId in diskIds
                         val pass =
                             (!snapshot.hasLoadedRemoteProgress || it.info.contentId in activeSeedContentIds || isCachedFromDisk) &&
                             it.info.contentId !in recentIds &&
@@ -2331,7 +2334,7 @@ internal fun resolveNextUpVideoFromMeta(
 
     val todayLocal = LocalDate.now(ZoneId.systemDefault())
     val watchedEpisodeSeason = episodes[watchedIndex].season
-    val nextVideo = episodes.drop(watchedIndex + 1).firstOrNull { video ->
+    val nextVideo = episodes.subList(watchedIndex + 1, episodes.size).firstOrNull { video ->
         if (video.season in progress.excludedNextUpSeasons) return@firstOrNull false
         val releaseDate = parseEpisodeReleaseDate(video.released)
         val isSeasonRollover = video.season != watchedEpisodeSeason

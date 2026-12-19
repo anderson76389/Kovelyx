@@ -191,9 +191,9 @@ class TmdbCollectionSourceResolver @Inject constructor(
         val offset = MaCollectionArchive.offset(id, page) ?: return null
         return kotlinx.coroutines.withTimeoutOrNull(20_000L) {
             try {
-                val snapshot = tmdbApi.getMaCollectionArchive(id, offset, MaCollectionArchive.PAGE_SIZE).body()
-                    ?: return@withTimeoutOrNull null
-                if (!MaCollectionArchive.validate(id, offset, snapshot)) return@withTimeoutOrNull null
+                val snapshot = MaCollectionArchive.snapshot(id, offset) {
+                    tmdbApi.getMaCollectionArchive(id, offset, MaCollectionArchive.PAGE_SIZE).body()
+                } ?: return@withTimeoutOrNull null
                 val hydrated = MaCollectionArchive.hydrate(snapshot) { item ->
                     val response = if (item.mediaType == "movie") {
                         tmdbApi.getMovieDetails(item.mediaId, catalogueKey(), language)

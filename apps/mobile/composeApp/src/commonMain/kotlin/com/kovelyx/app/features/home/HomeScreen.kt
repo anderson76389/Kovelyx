@@ -712,6 +712,11 @@ fun HomeScreen(
             }
 
             val todayIsoDate = CurrentDateProvider.todayIsoDate()
+            // Batch-local, including deferred candidates. Provider-only extra keys
+            // must not change the episode reconciliation rules.
+            val watchedKeysForBatch = nextUpWatchedItems.mapTo(hashSetOf()) { item ->
+                watchedItemKey(item.type, item.id, item.season, item.episode)
+            }
             val semaphore = Semaphore(NEXT_UP_RESOLUTION_CONCURRENCY)
             val freshResults = mutableMapOf<String, Pair<Long, ContinueWatchingItem>>()
             val processedFreshContentIds = mutableSetOf<String>()
@@ -730,6 +735,7 @@ fun HomeScreen(
                                     completedEntry = completedEntry,
                                     watchProgressEntries = watchProgressUiState.entries,
                                     watchedItems = nextUpWatchedItems,
+                                    watchedKeysForBatch = watchedKeysForBatch,
                                     cachedFallbackItem = cachedNextUpItems[completedEntry.content.id]?.second,
                                     todayIsoDate = todayIsoDate,
                                     preferFurthestEpisode = continueWatchingPreferences.upNextFromFurthestEpisode,
@@ -1453,6 +1459,7 @@ private suspend fun resolveHomeNextUpCandidate(
     completedEntry: CompletedSeriesCandidate,
     watchProgressEntries: List<WatchProgressEntry>,
     watchedItems: List<WatchedItem>,
+    watchedKeysForBatch: Set<String>,
     cachedFallbackItem: ContinueWatchingItem?,
     todayIsoDate: String,
     preferFurthestEpisode: Boolean,
@@ -1478,11 +1485,7 @@ private suspend fun resolveHomeNextUpCandidate(
         entries = watchProgressEntries,
         contentId = contentId,
     )
-    val resolvedWatchedItems = watchedItems
     if (!providerOwnsCompletedHistory) {
-        val resolvedWatchedKeys = resolvedWatchedItems.mapTo(hashSetOf()) { item ->
-            watchedItemKey(item.type, item.id, item.season, item.episode)
-        }
         // Index once for the whole series, including duplicate progress records.
         val completedIds = resolvedProgressEntries.asSequence()
             .filter { it.isEffectivelyCompleted }
@@ -1492,7 +1495,7 @@ private suspend fun resolveHomeNextUpCandidate(
             meta = meta,
             todayIsoDate = todayIsoDate,
             isEpisodeWatched = { episode ->
-                watchedItemKey(meta.type, meta.id, episode.season, episode.episode) in resolvedWatchedKeys
+                watchedItemKey(meta.type, meta.id, episode.season, episode.episode) in watchedKeysForBatch
             },
             isEpisodeCompleted = { episode ->
                 meta.episodePlaybackId(episode) in completedIds
@@ -1503,7 +1506,7 @@ private suspend fun resolveHomeNextUpCandidate(
     val action = meta.seriesPrimaryAction(
         content = completedEntry.content,
         entries = resolvedProgressEntries,
-        watchedItems = resolvedWatchedItems,
+        watchedItems = watchedItems,
         todayIsoDate = todayIsoDate,
         preferFurthestEpisode = preferFurthestEpisode,
         showUnairedNextUp = showUnairedNextUp,
