@@ -142,6 +142,13 @@ class PreferenceSnapshotEngineTest {
     }
 
     @Test fun settingsSearchAndRecommendationEligibility() {
+        for (query in listOf("synchro catalogues", "historique de visionnage", "clé TMDB verrouillée", "lock tdmb")) {
+            val words = query.foldSettingText().split(" ")
+            assertTrue(listOf("sync-status", "tmdb-api-key").any { key ->
+                val index = settingAliases(key).foldSettingText()
+                words.all { it in index }
+            })
+        }
         assertTrue("films recommandes" in settingAliases("tmdb-more-like-this").foldSettingText())
         assertEquals("sous titres a l ecran", "Sous-TITRES à l’écran".foldSettingText())
         assertTrue(allowProfileRecommendations(null, true, true))

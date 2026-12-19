@@ -9,6 +9,19 @@ class CloudflareDeleteOutboxTest {
         PendingCloudflareDelete(owner, profile, 1, "watch_progress", key, 100L, nonce)
 
     @Test
+    fun offlineDeletionRespectsNewerRemoteActivityInTheSameCategory() {
+        val progress = change()
+        val watched = progress.copy(category = "watched_items")
+        val row = kotlinx.serialization.json.Json.parseToJsonElement(
+            """{"lastUpdatedEpochMs":101,"markedAtEpochMs":100}"""
+        ) as kotlinx.serialization.json.JsonObject
+        assertTrue(progress.supersededBy(row))
+        assertTrue(!watched.supersededBy(row))
+        assertTrue(watched.copy(createdAtMs = 99L).supersededBy(row))
+        assertTrue(!progress.supersededBy(null))
+    }
+
+    @Test
     fun pendingDeletionSurvivesRecreationAndIsScopedToOwnerAndCloudProfile() {
         var stored: String? = null
         val outbox = CloudflareDeleteOutbox({ stored }, { stored = it })

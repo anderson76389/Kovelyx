@@ -17,6 +17,16 @@ internal data class PendingCloudflareDelete(
     val createdAtMs: Long,
     val nonce: Long
 ) {
+    fun supersededBy(payload: kotlinx.serialization.json.JsonObject?): Boolean {
+        val timestamp = when (category) {
+            "watch_progress" -> "lastUpdatedEpochMs"
+            "watched_items" -> "markedAtEpochMs"
+            else -> return false
+        }
+        val value = payload?.get(timestamp) as? kotlinx.serialization.json.JsonPrimitive ?: return false
+        return !value.isString && (value.content.toLongOrNull() ?: return false) > createdAtMs
+    }
+
     fun sameItem(other: PendingCloudflareDelete): Boolean =
         ownerId == other.ownerId && cloudProfileId == other.cloudProfileId &&
             category == other.category && itemKey == other.itemKey

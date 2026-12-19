@@ -235,7 +235,7 @@ private fun TmdbApiKeyRow(
     value: String,
     onApiKeyCommitted: (String) -> Unit,
 ) {
-    var draft by rememberSaveable(value) { mutableStateOf(value) }
+    var draft by remember(value) { mutableStateOf(value) }
     val normalizedDraft = draft.trim()
 
     Column(
@@ -367,6 +367,7 @@ private fun CatalogueAccessRow(settings: TmdbSettings) {
     val profiles by com.kovelyx.app.features.profiles.ProfileRepository.state.collectAsState()
     val target = remember(account, profiles, revision) { CloudflareCatalogueAccess.target() }
     val shared = revision.let { CloudflareCatalogueAccess.isShared() }
+    val locked = revision.let { CloudflareCatalogueAccess.pinnedTmdbKey().isNotBlank() }
     val tmdb = settings.apiKey.trim().takeIf { it.matches(Regex("[a-fA-F0-9]{32}")) }.orEmpty()
     val trakt = integrationRevision.let { KovelyxIntegrationCredentials.desktopTraktClientId.trim() }
         .takeIf { it.matches(Regex("[a-fA-F0-9]{64}")) }.orEmpty()
@@ -376,13 +377,18 @@ private fun CatalogueAccessRow(settings: TmdbSettings) {
     var message by remember { mutableStateOf("") }
     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Accès aux catalogues sur mes appareils", fontWeight = FontWeight.SemiBold)
-        Text(if (shared) "Partage actif pour ce profil." else "Les accès TMDB et Trakt peuvent rester locaux à cet appareil.")
+        Text(when {
+            locked -> "Clé TMDB verrouillée pour ce profil. Elle reste prioritaire sur les appareils connectés. Pour la changer, ouvrez Ma-Collection → Kovelyx Cloud → Accès TMDB sur mes appareils."
+            shared -> "Partage actif pour ce profil."
+            else -> "Les accès TMDB et Trakt peuvent rester locaux à cet appareil."
+        })
         if (target == null) {
             Text("Connectez-vous et attendez la synchronisation du profil pour partager ses accès.")
-        } else if (tmdb.isBlank() && trakt.isBlank()) {
+        } else if (!locked && tmdb.isBlank() && trakt.isBlank()) {
             Text("Pour partager un accès, enregistrez votre clé TMDB ou votre identifiant public Trakt sur cet appareil.")
         }
-        Button(enabled = target != null && !busy && (tmdb.isNotBlank() || trakt.isNotBlank()),
+        Button(enabled = target != null && !busy && (tmdb.isNotBlank() || trakt.isNotBlank()) &&
+            (!locked || tmdb == CloudflareCatalogueAccess.pinnedTmdbKey()),
             onClick = { removing = false; confirm = target }) {
             Text("Partager mes accès catalogues")
         }

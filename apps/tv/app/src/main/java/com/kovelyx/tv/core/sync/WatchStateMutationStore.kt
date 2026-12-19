@@ -1,6 +1,7 @@
 package com.kovelyx.tv.core.sync
 
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.google.gson.Gson
 import com.kovelyx.tv.data.local.ProfileDataStoreFactory
@@ -37,6 +38,20 @@ class WatchStateMutationStore @Inject constructor(
     private val watchedUpsertsKey = stringSetPreferencesKey("watched_upserts")
     private val watchedDeletesKey = stringSetPreferencesKey("watched_deletes")
 
+    private fun progressTime(key: String) = longPreferencesKey("progress_delete_time:$key")
+    private fun watchedTime(key: WatchedMutationKey) = longPreferencesKey("watched_delete_time:" + gson.toJson(key))
+
+    // Existing installations can have queued removals without timestamps.
+    internal suspend fun progressDeleteTimes(profileId: Int): Map<String, Long> {
+        val prefs = store(profileId).data.first()
+        return prefs[progressDeletesKey].orEmpty().associateWith { prefs[progressTime(it)] ?: 0L }
+    }
+
+    internal suspend fun watchedDeleteTimes(profileId: Int): Map<WatchedMutationKey, Long> {
+        val prefs = store(profileId).data.first()
+        return parseWatchedDeletes(prefs[watchedDeletesKey]).associateWith { prefs[watchedTime(it)] ?: 0L }
+    }
+
     private fun store(profileId: Int) = factory.get(profileId, FEATURE)
 
     suspend fun queueProgressUpserts(
@@ -53,6 +68,7 @@ class WatchStateMutationStore @Inject constructor(
             preferences[progressUpsertsKey] = pending.map { (key, progress) ->
                 gson.toJson(PendingProgressUpsert(key, progress))
             }.toSet()
+            entries.keys.forEach { preferences.remove(progressTime(it)) }
             preferences[progressDeletesKey] = preferences[progressDeletesKey].orEmpty() - entries.keys
         }
     }
@@ -65,6 +81,8 @@ class WatchStateMutationStore @Inject constructor(
             preferences[progressUpsertsKey] = pending.map { (key, progress) ->
                 gson.toJson(PendingProgressUpsert(key, progress))
             }.toSet()
+            val now = System.currentTimeMillis()
+            normalized.forEach { preferences[progressTime(it)] = now }
             preferences[progressDeletesKey] = preferences[progressDeletesKey].orEmpty() + normalized
         }
     }
@@ -94,10 +112,12 @@ class WatchStateMutationStore @Inject constructor(
         }
     }
 
-    suspend fun acknowledgeProgressDeletes(keys: Collection<String>, profileId: Int) {
+    internal suspend fun acknowledgeProgressDeletes(keys: Map<String, Long>, profileId: Int) {
         if (keys.isEmpty()) return
         store(profileId).edit { preferences ->
-            preferences[progressDeletesKey] = preferences[progressDeletesKey].orEmpty() - keys.toSet()
+            val done = keys.filter { (key, time) -> (preferences[progressTime(key)] ?: 0L) == time }.keys
+            done.forEach { preferences.remove(progressTime(it)) }
+            preferences[progressDeletesKey] = preferences[progressDeletesKey].orEmpty() - done
         }
     }
 
@@ -113,6 +133,7 @@ class WatchStateMutationStore @Inject constructor(
                 gson.toJson(PendingWatchedUpsert(key, item))
             }.toSet()
             val upsertKeys = items.mapTo(mutableSetOf(), WatchedItem::mutationKey)
+            upsertKeys.forEach { preferences.remove(watchedTime(it)) }
             preferences[watchedDeletesKey] = parseWatchedDeletes(preferences[watchedDeletesKey])
                 .minus(upsertKeys)
                 .map(gson::toJson)
@@ -128,6 +149,8 @@ class WatchStateMutationStore @Inject constructor(
             preferences[watchedUpsertsKey] = pending.map { (key, item) ->
                 gson.toJson(PendingWatchedUpsert(key, item))
             }.toSet()
+            val now = System.currentTimeMillis()
+            normalized.forEach { preferences[watchedTime(it)] = now }
             preferences[watchedDeletesKey] = (parseWatchedDeletes(preferences[watchedDeletesKey]) + normalized)
                 .map(gson::toJson)
                 .toSet()
@@ -157,14 +180,16 @@ class WatchStateMutationStore @Inject constructor(
         }
     }
 
-    suspend fun acknowledgeWatchedDeletes(
-        keys: Collection<WatchedMutationKey>,
+    internal suspend fun acknowledgeWatchedDeletes(
+        keys: Map<WatchedMutationKey, Long>,
         profileId: Int
     ) {
         if (keys.isEmpty()) return
         store(profileId).edit { preferences ->
+            val done = keys.filter { (key, time) -> (preferences[watchedTime(key)] ?: 0L) == time }.keys
+            done.forEach { preferences.remove(watchedTime(it)) }
             preferences[watchedDeletesKey] = parseWatchedDeletes(preferences[watchedDeletesKey])
-                .minus(keys.toSet())
+                .minus(done)
                 .map(gson::toJson)
                 .toSet()
         }

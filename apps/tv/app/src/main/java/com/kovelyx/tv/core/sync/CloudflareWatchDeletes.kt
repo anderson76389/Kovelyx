@@ -6,7 +6,8 @@ internal data class CloudflareDeleteRow(
     val deleted: Boolean,
     val contentId: String = "",
     val season: Int? = null,
-    val episode: Int? = null
+    val episode: Int? = null,
+    val activityAt: Long = 0L
 )
 
 internal data class CloudflareDeletedKeys(
@@ -22,26 +23,30 @@ internal suspend fun flushCloudflareWatchDeletes(
     watchedRows: List<CloudflareDeleteRow>,
     write: suspend (category: String, key: String, revision: Int) -> Unit
 ): CloudflareDeletedKeys {
-    val progressDeletes = mutations.pendingProgressDeletes(profileId)
-    for (key in progressDeletes) {
+    val progressDeletes = mutations.progressDeleteTimes(profileId)
+    val suppressed = mutableSetOf<String>()
+    for ((key, time) in progressDeletes) {
         if (key.isBlank() || key.length > 200) continue
         val row = progressRows[key]
+        if (time > 0 && row != null && !row.deleted && row.activityAt > time) continue
         if (row?.deleted != true) write("watch_progress", key, row?.revision ?: 0)
-        mutations.acknowledgeProgressDeletes(listOf(key), profileId)
+        suppressed += key
     }
+    mutations.acknowledgeProgressDeletes(progressDeletes, profileId)
     val watchedKeys = mutableSetOf<String>()
-    for (pending in mutations.pendingWatchedDeletes(profileId)) {
+    val watchedDeletes = mutations.watchedDeleteTimes(profileId)
+    for ((pending, time) in watchedDeletes) {
         val matching = watchedRows.filter { row ->
             row.contentId == pending.contentId &&
                 ((pending.season == null && pending.episode == null) ||
                     (row.season == pending.season && row.episode == pending.episode))
         }
         for (row in matching) {
+            if (time > 0 && !row.deleted && row.activityAt > time) continue
             if (!row.deleted) write("watched_items", row.itemKey, row.revision)
             watchedKeys += row.itemKey
         }
-        // No row exists after a successful complete pull, or every matching row was deleted.
-        mutations.acknowledgeWatchedDeletes(listOf(pending), profileId)
     }
-    return CloudflareDeletedKeys(progressDeletes, watchedKeys)
+    mutations.acknowledgeWatchedDeletes(watchedDeletes, profileId)
+    return CloudflareDeletedKeys(suppressed, watchedKeys)
 }
