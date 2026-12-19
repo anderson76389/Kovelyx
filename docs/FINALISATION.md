@@ -1,22 +1,22 @@
 # Kovelyx — dossier de finalisation et de maintenance
 
-_Mise à jour du 15 novembre 2026. Ce document est un état vérifiable, pas une garantie d'absence de bugs « à vie »._
+## Version publiée le 19 décembre 2026
 
-## Périmètre final
+La [v1.1.1369](https://github.com/anderson76389/Kovelyx/releases/tag/v1.1.1369) correspond au commit [f29da849](https://github.com/anderson76389/Kovelyx/commit/f29da849528cc3fa89042822b8ff49d4c3722432). Elle inclut le [correctif de reprise des fiches TV après une coupure](https://github.com/anderson76389/Kovelyx/pull/212). Les changements ultérieurs de texte du site ne nécessitent aucune réinstallation.
 
-Kovelyx regroupe quatre distributions : Windows (MSI, EXE, ZIP portable), Linux x86_64 (AppImage, DEB, RPM), Android mobile (APK universel) et Android TV (APK universel). Les versions doivent provenir d'un **même commit**, avec un fichier \`.sha256\` pour chacun des huit installateurs.
+Chaque plateforme dispose d’un fichier directement installable et de son empreinte SHA-256. Le [guide de téléchargement](./RELEASES.md) détaille les formats. Pour une nouvelle installation, consulter la [dernière version](https://github.com/anderson76389/Kovelyx/releases/latest).
 
-La référence avant cette finalisation est [v1.1.1163](https://github.com/anderson76389/Kovelyx/releases/tag/v1.1.1163), commit \`41de96374e4e6fc71cc006d3b22f65855382643c\`. Pour la version suivante, ne présumer aucun numéro ni statut avant [publication effective](https://github.com/anderson76389/Kovelyx/releases/latest).
+Les essais automatisés ont vérifié le démarrage des APK sur émulateur et la continuité des signatures. La [recette sur appareils physiques](./RECETTE_STABILISATION.md) et la restauration privée restent à réaliser. Le serveur de production est resté inchangé.
 
-## Conditions automatiques de publication
+## Contrôles de compilation et de publication
 
 - Windows : construction MSI/EXE/portable, tests Desktop, vérification de démarrage du lecteur natif et mesures mémoire de référence.
 - Linux : compilation AppImage/DEB/RPM et tests Desktop ; la suppression de l'ancienne AppImage est limitée au backup identifié par le mécanisme de mise à jour.
 - Mobile et TV : compilation Android, tests unitaires, identification des paquets, signature et comparaison avec le certificat des APK officiels précédents.
 - Synchronisation : tests automatisés des chemins de comptes, de bibliothèque et de catalogues, dont Worker Cloudflare + D1 en environnement local.
 - Indépendance : tests de compilation sans les domaines Nuvio ; aucun de ces tests ne prouve le fonctionnement de *tous* les addons et catalogues externes.
-- Publication : présence exacte des **huit paquets et huit empreintes**, avec contrôle du SHA-256 de chaque pièce et du SHA du commit de la Release. En cas d'échec, le brouillon reste non publié.
-- Conservation : politique des quatre premières et quatre dernières Releases publiée dans \`scripts/prune-releases.py\` ; les archives natives sont protégées.
+- Publication : présence exacte des **quatre installateurs et quatre fichiers de contrôle**, avec contrôle du SHA-256 de chaque pièce et du SHA du commit de la Release. En cas d'échec, le brouillon reste non publié.
+- Conservation : politique des quatre premières et quatre dernières Releases publiée dans `scripts/prune-releases.py` ; les archives natives sont protégées.
 
 Voir [les actions](https://github.com/anderson76389/Kovelyx/actions), [les Releases](https://github.com/anderson76389/Kovelyx/releases) et [les tests d'indépendance](./CONTROLES_INDEPENDANCE.md).
 
@@ -27,7 +27,7 @@ Ces tests nécessitent des appareils **physiques** et un compte de test. Ne jama
 1. **Windows 10/11** : 30 à 60 min d'utilisation réelle ; recherche, import JSON, changement de profil, lectures vidéo et sous-titres, bascule plein écran, CPU/RAM, absence de gel ou écran noir ; répéter après mise à jour.
 2. **Android mobile** : lancer sur un téléphone réel (par exemple HONOR Magic V6), vérifier téléchargement/installations *par-dessus l'existant*, sous-titres personnalisés et polices, bibliothèques, mises en veille, reprise et stockage.
 3. **Android TV / Freebox Pop** : tester à la télécommande, navigation complète des Paramètres, extensions, import JSON, lecteur ExoPlayer, sous-titres, veille/reprise et mise à jour. L'émulateur Google TV **ne remplace pas** la Freebox Pop.
-4. **Linux x86_64** : contrôler AppImage, DEB et RPM sur distributions compatibles, puis plusieurs mises à jour successives ; vérifier que seul le précédent exécutable identifié est nettoyé.
+4. **Linux x86_64** : contrôler l’AppImage publiée sur les distributions compatibles, puis plusieurs mises à jour successives ; vérifier que seul le précédent exécutable identifié est nettoyé.
 5. **Synchronisation multi-appareils** : sur un même compte, créer/deplacer/retirer une œuvre, marquer « vu », reprendre une vidéo, changer un profil, ajouter puis supprimer un catalogue JSON ; vérifier les deux autres appareils, le mode hors ligne et la reconnexion.
 6. **Réversibilité** : sauvegarder les données avant mise à jour et vérifier qu'une restauration sur installation propre ne perd pas comptes, profils, historique et clés de signature.
 

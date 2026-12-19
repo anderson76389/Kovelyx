@@ -51,7 +51,7 @@ Les profils TV reçoivent les noms, photos et fonds du compte ; leur modificatio
     </tr>
     <tr>
       <td align="center">EXE direct · sans ZIP</td>
-      <td align="center">AppImage · DEB · RPM</td>
+      <td align="center">AppImage x86_64</td>
       <td align="center">APK universel</td>
       <td align="center">APK TV · télécommande</td>
     </tr>
@@ -64,7 +64,7 @@ Les profils TV reçoivent les noms, photos et fonds du compte ; leur modificatio
   </tbody>
 </table>
 
-**🐧 Linux :** même interface de bureau que Windows. Depuis v1.1.1169, téléchargez **directement l’AppImage** sur le [site Kovelyx](https://anderson76389.github.io/Kovelyx/?plateforme=linux#plateformes), sans extraire de ZIP. Les anciens formats DEB/RPM restent disponibles dans les Releases historiques. Compatible **Intel/AMD x86_64**, avec certaines bibliothèques système ; ARM64 et les distributions non testées ne sont pas encore certifiés. [Guide d'installation Linux](./docs/LINUX.md).
+**🐧 Linux :** même interface de bureau que Windows. Depuis v1.1.1169, téléchargez **directement l’AppImage** sur le [site Kovelyx](https://anderson76389.github.io/Kovelyx/?plateforme=linux#plateformes), sans extraire de ZIP. Les paquets DEB et RPM sont testés en compilation. La publication courante propose l’AppImage. Compatible **Intel/AMD x86_64**, avec certaines bibliothèques système ; ARM64 et les distributions non testées ne sont pas encore certifiés. [Guide d'installation Linux](./docs/LINUX.md).
 
 </div>
 
@@ -152,7 +152,8 @@ Le code peut être compilé avec les anciens domaines Nuvio bloqués dans les sc
 - [ ] Achever la synchronisation des profils, bibliothèques, historiques et préférences, y compris la TV.
 - [ ] Valider partout les photos, GIF animés et vidéos des profils ; activer R2 uniquement si souhaité.
 - [ ] Confirmer sur appareils physiques Android TV le lecteur, les sources, l'audio, les sous-titres et les mises à jour malgré les tests automatisés réussis.
-- [ ] Garantir signature Android durable, migration sans perte de données et mises à jour installables.
+- [x] Vérifier la continuité des certificats des APK mobile et TV entre les versions 1.1.1368 et 1.1.1369.
+- [ ] Confirmer la conservation des données après mise à jour sur téléphone et téléviseur physiques.
 - [ ] Finaliser les audits de reproductibilité des composants natifs et d'indépendance réseau.
 
 ## 🔐 Indépendance, confidentialité et licences
