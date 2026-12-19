@@ -1,8 +1,27 @@
 # Kovelyx — téléchargements et publication GitHub
 
-Trois plateformes, **un seul dépôt** et des fichiers d’installation distincts : Windows x64, Android mobile et Android TV / TV Box.
+## Choisir le bon fichier
 
-## Téléchargements vérifiés dans GitHub Releases — 16 octobre 2026
+Le [site de téléchargement](https://anderson76389.github.io/Kovelyx/#plateformes) propose les quatre applications de la [publication GitHub](https://github.com/anderson76389/Kovelyx/releases/latest). Choisir le fichier qui correspond à l’appareil.
+
+| Appareil | Fichier à ouvrir |
+| --- | --- |
+| Windows 10 ou 11 en 64 bits | Installateur Windows Setup au format EXE |
+| Linux x86_64 | AppImage Linux |
+| Téléphone ou tablette Android | APK Android mobile |
+| Téléviseur ou box Android TV | APK TV universel |
+
+Les fichiers `.sha256` servent au contrôle d’intégrité. Le téléchargement direct ne nécessite aucune extraction. Les archives de test GitHub Actions peuvent contenir d’autres formats.
+
+## Mise à jour Android
+
+La [publication v1.1.1369](https://github.com/anderson76389/Kovelyx/actions/runs/50536094554) a comparé les certificats des deux APK à ceux de la v1.1.1368. Ils correspondent. Sauvegarder ses données, puis installer la mise à jour de la même plateforme par-dessus la version existante. En cas de conflit de signature avec une ancienne préversion, conserver l’installation et vérifier sa provenance avant toute désinstallation.
+
+Voir le [bilan des tests et les essais à effectuer sur appareils](./RECETTE_STABILISATION.md).
+
+## Historique du 16 octobre 2026
+
+Les références qui suivent concernent d’anciennes préversions. Certains fichiers historiques ont depuis été retirés. Utiliser les liens en haut de page pour les téléchargements actuels.
 
 | Plateforme | Fichier | Contrôle effectué | Téléchargement |
 |---|---|---|---|
@@ -12,7 +31,7 @@ Trois plateformes, **un seul dépôt** et des fichiers d’installation distinct
 
 **Preuve runtime mobile et TV :** [exécution GitHub Actions](https://github.com/anderson76389/Kovelyx/actions/runs/38922387126). **Preuve Windows :** [démarrage réel sous blocage Nuvio](https://github.com/anderson76389/Kovelyx/actions/runs/38918493653). Les tests sont limités à ces versions et scénarios, pas à toutes les fonctions multimédias.
 
-Les APK sont **des préversions Debug** : ils doivent encore être testés avec des sources, des profils et des appareils réels. **Ne pas installer la version Android mobile sur une TV Box à la place de la version TV.** Les deux utilisent des interfaces et des identifiants différents.
+Les APK de cet essai étaient **des préversions Debug** : ils doivent encore être testés avec des sources, des profils et des appareils réels. **Ne pas installer la version Android mobile sur une TV Box à la place de la version TV.** Les deux utilisent des interfaces et des identifiants différents.
 
 ### Différence entre Releases et Artifacts
 
@@ -28,17 +47,11 @@ Si une **nouvelle** publication échoue avec une erreur 403, vérifier les droit
 
 Un échec peut aussi indiquer qu’aucun APK de la plateforme visée n’a été compilé lors du commit : les workflows ont été ajustés pour distinguer ce cas d’un échec réel de l’application.
 
-## Publication Windows refusée pour les nouveaux builds
+## Historique du refus de publication Windows
 
 Un build Windows peut réussir sa compilation et ses vérifications SHA-256, puis recevoir **HTTP 403 `Resource not accessible by integration`** pendant `gh release create`. Exemple vérifié : [38921809378](https://github.com/anderson76389/Kovelyx/actions/runs/38921809378). Cela concerne la permission de création de Releases, pas un plantage de l'EXE.
 
-Le workflow de publication conserve désormais les fichiers `dist/` en **artefact de secours (7 jours)** lorsqu'une nouvelle publication est refusée ; ce n'est pas une Release durable. Pour rétablir les nouvelles Releases, régler `Settings → Actions → General → Workflow permissions → Read and write permissions` ou ajouter un secret `KOVELYX_RELEASE_TOKEN` avec `Contents: Read and write`. Ne pas diffuser ce jeton. Les Releases antérieures restent téléchargeables.
-
-## Signature Android et mises à jour
-
-Les APK actuels utilisent une **signature Debug de test**, susceptible de changer entre compilations GitHub Actions. Même si l'APK s'installe, une mise à jour par-dessus une autre préversion peut donc échouer avec une signature incompatible. **Sauvegarder les données et ne pas promettre de mises à jour Android transparentes** jusqu'à la configuration d'une clé de signature Kovelyx stable et privée.
-
-Pour une Release Android de production, il faudra une signature stable, une version de paquet correctement incrémentée et une série de tests fonctionnels sur téléphone et Android TV si TV doit être officiellement pris en charge.
+La publication Windows de la v1.1.1369 a réussi. Le diagnostic historique ci-dessus s’applique uniquement si une nouvelle erreur similaire apparaît.
 
 ## État de l'indépendance
 
