@@ -120,6 +120,10 @@ test("portable Better Auth and profile sync survive restart",{timeout:90000},asy
       "&snapshotKind=collections&snapshotHash="+sha,"GET",null,tvToken);
     assert.equal(catalog.status,200);
     assert.equal(catalog.data.items[0].payload.text,snapshot);
+    const history=await call("/v1/sync?profileId="+profileId+"&mode=history&profileCursor=start","GET",null,tvToken);
+    assert.equal(history.status,200);
+    assert.equal(history.data.nextCursor,null);
+    assert.deepEqual(history.data.items.map(row=>row.category),["library","watched_items"]);
     const foreignEmail="other-"+randomUUID()+"@example.test";
     assert.equal((await call("/api/auth/sign-up/email","POST",
       {email:foreignEmail,name:"Other",password},null)).status,200);
