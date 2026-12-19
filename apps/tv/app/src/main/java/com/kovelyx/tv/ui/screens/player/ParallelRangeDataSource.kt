@@ -538,8 +538,8 @@ internal class ParallelRangeDataSource(
 
     private class DownloadedChunk(val buffer: PooledBuffer, val size: Int)
 
-    private class InFlightChunk(buffer: PooledBuffer) {
-        @Volatile var buffer: PooledBuffer? = buffer
+    private class InFlightChunk {
+        @Volatile var buffer: PooledBuffer? = null
         @Volatile var watermark: Int = 0
     }
 
@@ -1390,10 +1390,6 @@ internal class ParallelRangeDataSource(
         expectedBytes: Long,
         allowStallRestart: Boolean = true
     ): DownloadedChunk {
-        val buffer = acquireBuffer()
-
-        val inFlight = InFlightChunk(buffer)
-        activeSession.inFlight[chunkIndex] = inFlight
         val tempArray = readBufferLocal.get()!!
         var totalRead = 0
         var consecutiveZeroReads = 0
@@ -1412,7 +1408,13 @@ internal class ParallelRangeDataSource(
         val hedgeStallRateBps = if (hedgeIsUsenet) HEDGE_STALL_RATE_USENET else HEDGE_STALL_RATE_CDN
         val hedgeWindowsRequired = if (hedgeIsUsenet) HEDGE_WINDOWS_USENET else HEDGE_WINDOWS_CDN
         var hedgeConsecutiveStalled = 0
+        if (future.isCancelled || activeSession.abandoned.get()) throw IOException("Cancelled")
+        val inFlight = InFlightChunk()
+        var handedOff = false
+        val buffer = acquireBuffer()
         try {
+            inFlight.buffer = buffer
+            activeSession.inFlight[chunkIndex] = inFlight
             val byteBufferReader = if (useNativeMemory && ds is androidx.media3.common.ByteBufferDataReader && ds.supportsByteBufferRead()) {
                 ds
             } else {
@@ -1482,19 +1484,17 @@ internal class ParallelRangeDataSource(
             if (expectedBytes > 0L && totalRead < expectedBytes && !activeSession.abandoned.get()) {
                 throw IOException("Short chunk: read $totalRead of $expectedBytes bytes")
             }
-        } catch (e: Exception) {
-            releaseInFlightBuffer(activeSession, chunkIndex, inFlight, buffer)
-            if (activeSession.abandoned.get()) throw IOException("Session abandoned")
-            throw e
+            if (activeSession.abandoned.get() || future.isCancelled) throw IOException("Session abandoned")
+            activeSession.inFlight.remove(chunkIndex, inFlight)
+            buffer.byteBuffer.flip()
+            val result = DownloadedChunk(buffer, totalRead)
+            handedOff = true
+            return result
+        } finally {
+            // The producer owns the allocation up to the handoff. Release even on a
+            // non-Exception exit from the reader, without masking or swallowing it.
+            if (!handedOff) releaseInFlightBuffer(activeSession, chunkIndex, inFlight, buffer)
         }
-        if (activeSession.abandoned.get()) {
-            releaseInFlightBuffer(activeSession, chunkIndex, inFlight, buffer)
-            throw IOException("Session abandoned")
-        }
-
-        activeSession.inFlight.remove(chunkIndex, inFlight)
-        buffer.byteBuffer.flip()
-        return DownloadedChunk(buffer, totalRead)
     }
 
     private fun parseContentRangeTotal(headers: Map<String, List<String>>): Long {
@@ -1761,7 +1761,14 @@ internal class ParallelRangeDataSource(
         private var startupBootstrapCache: BootstrapCacheEntry? = null
 
         fun prestartChunk0(uri: Uri) {
-            (createDataSource() as ParallelRangeDataSource).prestartChunk0(uri)
+            // The retained session owns the future. The temporary source itself
+            // must not keep the global pool alive after the last player closes.
+            val temporary = createDataSource() as ParallelRangeDataSource
+            try {
+                temporary.prestartChunk0(uri)
+            } finally {
+                temporary.close()
+            }
         }
 
         override fun createDataSource(): DataSource {
