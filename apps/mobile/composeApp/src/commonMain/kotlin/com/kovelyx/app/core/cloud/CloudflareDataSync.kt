@@ -58,9 +58,21 @@ object CloudflareDataSync {
         val profile = ProfileRepository.activeProfileId
         val snapshot = LibraryRepository.cloudSnapshotForSync(profile)
         val count = snapshot?.let { it.pendingUpsertKeys.size + it.pendingDeleteKeys.size }
+        val cloudId = ProfileRepository.state.value.profiles.singleOrNull { it.profileIndex == profile }?.id
+        val pending = cloudId?.let { deletes.pending(user.userId, it).size }
+        val catalogue = CloudflareCatalogueSync.status.value.takeIf { it.profileId == profile }?.phase
+        val phase = when (catalogue) {
+            CatalogueSyncPhase.DONE -> "à jour lors du dernier échange"
+            CatalogueSyncPhase.TRANSFERRING -> "transfert en cours"
+            CatalogueSyncPhase.PENDING -> "en attente"
+            CatalogueSyncPhase.FAILED -> "nouvelle tentative prévue"
+            else -> "état inconnu"
+        }
         return health.describe(healthKey(user.userId, profile)) + "\nBibliothèque : " +
             (count?.let { "$it modification(s) en attente" } ?: "profil pas encore chargé") +
-            "\nLes autres catégories sont incluses dans le résultat global de synchronisation."
+            "\nCatalogues : $phase" +
+            "\nHistorique et progression : ${pending ?: "?"} suppression(s) en attente" +
+            if (CloudflareCatalogueAccess.pinnedTmdbKey().isNotBlank()) "\nTMDB : clé verrouillée sur ce profil" else ""
     }
     private val log = Logger.withTag("KovelyxD1Sync")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -198,8 +210,9 @@ object CloudflareDataSync {
                         it.markedAtEpochMs > pending.createdAtMs }
                 else -> false
             }
-            if (!newerLocal) {
-                val row = remote[identity]
+            val row = remote[identity]
+            val newerRemote = row != null && !isDeleted(row) && pending.supersededBy(row["payload"] as? JsonObject)
+            if (!newerLocal && !newerRemote) {
                 if (row == null || !isDeleted(row)) CloudflareAccountClient.writeSync(
                     cloudId, pending.category, pending.itemKey,
                     buildJsonObject { put("removed", true) }, revision(row), deleted = true
@@ -221,12 +234,16 @@ object CloudflareDataSync {
         try { visualReady = CloudflareVisualSettingsSync.synchronize(profileId, cloudId, records) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { visualReady = false; log.w(error) { "Préférences visuelles différées" } }
+        requireSameProfile()
         val catalogueReady = CloudflareCatalogueSync.synchronize(profileId, cloudId, records)
+        requireSameProfile()
         var pluginsReady = true
         try { pluginsReady = com.kovelyx.app.features.plugins.PluginRepository.synchronizeCloudPlugins(profileId, cloudId, records) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { pluginsReady = false; log.w(error) { "Modules complémentaires différés" } }
+        requireSameProfile()
         val profileImagesReady = ProfileRepository.syncCloudflareProfileImages()
+        requireSameProfile()
         check(pluginsReady) { "Modules complémentaires en attente de synchronisation" }
         check(visualReady) { "Préférences visuelles en attente de synchronisation" }
         check(addonsReady) { "Extensions en attente de synchronisation" }

@@ -62,6 +62,46 @@ class CatalogueSnapshotEngineTest {
             }, isCurrent = { active })
     }
 
+    @Test fun offlineEditDoesNotEraseAnotherDevicesAdditionOrResurrectItsDeletion() = runBlocking {
+        val remote = Remote()
+        val pc = Device(remote, one)
+        val phone = Device(remote)
+        val tv = Device(remote)
+        assertTrue(pc.sync()); assertTrue(phone.sync()); assertTrue(tv.sync())
+        phone.edit(one.replace("Films", "Films favoris"))
+        pc.edit(one.dropLast(1) + "," + two.drop(1))
+        assertTrue(pc.sync())
+        repeat(2) { phone.sync() }
+        assertTrue(tv.sync())
+        assertTrue(tv.text.contains("Films favoris"))
+        assertTrue(tv.text.contains("Autre appareil"))
+        phone.edit(phone.text.replace("Films favoris", "Cinéma"))
+        pc.edit(one.replace("Films", "Films favoris"))
+        assertFalse(pc.sync()) // An intervening cloud change requires a rebase before publish.
+        assertTrue(pc.sync())
+        repeat(2) { phone.sync() }
+        assertTrue(tv.sync())
+        assertTrue(tv.text.contains("Cinéma"))
+        assertFalse(tv.text.contains("Autre appareil"))
+        val writes = remote.writes
+        repeat(3) { assertTrue(phone.sync()); assertTrue(tv.sync()) }
+        assertEquals(writes, remote.writes)
+    }
+
+    @Test fun separateFolderEditsSurviveOfflineAndReorderedCloud() = runBlocking {
+        val remote = Remote()
+        val initial = """[{"id":"c","folders":[{"id":"a","title":"Films"},{"id":"b","title":"Séries"}]}]"""
+        val pc = Device(remote, initial)
+        val tv = Device(remote)
+        assertTrue(pc.sync()); repeat(2) { tv.sync() }; assertTrue(pc.sync())
+        tv.edit(tv.text.replace("Films", "Films TV"))
+        val rows = Json.parseToJsonElement(pc.text.replace("Séries", "Séries PC")).jsonArray.first().jsonObject
+        pc.edit(JsonArray(listOf(JsonObject(rows + ("folders" to JsonArray(rows["folders"]!!.jsonArray.reversed()))))).toString())
+        assertTrue(pc.sync()); repeat(2) { tv.sync() }; assertTrue(pc.sync())
+        val folders = Json.parseToJsonElement(pc.text).jsonArray.first().jsonObject["folders"]!!.jsonArray
+        assertEquals(listOf("Séries PC", "Films TV"), folders.map { it.jsonObject["title"]!!.jsonPrimitive.content })
+    }
+
     @Test fun missingLocalCatalogueIsRecoveredEvenWhenCloudRevisionIsUnchanged() = runBlocking {
         val remote = Remote()
         val pc = Device(remote, one); assertTrue(pc.sync())
@@ -173,7 +213,8 @@ class CatalogueSnapshotEngineTest {
     }
 
     @Test fun oversizedOrCredentialPayloadNeverUploads() = runBlocking {
-        for (payload in listOf("""[{"api_key":"private"}]""", "[\"" + "x".repeat(CATALOGUE_MAX_BYTES) + "\"]")) {
+        for (payload in listOf("""[{"api_key":"private"}]""", """[{"id":"c","tmdbKey":"private"}]""",
+            """[{"id":"c","trakt_client_id":"private"}]""", "[\"" + "x".repeat(CATALOGUE_MAX_BYTES) + "\"]")) {
             val remote = Remote(); val pc = Device(remote, payload)
             assertFailsWith<IllegalArgumentException> { pc.sync() }
             assertEquals(0, remote.writes)

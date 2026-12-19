@@ -15,6 +15,27 @@ import org.junit.Test
 
 class WatchStateMutationStoreTest {
     @Test
+    fun queuedDeletionTimesAreScopedAndStaleAcknowledgementsIgnored() = runTest {
+        val store = harness().store
+        val show = WatchedMutationKey("show", 1, 2)
+        store.queueProgressDeletes(listOf("item"), 1)
+        store.queueWatchedDeletes(listOf(show), 1)
+        val progress = store.progressDeleteTimes(1)
+        val watched = store.watchedDeleteTimes(1)
+        assertTrue(progress.getValue("item") > 0)
+        assertTrue(watched.getValue(show) > 0)
+        assertTrue(store.progressDeleteTimes(2).isEmpty())
+        store.acknowledgeProgressDeletes(mapOf("item" to 0L), 1)
+        store.acknowledgeWatchedDeletes(mapOf(show to 0L), 1)
+        assertEquals(progress, store.progressDeleteTimes(1))
+        assertEquals(watched, store.watchedDeleteTimes(1))
+        store.acknowledgeProgressDeletes(progress, 1)
+        store.acknowledgeWatchedDeletes(watched, 1)
+        assertTrue(store.progressDeleteTimes(1).isEmpty())
+        assertTrue(store.watchedDeleteTimes(1).isEmpty())
+    }
+
+    @Test
     fun `progress mutations stay isolated by profile`() = runTest {
         val harness = harness()
         val first = progress("first", 100L)

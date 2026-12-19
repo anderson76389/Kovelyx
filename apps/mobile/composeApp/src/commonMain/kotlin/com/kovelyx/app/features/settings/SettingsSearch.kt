@@ -245,6 +245,15 @@ internal fun settingsSearchEntries(
         category = advancedCategory,
         icon = Icons.Rounded.Tune,
     )
+    addRow(
+        page = SettingsPage.Advanced,
+        key = "sync-status",
+        title = "Synchronisation du profil actif",
+        description = "Vérifier les catalogues, l’historique, la bibliothèque et les modifications en attente.",
+        pageLabel = advancedPage,
+        section = "Stockage, synchronisation et sauvegarde",
+        icon = Icons.Default.Sync,
+    )
     addPage(
         page = SettingsPage.ContentDiscovery,
         key = "content-discovery",

@@ -11,11 +11,27 @@ import org.junit.Test
 
 class CloudflareWatchDeletesTest {
     @Test
+    fun newerPlaybackAndRewatchedEpisodeSurviveOfflineDeletion() = runTest {
+        val store = mockk<WatchStateMutationStore>(relaxed = true)
+        val show = WatchedMutationKey("show", null, null)
+        coEvery { store.progressDeleteTimes(1) } returns mapOf("film" to 100L)
+        coEvery { store.watchedDeleteTimes(1) } returns mapOf(show to 100L)
+        val calls = mutableListOf<String>()
+        val result = flushCloudflareWatchDeletes(1, store,
+            mapOf("film" to CloudflareDeleteRow("film", 4, false, activityAt = 101L)),
+            listOf(CloudflareDeleteRow("a", 3, false, "show", 1, 1, 100L),
+                   CloudflareDeleteRow("b", 4, false, "show", 1, 2, 101L))) { _, key, _ -> calls += key }
+        assertEquals(listOf("a"), calls)
+        assertTrue(result.progress.isEmpty())
+        assertEquals(setOf("a"), result.watched)
+    }
+
+    @Test
     fun `deletes use current cloud revisions and are acknowledged only after success`() = runTest {
         val store = mockk<WatchStateMutationStore>(relaxed = true)
         val pending = WatchedMutationKey("show", 1, 2)
-        coEvery { store.pendingProgressDeletes(4) } returns setOf("show_s1e2")
-        coEvery { store.pendingWatchedDeletes(4) } returns setOf(pending)
+        coEvery { store.progressDeleteTimes(4) } returns mapOf("show_s1e2" to 0L)
+        coEvery { store.watchedDeleteTimes(4) } returns mapOf(pending to 0L)
         val calls = mutableListOf<Triple<String, String, Int>>()
         val result = flushCloudflareWatchDeletes(4, store,
             mapOf("show_s1e2" to CloudflareDeleteRow("show_s1e2", 7, false)),
@@ -27,15 +43,15 @@ class CloudflareWatchDeletesTest {
                             Triple("watched_items", "series:show:1:2", 3)), calls)
         assertEquals(setOf("show_s1e2"), result.progress)
         assertEquals(setOf("series:show:1:2"), result.watched)
-        coVerify { store.acknowledgeProgressDeletes(listOf("show_s1e2"), 4) }
-        coVerify { store.acknowledgeWatchedDeletes(listOf(pending), 4) }
-        coVerify(exactly = 0) { store.pendingProgressDeletes(1) }
+        coVerify { store.acknowledgeProgressDeletes(mapOf("show_s1e2" to 0L), 4) }
+        coVerify { store.acknowledgeWatchedDeletes(mapOf(pending to 0L), 4) }
+        coVerify(exactly = 0) { store.progressDeleteTimes(1) }
     }
 
     @Test
     fun `offline or conflict keeps the failed deletion pending for another pull`() = runTest {
         val store = mockk<WatchStateMutationStore>(relaxed = true)
-        coEvery { store.pendingProgressDeletes(2) } returns setOf("movie")
+        coEvery { store.progressDeleteTimes(2) } returns mapOf("movie" to 0L)
         val failure = runCatching {
             flushCloudflareWatchDeletes(2, store, emptyMap(), emptyList()) { _, _, _ ->
                 error("HTTP 409 or offline")
@@ -48,8 +64,8 @@ class CloudflareWatchDeletesTest {
     @Test
     fun `already deleted rows need no duplicate write and whole-show removal covers its episodes`() = runTest {
         val store = mockk<WatchStateMutationStore>(relaxed = true)
-        coEvery { store.pendingProgressDeletes(1) } returns setOf("movie")
-        coEvery { store.pendingWatchedDeletes(1) } returns setOf(WatchedMutationKey("show", null, null))
+        coEvery { store.progressDeleteTimes(1) } returns mapOf("movie" to 0L)
+        coEvery { store.watchedDeleteTimes(1) } returns mapOf(WatchedMutationKey("show", null, null) to 0L)
         val calls = mutableListOf<String>()
         flushCloudflareWatchDeletes(1, store,
             mapOf("movie" to CloudflareDeleteRow("movie", 4, true)),

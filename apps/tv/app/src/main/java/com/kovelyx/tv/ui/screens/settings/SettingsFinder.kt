@@ -89,7 +89,8 @@ internal fun SettingsFinder(
                 val labels = section.category.topics().map { stringResource(it) }
                 val keywords = when (section.category) {
                     SettingsCategory.PLAYBACK -> settingAliases("playback") + " autoplay"
-                    SettingsCategory.INTEGRATION -> settingAliases("tmdb-more-like-this") + " TMDB IMDb Anime Skip metadata"
+                    SettingsCategory.ADVANCED -> settingAliases("sync-status")
+                    SettingsCategory.INTEGRATION -> settingAliases("tmdb-api-key") + " " + settingAliases("tmdb-more-like-this") + " TMDB IMDb Anime Skip metadata"
                     SettingsCategory.TRACKING -> settingAliases("tracking") + " " + settingAliases("trakt-more-like-this-source") + " trakt simkl"
                     SettingsCategory.ACCOUNT -> settingAliases("account") + " connexion"
                     SettingsCategory.PROFILES -> settingAliases("switch-profile")

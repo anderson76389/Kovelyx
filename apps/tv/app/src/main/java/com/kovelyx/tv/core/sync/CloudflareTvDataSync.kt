@@ -57,7 +57,8 @@ class CloudflareTvDataSync @Inject constructor(
         val pending = state.pendingUpsertKeys.size + state.pendingDeleteKeys.size
         val watchPending = mutations.pendingProgressUpserts(profile).size + mutations.pendingProgressDeletes(profile).size +
             mutations.pendingWatchedUpserts(profile).size + mutations.pendingWatchedDeletes(profile).size
-        return health.describe(healthKey(account.id, profile)) + "\nBibliothèque : $pending modification(s) en attente\nProgression et vu : $watchPending modification(s) en attente"
+        return health.describe(healthKey(account.id, profile)) + "\nBibliothèque : $pending modification(s) en attente\nProgression et vu : $watchPending modification(s) en attente" +
+            if (CloudflareTvCatalogueAccess.pinnedTmdbKey().isNotBlank()) "\nTMDB : clé verrouillée sur ce profil" else ""
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
@@ -212,6 +213,13 @@ class CloudflareTvDataSync @Inject constructor(
         try { addons.synchronizeCloudAddons(uuid, rows, expectedActiveId = profileId, expectedOwner = owner) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { addonsReady = false; Log.w(TAG, "Extensions Cloudflare différées, configuration locale conservée", error) }
+        fun requireSameProfile() {
+            check(CloudflareTvAccountClient.account?.id == owner && profileManager.activeProfileId.value == profileId &&
+                profileManager.profiles.value.singleOrNull { it.cloudProfileId == uuid }?.id == profileId) {
+                "Compte ou profil modifié pendant la synchronisation"
+            }
+        }
+        requireSameProfile()
         val remote = rows.associateBy {
             it.optString("category") + "|" + it.optString("itemKey")
         }
@@ -219,36 +227,46 @@ class CloudflareTvDataSync @Inject constructor(
             profileId, mutations,
             remote.filterKeys { it.startsWith("watch_progress|") }.mapKeys {
                 it.key.removePrefix("watch_progress|")
-            }.mapValues { (key, row) -> CloudflareDeleteRow(key, revision(row), deleted(row)) },
+            }.mapValues { (key, row) -> CloudflareDeleteRow(key, revision(row), deleted(row),
+                activityAt = payload(row)?.optLong("lastUpdatedEpochMs") ?: 0L) },
             remote.filterKeys { it.startsWith("watched_items|") }.map { (key, row) ->
                 val data = payload(row)
                 CloudflareDeleteRow(key.removePrefix("watched_items|"), revision(row), deleted(row),
                     data?.optString("id").orEmpty(),
                     data?.takeIf { it.has("season") }?.optInt("season"),
-                    data?.takeIf { it.has("episode") }?.optInt("episode"))
+                    data?.takeIf { it.has("episode") }?.optInt("episode"),
+                    activityAt = data?.optLong("markedAtEpochMs") ?: 0L)
             }
         ) { category, key, revision ->
+            requireSameProfile()
             CloudflareTvAccountClient.writeSync(uuid, category, key,
                 JSONObject().put("removed", true), revision, deleted = true)
         }
+        requireSameProfile()
         syncLibrary(profileId, uuid, remote)
+        requireSameProfile()
         syncProgress(profileId, uuid, remote.filterKeys {
             !it.startsWith("watch_progress|") || it.removePrefix("watch_progress|") !in deletedKeys.progress
         }, deletedKeys.progress)
+        requireSameProfile()
         syncWatched(profileId, uuid, remote.filterKeys {
             !it.startsWith("watched_items|") || it.removePrefix("watched_items|") !in deletedKeys.watched
         }, deletedKeys.watched)
         // Addons are already reconciled; apply their layout after watch state.
+        requireSameProfile()
         val catalogueReady = try { catalogues.synchronize(profileId, uuid, rows) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { false }
+        requireSameProfile()
         var preferencesReady = true
         try { preferencesReady = preferences.synchronize(profileId, uuid, rows) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { preferencesReady = false; Log.w(TAG, "Préférences TV différées", error) }
+        requireSameProfile()
         try { profileMedia.synchronize(reportFailure = true) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { imagesReady = false; Log.w(TAG, "Images Cloudflare différées", error) }
+        requireSameProfile()
         check(preferencesReady) { "Préférences TV en attente" }
         check(addonsReady) { "Extensions TV en attente" }
         check(catalogueAccessReady) { "Accès aux catalogues en attente de synchronisation" }
