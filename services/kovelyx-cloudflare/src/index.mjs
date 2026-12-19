@@ -190,7 +190,8 @@ async function handleSync(request, env, user, url) {
     if (!filtered && url.searchParams.has("profileCursor")) {
       const cursor = decodeProfileCursor(url.searchParams.get("profileCursor"));
       if (!cursor) return jsonResponse({error:"Curseur de profil invalide"},400);
-      const {rows, nextCursor} = await readProfilePage(env.DB, user.id, profileId, cursor, limit);
+      const historyOnly = url.searchParams.get("mode") === "history";
+      const {rows, nextCursor} = await readProfilePage(env.DB, user.id, profileId, cursor, limit, historyOnly);
       return jsonResponse({
         items: rows.map(row => ({...row, payload: JSON.parse(row.payload), deleted: row.deleted === 1})),
         limit, offset, nextCursor, nextOffset: nextCursor ? offset + limit : null, partial: !!nextCursor

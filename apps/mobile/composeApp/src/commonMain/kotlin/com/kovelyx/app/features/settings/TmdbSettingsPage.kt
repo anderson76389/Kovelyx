@@ -361,6 +361,7 @@ private fun TmdbToggleRow(
 @Composable
 private fun CatalogueAccessRow(settings: TmdbSettings) {
     val scope = rememberCoroutineScope()
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     val revision by CloudflareCatalogueAccess.revision.collectAsState()
     val integrationRevision by KovelyxIntegrationCredentials.revision.collectAsState()
     val account by com.kovelyx.app.core.auth.AuthRepository.state.collectAsState()
@@ -378,10 +379,19 @@ private fun CatalogueAccessRow(settings: TmdbSettings) {
     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Accès aux catalogues sur mes appareils", fontWeight = FontWeight.SemiBold)
         Text(when {
-            locked -> "Clé TMDB verrouillée pour ce profil. Elle reste prioritaire sur les appareils connectés. Pour la changer, ouvrez Ma-Collection → Kovelyx Cloud → Accès TMDB sur mes appareils."
+            locked -> "Clé TMDB verrouillée pour ce profil. Elle reste prioritaire sur les appareils connectés."
             shared -> "Partage actif pour ce profil."
             else -> "Les accès TMDB et Trakt peuvent rester locaux à cet appareil."
         })
+        TextButton(enabled = !busy, onClick = {
+            try {
+                uriHandler.openUri("https://anderson76389.github.io/Ma-Collection/#/tmdb")
+            } catch (_: Exception) {
+                message = "Ouvrez Ma Collection dans un navigateur et recherchez « Verrouiller TMDB »."
+            }
+        }) {
+            Text(if (locked) "Gérer le verrou TMDB dans Ma Collection" else "Verrouiller TMDB dans Ma Collection")
+        }
         if (target == null) {
             Text("Connectez-vous et attendez la synchronisation du profil pour partager ses accès.")
         } else if (!locked && tmdb.isBlank() && trakt.isBlank()) {

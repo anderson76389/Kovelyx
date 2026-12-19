@@ -31,6 +31,7 @@ private data class CatalogueState(
     val pendingHash: String? = null,
     val localHash: String? = null,
     val collectionBase: Map<String, String>? = null,
+    val layoutBase: Map<String, String>? = null,
     val revision: Int = 0,
 )
 
@@ -166,13 +167,16 @@ class CatalogueSnapshotEngine(
         // A TV background poll may have captured its head before a foreground publish.
         if (head != null && head.revision < state.revision) return@withLock false
         val changes = if (kind == "collections") CatalogueChanges(digest) else null
+        val layout = if (kind == "layout") LayoutChanges(digest) else null
         val initialized = state.initialized || (head != null && state.pendingHash == head.sha256)
         val local = current()
         valid()
         if (!state.dirty && initialized && state.remoteHash == head?.sha256 &&
             state.localHash == digest(local.encodeToByteArray())) {
-            if (changes != null && state.collectionBase == null)
-                return@withLock save(key, entry, state.copy(collectionBase = changes.checkpoint(local), revision = head?.revision ?: 0))
+            if ((changes != null && state.collectionBase == null) || (layout != null && state.layoutBase == null) ||
+                state.revision != (head?.revision ?: 0))
+                return@withLock save(key, entry, state.copy(collectionBase = changes?.checkpoint(local),
+                    layoutBase = layout?.checkpoint(local), revision = head?.revision ?: 0))
             return@withLock true
         }
 
@@ -184,29 +188,35 @@ class CatalogueSnapshotEngine(
             val text = parts.joinToString("") { it.text }
             val bytes = text.encodeToByteArray()
             require(bytes.size == remoteHead.utf8Bytes && digest(bytes) == remoteHead.sha256) { "Catalogue incomplet ; données locales conservées" }
-            Json.parseToJsonElement(text)
+            // All consumers parse before applying or publishing.
             return text
         }
 
-        val concurrent = changes != null && state.initialized && state.dirty && head != null &&
+        val concurrent = (changes != null || state.layoutBase != null) && state.initialized && state.dirty && head != null &&
             head.sha256 != state.remoteHash && head.sha256 != state.pendingHash
         if (head != null && (!initialized || !state.dirty || concurrent)) {
             val received = receive(head)
             valid()
-            if (load(key).raw != entry.raw || current() != local) return@withLock false
+            if (store.load(key) != entry.raw || current() != local) return@withLock false
+            valid()
             val merged = when {
-                concurrent && state.collectionBase != null -> changes!!.merge(state.collectionBase, local, received)
+                concurrent && layout != null && state.layoutBase != null -> layout.merge(state.layoutBase, local, received)
+                concurrent && changes != null && state.collectionBase != null -> changes.merge(state.collectionBase, local, received)
                 !initialized || concurrent -> mergeInitialCatalogue(kind, received, local, state.dirty)
                 else -> received
             }
             require(merged.encodeToByteArray().size <= CATALOGUE_MAX_BYTES) { "Ensemble des catalogues supérieur à 4 Mo ; données locales conservées" }
-            if (Json.parseToJsonElement(merged) != Json.parseToJsonElement(local) && !apply(local, merged)) return@withLock false
+            val mergedJson = Json.parseToJsonElement(merged)
+            val pending = merged != received && mergedJson != Json.parseToJsonElement(received)
+            val needsApply = merged != local && mergedJson != Json.parseToJsonElement(local)
             valid()
-            val pending = Json.parseToJsonElement(merged) != Json.parseToJsonElement(received)
+            if (needsApply && !apply(local, merged)) return@withLock false
+            valid()
             val projected = current()
             valid()
             return@withLock save(key, entry, state.copy(profileUuid = profileUuid, initialized = true,
                 collectionBase = changes?.checkpoint(if (pending) received else projected), revision = head.revision,
+                layoutBase = layout?.checkpoint(if (pending) received else projected),
                 remoteHash = head.sha256, dirty = pending, pendingHash = null,
                 localHash = digest(projected.encodeToByteArray()))) && !pending
         }
@@ -215,7 +225,8 @@ class CatalogueSnapshotEngine(
         if (kind == "layout" && head != null && state.dirty) {
             val previous = receive(head)
             valid()
-            if (load(key).raw != entry.raw || current() != local) return@withLock false
+            if (store.load(key) != entry.raw || current() != local) return@withLock false
+            valid()
             publication = mergeInitialCatalogue(kind, previous, local, preferLocal = true)
         }
         val bytes = publication.encodeToByteArray()
@@ -236,15 +247,26 @@ class CatalogueSnapshotEngine(
         validate(Json.parseToJsonElement(publication))
         val hash = digest(bytes)
         val base = changes?.checkpoint(local)
+        val layoutBase = layout?.checkpoint(local)
         val publishedRevision = if (hash == head?.sha256) head.revision else (head?.revision ?: 0) + 1
         if (hash != head?.sha256) {
             // Persist the attempted hash before network I/O. If publication succeeds
             // but its response is lost, its own old snapshot is never unioned back
             // into a newer local edit during initial migration.
-            if (!save(key, entry, state.copy(profileUuid = profileUuid, pendingHash = hash, dirty = true))) return@withLock false
-            entry = load(key)
+            val uploading = state.copy(profileUuid = profileUuid, pendingHash = hash, dirty = true)
+            val marker = json.encodeToString(uploading)
+            valid()
+            if (!store.compareAndSave(key, entry.raw, marker)) return@withLock false
+            entry = Entry(marker, uploading)
             val parts = splitCatalogue(publication)
-            for (part in parts) { valid(); remote.putChunk(profileUuid, kind, hash, part) }
+            for (part in parts) {
+                valid()
+                // An edit replaces the marker. Never commit an upload we know is obsolete.
+                if (store.load(key) != marker) return@withLock false
+                remote.putChunk(profileUuid, kind, hash, part)
+            }
+            valid()
+            if (current() != local || store.load(key) != marker) return@withLock false
             valid()
             remote.publish(profileUuid, kind, CatalogueHead(hash, parts.size, bytes.size, head?.revision ?: 0))
         }
@@ -256,7 +278,7 @@ class CatalogueSnapshotEngine(
             valid()
             if (save(key, latest, latest.state.copy(profileUuid = profileUuid, initialized = true,
                 remoteHash = hash, pendingHash = null, dirty = !unchanged,
-                collectionBase = base, revision = publishedRevision,
+                collectionBase = base, layoutBase = layoutBase, revision = publishedRevision,
                 localHash = if (unchanged) digest(local.encodeToByteArray()) else latest.state.localHash))) return@withLock unchanged
         }
         @Suppress("UNREACHABLE_CODE")

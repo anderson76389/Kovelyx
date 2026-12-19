@@ -1,6 +1,7 @@
 package com.kovelyx.tv.core.sync
 
 import com.kovelyx.tv.domain.model.WatchedMutationKey
+import com.kovelyx.tv.domain.model.WatchedItem
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -11,11 +12,31 @@ import org.junit.Test
 
 class CloudflareWatchDeletesTest {
     @Test
+    fun overlappingShowAndEpisodeRemovalsWriteOnceAndKeepLocalReplay() = runTest {
+        val store = mockk<WatchStateMutationStore>(relaxed = true)
+        val show = WatchedMutationKey("show", null, null)
+        val first = WatchedMutationKey("show", 1, 1)
+        val second = WatchedMutationKey("show", 1, 2)
+        coEvery { store.progressDeleteTimes(1) } returns emptyMap()
+        coEvery { store.watchedDeleteTimes(1) } returns mapOf(show to 100L, first to 110L)
+        coEvery { store.pendingWatchedUpserts(1) } returns mapOf(
+            second to WatchedItem("show", "series", "Série", 1, 2, 120L))
+        val calls = mutableListOf<String>()
+        val result = flushCloudflareWatchDeletes(1, store, emptyMap(),
+            listOf(CloudflareDeleteRow("a", 3, false, "show", 1, 1, 90L),
+                   CloudflareDeleteRow("b", 4, false, "show", 1, 2, 80L),
+                   CloudflareDeleteRow("c", 1, false, "show", 1, 3, 115L))) { _, key, _ -> calls += key }
+        assertEquals(listOf("a"), calls)
+        assertEquals(setOf("a"), result.watched)
+    }
+
+    @Test
     fun newerPlaybackAndRewatchedEpisodeSurviveOfflineDeletion() = runTest {
         val store = mockk<WatchStateMutationStore>(relaxed = true)
         val show = WatchedMutationKey("show", null, null)
         coEvery { store.progressDeleteTimes(1) } returns mapOf("film" to 100L)
         coEvery { store.watchedDeleteTimes(1) } returns mapOf(show to 100L)
+        coEvery { store.pendingWatchedUpserts(1) } returns emptyMap()
         val calls = mutableListOf<String>()
         val result = flushCloudflareWatchDeletes(1, store,
             mapOf("film" to CloudflareDeleteRow("film", 4, false, activityAt = 101L)),
@@ -32,6 +53,7 @@ class CloudflareWatchDeletesTest {
         val pending = WatchedMutationKey("show", 1, 2)
         coEvery { store.progressDeleteTimes(4) } returns mapOf("show_s1e2" to 0L)
         coEvery { store.watchedDeleteTimes(4) } returns mapOf(pending to 0L)
+        coEvery { store.pendingWatchedUpserts(4) } returns emptyMap()
         val calls = mutableListOf<Triple<String, String, Int>>()
         val result = flushCloudflareWatchDeletes(4, store,
             mapOf("show_s1e2" to CloudflareDeleteRow("show_s1e2", 7, false)),
@@ -66,6 +88,7 @@ class CloudflareWatchDeletesTest {
         val store = mockk<WatchStateMutationStore>(relaxed = true)
         coEvery { store.progressDeleteTimes(1) } returns mapOf("movie" to 0L)
         coEvery { store.watchedDeleteTimes(1) } returns mapOf(WatchedMutationKey("show", null, null) to 0L)
+        coEvery { store.pendingWatchedUpserts(1) } returns emptyMap()
         val calls = mutableListOf<String>()
         flushCloudflareWatchDeletes(1, store,
             mapOf("movie" to CloudflareDeleteRow("movie", 4, true)),

@@ -17,8 +17,9 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
-from backup_validation import validate_export
+from backup_validation import validated_snapshot
 
 ENCRYPTED = "kovelyx-d1.sql.cms"
 CERT = ROOT.parents[1] / ".github" / "cloudflare-backup-recipient.pem"
@@ -32,7 +33,8 @@ def sha256(path: Path) -> str:
     return hash_value.hexdigest()
 
 
-def verify_artifact(artifact: Path, key: Path, cert: Path = CERT) -> dict:
+def verify_artifact(artifact: Path, key: Path, cert: Path = CERT, *,
+                    portable_output: Path | None = None) -> dict:
     artifact = artifact.resolve(strict=True)
     key = key.resolve(strict=True)
     cert = cert.resolve(strict=True)
@@ -68,17 +70,20 @@ def verify_artifact(artifact: Path, key: Path, cert: Path = CERT) -> dict:
             raise ValueError("Déchiffrement impossible : mauvaise clé ou copie endommagée.")
         if sha256(sql) != manifest.get("sql_sha256"):
             raise ValueError("L'empreinte du SQL restauré ne correspond pas au manifeste.")
-        outcome = validate_export(sql)
-        expected_counts = manifest.get("counts", {}).get("tables")
-        if not isinstance(expected_counts, dict) or outcome["tables"] != expected_counts:
-            raise ValueError("Les nombres de lignes après restauration diffèrent du manifeste.")
-        for name in ("verified_media", "verified_catalogues", "legacy_inline_catalogues"):
-            if outcome[name] != manifest["counts"].get(name):
-                raise ValueError("Vérification des données restaurées incohérente.")
+        with validated_snapshot(sql) as (source, outcome):
+            expected_counts = manifest.get("counts", {}).get("tables")
+            if not isinstance(expected_counts, dict) or outcome["tables"] != expected_counts:
+                raise ValueError("Les nombres de lignes après restauration diffèrent du manifeste.")
+            for name in ("verified_media", "verified_catalogues", "legacy_inline_catalogues"):
+                if outcome[name] != manifest["counts"].get(name):
+                    raise ValueError("Vérification des données restaurées incohérente.")
+            if portable_output is not None:
+                from portable.prepare import save_database
+                save_database(portable_output, source, expected_counts)
         return {"restored": True, "tables_verified": len(outcome["tables"]),
                 "media_checked": outcome["verified_media"],
                 "catalogues_checked": outcome["verified_catalogues"],
-                "environment": "in-memory-sqlite-only"}
+                "environment": "portable-sqlite" if portable_output is not None else "in-memory-sqlite-only"}
 
 
 def main() -> None:
@@ -89,9 +94,13 @@ def main() -> None:
                         help="Dossier extrait de l'archive GitHub Actions chiffrée.")
     parser.add_argument("--private-key", required=True, type=Path,
                         help="Chemin local de la clé privée (ne jamais la publier).")
+    parser.add_argument("--portable-output", type=Path,
+                        help="Créer une NOUVELLE base SQLite en clair sur un volume privé chiffré.")
     args = parser.parse_args()
     try:
-        result = verify_artifact(args.artifact_dir, args.private_key)
+        result = verify_artifact(args.artifact_dir, args.private_key, portable_output=args.portable_output)
+        if args.portable_output is not None:
+            print("Base SQLite privée créée en clair. Conservez-la sur un volume chiffré.")
         print("PASS: restauration hors ligne : SQL, intégrité, profils, PIN, images et catalogues.")
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
     except Exception as error:
