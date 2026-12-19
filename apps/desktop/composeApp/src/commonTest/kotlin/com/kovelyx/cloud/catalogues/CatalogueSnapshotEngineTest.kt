@@ -171,6 +171,48 @@ class CatalogueSnapshotEngineTest {
         assertEquals(two, tv.text); assertEquals(0, tv.applies)
     }
 
+    @Test fun offlineReorderKeepsRemoteVisibilityAndUnknownFields() {
+        val changes = LayoutChanges(::digest)
+        val a = """{"addon_id":"a","type":"movie","catalog_id":"movies","enabled":true}"""
+        val b = """{"is_collection":true,"collection_id":"b","enabled":true}"""
+        val initial = """{"items":[$a,$b]}"""
+        val local = """{"items":[$b,$a]}"""
+        val remote = """{"future":42,"items":[$a,$b]}""".replaceFirst("\"enabled\":true", "\"enabled\":false,\"new_option\":1")
+        val merged = Json.parseToJsonElement(changes.merge(changes.checkpoint(initial), local, remote)).jsonObject
+        val rows = merged.getValue("items").jsonArray
+        assertEquals(42, merged.getValue("future").jsonPrimitive.int)
+        assertEquals("b", rows[0].jsonObject.getValue("collection_id").jsonPrimitive.content)
+        assertEquals(1, rows[1].jsonObject.getValue("new_option").jsonPrimitive.int)
+        assertFalse(rows[1].jsonObject.getValue("enabled").jsonPrimitive.boolean)
+    }
+
+    @Test fun offlineVisibilityKeepsRemoteOrderTitleAndNewRows() = runBlocking {
+        val remote = Remote()
+        val a = """{"is_collection":true,"collection_id":"a","enabled":true,"custom_title":"A","order":0}"""
+        val b = """{"is_collection":true,"collection_id":"b","enabled":true,"custom_title":"B","order":1}"""
+        val c = """{"is_collection":true,"collection_id":"c","enabled":false,"order":2}"""
+        val pc = Device(remote, """{"hide_unreleased_content":false,"items":[$a,$b]}""", "layout")
+        val tv = Device(remote, """{"items":[]}""", "layout")
+        val phone = Device(remote, """{"items":[]}""", "layout")
+        assertTrue(pc.sync()); assertTrue(tv.sync()); assertTrue(phone.sync())
+        tv.edit(tv.text.replaceFirst("\"enabled\":true", "\"enabled\":false"))
+        val first = b.replace("B", "Cinéma").replace("1}", "0}")
+        val second = a.replace("A", "Films").replace("0}", "1}")
+        pc.edit("""{"hide_unreleased_content":true,"items":[$first,$second,$c]}""")
+        assertTrue(pc.sync())
+        repeat(2) { tv.sync() }
+        assertTrue(phone.sync()); assertTrue(pc.sync())
+        val result = Json.parseToJsonElement(phone.text).jsonObject
+        val rows = result.getValue("items").jsonArray.map { it.jsonObject }
+        assertEquals(listOf("b","a","c"), rows.map { it.getValue("collection_id").jsonPrimitive.content })
+        assertEquals("Films", rows[1].getValue("custom_title").jsonPrimitive.content)
+        assertFalse(rows[1].getValue("enabled").jsonPrimitive.boolean)
+        assertTrue(result.getValue("hide_unreleased_content").jsonPrimitive.boolean)
+        val writes = remote.writes
+        repeat(3) { assertTrue(pc.sync()); assertTrue(tv.sync()); assertTrue(phone.sync()) }
+        assertEquals(writes, remote.writes)
+    }
+
     @Test fun layoutEditPreservesUnknownFieldsAndUnavailableCatalogues() = runBlocking {
         val remote = Remote()
         val pc = Device(remote, """{"items":[{"addon_id":"a","type":"movie","catalog_id":"x","enabled":true,"order":0,"future_option":true},{"addon_id":"b","type":"series","catalog_id":"y","order":1}],"future_root":"preserved"}""", "layout")

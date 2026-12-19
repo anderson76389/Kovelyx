@@ -142,7 +142,7 @@ class PreferenceSnapshotEngineTest {
     }
 
     @Test fun settingsSearchAndRecommendationEligibility() {
-        for (query in listOf("synchro catalogues", "historique de visionnage", "clé TMDB verrouillée", "lock tdmb")) {
+        for (query in listOf("syncro des catalogues", "synchro des historiques", "synchro hors ligne", "historique de visionnage", "clé TMDB verrouillée", "lock tdmb")) {
             val words = query.foldSettingText().split(" ")
             assertTrue(listOf("sync-status", "tmdb-api-key").any { key ->
                 val index = settingAliases(key).foldSettingText()

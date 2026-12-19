@@ -31,6 +31,7 @@ private data class CatalogueState(
     val pendingHash: String? = null,
     val localHash: String? = null,
     val collectionBase: Map<String, String>? = null,
+    val layoutBase: Map<String, String>? = null,
     val revision: Int = 0,
 )
 
@@ -166,13 +167,16 @@ class CatalogueSnapshotEngine(
         // A TV background poll may have captured its head before a foreground publish.
         if (head != null && head.revision < state.revision) return@withLock false
         val changes = if (kind == "collections") CatalogueChanges(digest) else null
+        val layout = if (kind == "layout") LayoutChanges(digest) else null
         val initialized = state.initialized || (head != null && state.pendingHash == head.sha256)
         val local = current()
         valid()
         if (!state.dirty && initialized && state.remoteHash == head?.sha256 &&
             state.localHash == digest(local.encodeToByteArray())) {
-            if (changes != null && state.collectionBase == null)
-                return@withLock save(key, entry, state.copy(collectionBase = changes.checkpoint(local), revision = head?.revision ?: 0))
+            if ((changes != null && state.collectionBase == null) || (layout != null && state.layoutBase == null) ||
+                state.revision != (head?.revision ?: 0))
+                return@withLock save(key, entry, state.copy(collectionBase = changes?.checkpoint(local),
+                    layoutBase = layout?.checkpoint(local), revision = head?.revision ?: 0))
             return@withLock true
         }
 
@@ -188,14 +192,15 @@ class CatalogueSnapshotEngine(
             return text
         }
 
-        val concurrent = changes != null && state.initialized && state.dirty && head != null &&
+        val concurrent = (changes != null || state.layoutBase != null) && state.initialized && state.dirty && head != null &&
             head.sha256 != state.remoteHash && head.sha256 != state.pendingHash
         if (head != null && (!initialized || !state.dirty || concurrent)) {
             val received = receive(head)
             valid()
             if (load(key).raw != entry.raw || current() != local) return@withLock false
             val merged = when {
-                concurrent && state.collectionBase != null -> changes!!.merge(state.collectionBase, local, received)
+                concurrent && layout != null && state.layoutBase != null -> layout.merge(state.layoutBase, local, received)
+                concurrent && changes != null && state.collectionBase != null -> changes.merge(state.collectionBase, local, received)
                 !initialized || concurrent -> mergeInitialCatalogue(kind, received, local, state.dirty)
                 else -> received
             }
@@ -207,6 +212,7 @@ class CatalogueSnapshotEngine(
             valid()
             return@withLock save(key, entry, state.copy(profileUuid = profileUuid, initialized = true,
                 collectionBase = changes?.checkpoint(if (pending) received else projected), revision = head.revision,
+                layoutBase = layout?.checkpoint(if (pending) received else projected),
                 remoteHash = head.sha256, dirty = pending, pendingHash = null,
                 localHash = digest(projected.encodeToByteArray()))) && !pending
         }
@@ -236,6 +242,7 @@ class CatalogueSnapshotEngine(
         validate(Json.parseToJsonElement(publication))
         val hash = digest(bytes)
         val base = changes?.checkpoint(local)
+        val layoutBase = layout?.checkpoint(local)
         val publishedRevision = if (hash == head?.sha256) head.revision else (head?.revision ?: 0) + 1
         if (hash != head?.sha256) {
             // Persist the attempted hash before network I/O. If publication succeeds
@@ -256,7 +263,7 @@ class CatalogueSnapshotEngine(
             valid()
             if (save(key, latest, latest.state.copy(profileUuid = profileUuid, initialized = true,
                 remoteHash = hash, pendingHash = null, dirty = !unchanged,
-                collectionBase = base, revision = publishedRevision,
+                collectionBase = base, layoutBase = layoutBase, revision = publishedRevision,
                 localHash = if (unchanged) digest(local.encodeToByteArray()) else latest.state.localHash))) return@withLock unchanged
         }
         @Suppress("UNREACHABLE_CODE")
