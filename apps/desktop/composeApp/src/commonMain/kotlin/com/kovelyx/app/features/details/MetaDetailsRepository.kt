@@ -1,5 +1,6 @@
 package com.kovelyx.app.features.details
 
+import com.kovelyx.maintenance.ui.allowProfileRecommendations
 import co.touchlab.kermit.Logger
 import com.kovelyx.app.features.addons.AddonManifest
 import com.kovelyx.app.features.addons.AddonRepository
@@ -19,6 +20,8 @@ import com.kovelyx.app.features.servers.message
 import com.kovelyx.app.features.servers.serverFailure
 import com.kovelyx.app.features.tmdb.TmdbMetadataService
 import com.kovelyx.app.features.tmdb.TmdbService
+import com.kovelyx.app.core.cloud.CloudflareCatalogueAccess
+import com.kovelyx.app.features.tmdb.TmdbSettingsStorage
 import com.kovelyx.app.features.tmdb.TmdbSettingsRepository
 import com.kovelyx.app.features.trakt.TraktAuthRepository
 import com.kovelyx.app.features.trakt.TraktConnectionMode
@@ -476,9 +479,9 @@ object MetaDetailsRepository {
                 log.w { "Failed to load Simkl related titles" }
             }.getOrDefault(emptyList())
 
-            return meta.copy(
+            if (items.isNotEmpty()) return meta.copy(
                 moreLikeThis = items,
-                moreLikeThisSource = MoreLikeThisSource.SIMKL.takeIf { items.isNotEmpty() },
+                moreLikeThisSource = MoreLikeThisSource.SIMKL,
             )
         }
 
@@ -499,19 +502,26 @@ object MetaDetailsRepository {
                 log.w { "Failed to load Trakt related titles" }
             }.getOrDefault(emptyList())
 
-            return meta.copy(
+            if (items.isNotEmpty()) return meta.copy(
                 moreLikeThis = items,
-                moreLikeThisSource = MoreLikeThisSource.TRAKT.takeIf { items.isNotEmpty() },
+                moreLikeThisSource = MoreLikeThisSource.TRAKT,
             )
         }
 
         val tmdbSettings = TmdbSettingsRepository.snapshot()
-        if (!tmdbSettings.enabled || !tmdbSettings.useMoreLikeThis) {
+        if (!allowProfileRecommendations(TmdbSettingsStorage.loadEnabled(), tmdbSettings.useMoreLikeThis,
+                CloudflareCatalogueAccess.pinnedTmdbKey().isNotBlank())) {
             return meta.copy(moreLikeThis = emptyList(), moreLikeThisSource = null)
         }
-
+        val items = meta.moreLikeThis.ifEmpty {
+            if (!supportsMoreLikeThis(meta, fallbackItemType)) return meta
+            withTimeoutOrNull(TMDB_ENRICH_TIMEOUT_MS) {
+                TmdbMetadataService.relatedForDetails(meta, fallbackItemId, tmdbSettings.language)
+            }.orEmpty()
+        }
         return meta.copy(
-            moreLikeThisSource = MoreLikeThisSource.TMDB.takeIf { meta.moreLikeThis.isNotEmpty() },
+            moreLikeThis = items,
+            moreLikeThisSource = MoreLikeThisSource.TMDB.takeIf { items.isNotEmpty() },
         )
     }
 
@@ -545,7 +555,9 @@ object MetaDetailsRepository {
         return shouldUseTraktMoreLikeThis(
             isAuthenticated = isTraktAuthenticated,
             source = trackingSettings.moreLikeThisSource,
-        ) || !tmdbSettings.enabled || !tmdbSettings.useMoreLikeThis || meta.moreLikeThisSource == null && meta.moreLikeThis.isNotEmpty()
+        ) || shouldUseSimklMoreLikeThis(trackingSettings.moreLikeThisSource) ||
+            !tmdbSettings.enabled || !tmdbSettings.useMoreLikeThis || meta.moreLikeThis.isEmpty() ||
+            meta.moreLikeThisSource == null
     }
 
     private fun buildMetaScreenSettingsFingerprint(
@@ -562,6 +574,7 @@ object MetaDetailsRepository {
             append("${settings.enabled}:${settings.apiKey.trim()}:$providers")
             append("|mdblist_account=${settings.accountScope.takeUnless { settings.hasApiKey }}")
             append("|more_like=${trackingSettings.moreLikeThisSource}:$traktAuthMode")
+            append("|catalogue=${CloudflareCatalogueAccess.revision.value}")
             append("|tmdb=${tmdbSettings.enabled}:${tmdbSettings.useMoreLikeThis}:${tmdbSettings.language}")
         }
     }

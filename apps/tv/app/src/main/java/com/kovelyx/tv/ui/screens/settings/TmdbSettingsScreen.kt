@@ -227,7 +227,7 @@ fun TmdbSettingsContent(
                         title = stringResource(R.string.tmdb_more_like_this_title),
                         subtitle = stringResource(R.string.tmdb_more_like_this_subtitle),
                         checked = uiState.useMoreLikeThis,
-                        enabled = uiState.enabled,
+                        enabled = uiState.recommendationsAvailable,
                         onToggle = {
                             viewModel.onEvent(
                                 TmdbSettingsEvent.ToggleMoreLikeThis(!uiState.useMoreLikeThis)

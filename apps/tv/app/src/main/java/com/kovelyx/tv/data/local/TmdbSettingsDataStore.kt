@@ -1,5 +1,6 @@
 package com.kovelyx.tv.data.local
 
+import com.kovelyx.maintenance.ui.allowProfileRecommendations
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
@@ -67,6 +69,12 @@ class TmdbSettingsDataStore @Inject constructor(
             )
         }
     }.stateIn(scope, SharingStarted.Eagerly, TmdbSettings())
+
+    suspend fun recommendationsEnabled(includeSwitch: Boolean = true): Boolean {
+        val prefs = store().data.first()
+        return allowProfileRecommendations(prefs[enabledKey], !includeSwitch || (prefs[useMoreLikeThisKey] ?: true),
+            com.kovelyx.tv.core.sync.CloudflareTvCatalogueAccess.pinnedTmdbKey().isNotBlank())
+    }
 
     suspend fun setEnabled(enabled: Boolean) {
         store().edit { it[enabledKey] = enabled }

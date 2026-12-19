@@ -1,5 +1,7 @@
 package com.kovelyx.app.features.settings
 
+import com.kovelyx.maintenance.ui.foldSettingText
+import com.kovelyx.maintenance.ui.settingAliases
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -1327,19 +1329,6 @@ private fun SettingsSearchEmptyState(isTablet: Boolean) {
     }
 }
 
-private fun String.foldSettingText(): String = buildString {
-    for (c in this@foldSettingText.lowercase()) append(when (c) {
-        'é', 'è', 'ê', 'ë' -> 'e'
-        'à', 'â', 'ä' -> 'a'
-        'î', 'ï' -> 'i'
-        'ô', 'ö' -> 'o'
-        'ù', 'û', 'ü' -> 'u'
-        'ç' -> 'c'
-        '-', '’', '\'' -> ' '
-        else -> c
-    })
-}
-
 private fun settingsSearchResults(
     query: String,
     entries: List<SettingsSearchEntry>,
@@ -1352,10 +1341,19 @@ private fun settingsSearchResults(
 
     if (terms.isEmpty()) return emptyList()
 
-    return entries.filter { entry ->
-        val searchable = entry.searchableText.foldSettingText()
-        terms.all { term -> searchable.contains(term) }
-    }
+    val phrase = terms.joinToString(" ")
+    return entries.mapNotNull { entry ->
+        val title = entry.title.foldSettingText()
+        val index = (entry.searchableText + " " + settingAliases(entry.key)).foldSettingText()
+        val score = when {
+            title == phrase -> 0
+            title.startsWith(phrase) -> 1
+            terms.all { it in title } -> 2
+            terms.all { it in index } -> 3
+            else -> return@mapNotNull null
+        }
+        score to entry
+    }.sortedBy { it.first }.map { it.second }
 }
 
 private fun SettingsSearchEntry.resultDescription(): String {

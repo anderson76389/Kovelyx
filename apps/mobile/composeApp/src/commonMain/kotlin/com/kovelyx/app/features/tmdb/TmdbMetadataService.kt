@@ -1,5 +1,6 @@
 package com.kovelyx.app.features.tmdb
 
+import com.kovelyx.maintenance.ui.relatedTitles
 import co.touchlab.kermit.Logger
 import com.kovelyx.app.features.addons.httpGetText
 import com.kovelyx.app.features.details.MetaCompany
@@ -919,7 +920,7 @@ object TmdbMetadataService {
         settings: TmdbSettings,
     ): TmdbEnrichment? = withContext(Dispatchers.Default) {
         val normalizedLanguage = normalizeTmdbLanguage(language)
-        val cacheKey = "$tmdbId:$mediaType:$normalizedLanguage"
+        val cacheKey = "$tmdbId:$mediaType:$normalizedLanguage:${settings.useMoreLikeThis}:${settings.useCollections}"
         enrichmentCache[cacheKey]?.let { return@withContext it }
 
         val numericId = tmdbId.toIntOrNull() ?: return@withContext null
@@ -1191,6 +1192,14 @@ object TmdbMetadataService {
         }.getOrNull()
     }
 
+    internal suspend fun relatedForDetails(meta: MetaDetails, fallbackId: String, language: String): List<MetaPreview> {
+        val type = normalizeMetaType(meta.type)
+        val id = (TmdbService.ensureTmdbId(meta.id, type, fallbackImdbId = meta.imdbId)
+            ?: TmdbService.ensureTmdbId(fallbackId, type, fallbackImdbId = meta.imdbId))
+            ?.toIntOrNull() ?: return emptyList()
+        return fetchMoreLikeThis(id, type, normalizeTmdbLanguage(language))
+    }
+
     private suspend fun fetchMoreLikeThis(
         tmdbId: Int,
         mediaType: String,
@@ -1199,13 +1208,16 @@ object TmdbMetadataService {
         val cacheKey = "$tmdbId:$mediaType:$language:recommendations"
         moreLikeThisCache[cacheKey]?.let { return it }
 
-        val response = fetch<TmdbRecommendationResponse>(
-            endpoint = "$mediaType/$tmdbId/recommendations",
+        suspend fun candidates(endpoint: String) = fetch<TmdbRecommendationResponse>(
+            endpoint = "$mediaType/$tmdbId/$endpoint",
             query = mapOf("language" to language),
-        ) ?: return emptyList()
+        )?.results?.relatedTitles(tmdbId, mediaType, { it.id }, { it.mediaType }) { rec ->
+            listOfNotNull(rec.title, rec.name, rec.originalTitle, rec.originalName).firstOrNull { it.isNotBlank() }
+        }
 
-        val items = response.results
-            .filter { it.id > 0 }
+        // An empty successful page is distinct from an authentication or network failure.
+        val primary = candidates("recommendations") ?: return emptyList()
+        val items = primary.ifEmpty { candidates("similar").orEmpty() }
             .mapNotNull { recommendation ->
                 val inferredType = when (recommendation.mediaType?.lowercase()) {
                     "tv" -> "series"
@@ -1236,7 +1248,7 @@ object TmdbMetadataService {
             }
             .take(12)
 
-        moreLikeThisCache[cacheKey] = items
+        if (items.isNotEmpty()) moreLikeThisCache[cacheKey] = items
         return items
     }
 

@@ -202,12 +202,17 @@ internal fun LazyListScope.tmdbSettingsContent(
                     onCheckedChange = TmdbSettingsRepository::setUseSeasonPosters,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
+                val accessRevision by CloudflareCatalogueAccess.revision.collectAsState()
+                val profileRecommendations = remember(accessRevision, settings.enabled) {
+                    com.kovelyx.app.features.tmdb.TmdbSettingsStorage.loadEnabled() == null &&
+                        CloudflareCatalogueAccess.pinnedTmdbKey().isNotBlank()
+                }
                 TmdbToggleRow(
                     isTablet = isTablet,
                     title = stringResource(Res.string.settings_tmdb_module_more_like_this),
                     description = stringResource(Res.string.settings_tmdb_module_more_like_this_description),
                     checked = settings.useMoreLikeThis,
-                    enabled = enrichmentControlsEnabled,
+                    enabled = enrichmentControlsEnabled || profileRecommendations,
                     onCheckedChange = TmdbSettingsRepository::setUseMoreLikeThis,
                 )
                 SettingsGroupDivider(isTablet = isTablet)

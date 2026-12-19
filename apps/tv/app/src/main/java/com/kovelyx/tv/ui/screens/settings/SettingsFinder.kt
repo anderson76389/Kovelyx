@@ -1,5 +1,7 @@
 package com.kovelyx.tv.ui.screens.settings
 
+import com.kovelyx.maintenance.ui.foldSettingText
+import com.kovelyx.maintenance.ui.settingAliases
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,13 +26,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.kovelyx.tv.R
-import java.text.Normalizer
 
 internal fun matchesSetting(text: String, query: String): Boolean {
-    fun fold(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
-        .replace(Regex("\\p{M}+"), "").replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
-    val index = fold(text)
-    return fold(query).split(' ').all { it in index }
+    val index = text.foldSettingText()
+    return query.foldSettingText().split(' ').all { it in index }
 }
 
 private fun SettingsCategory.topics() = when (this) {
@@ -41,9 +40,9 @@ private fun SettingsCategory.topics() = when (this) {
     SettingsCategory.CONTENT_DISCOVERY -> listOf(R.string.addon_title, R.string.settings_plugins)
     SettingsCategory.PLAYBACK -> listOf(R.string.playback_section_player_title, R.string.playback_section_subtitles,
         R.string.audio_preferred_lang, R.string.sub_text_color, R.string.sub_size, R.string.settings_p2p_title)
-    SettingsCategory.INTEGRATION -> listOf(R.string.tmdb_language_dialog_title, R.string.mdblist_title,
+    SettingsCategory.INTEGRATION -> listOf(R.string.tmdb_more_like_this_title, R.string.tmdb_language_dialog_title, R.string.mdblist_title,
         R.string.settings_org_debrid_title, R.string.settings_animeskip_subtitle)
-    SettingsCategory.TRACKING -> listOf(R.string.mdblist_trakt_title, R.string.trakt_watch_progress_title, R.string.trakt_library_source_title)
+    SettingsCategory.TRACKING -> listOf(R.string.trakt_more_like_this_source_title, R.string.mdblist_trakt_title, R.string.trakt_watch_progress_title, R.string.trakt_library_source_title)
     SettingsCategory.ADVANCED -> listOf(R.string.advanced_section_cache, R.string.settings_network, R.string.experience_mode_group_title)
     SettingsCategory.ABOUT -> listOf(R.string.update_title, R.string.about_update_banner_title)
     else -> emptyList()
@@ -89,10 +88,12 @@ internal fun SettingsFinder(
             val results = sections.map { section ->
                 val labels = section.category.topics().map { stringResource(it) }
                 val keywords = when (section.category) {
-                    SettingsCategory.PLAYBACK -> "VLC ExoPlayer audio sous titres autoplay"
-                    SettingsCategory.INTEGRATION -> "TMDB IMDb Anime Skip metadata"
-                    SettingsCategory.ACCOUNT -> "Cloud sync connexion"
-                    SettingsCategory.CONTENT_DISCOVERY -> "catalogues extensions addons"
+                    SettingsCategory.PLAYBACK -> settingAliases("playback") + " autoplay"
+                    SettingsCategory.INTEGRATION -> settingAliases("tmdb-more-like-this") + " TMDB IMDb Anime Skip metadata"
+                    SettingsCategory.TRACKING -> settingAliases("tracking") + " " + settingAliases("trakt-more-like-this-source") + " trakt simkl"
+                    SettingsCategory.ACCOUNT -> settingAliases("account") + " connexion"
+                    SettingsCategory.PROFILES -> settingAliases("switch-profile")
+                    SettingsCategory.CONTENT_DISCOVERY -> settingAliases("collections") + " " + settingAliases("addons")
                     else -> ""
                 }
                 section to (labels + keywords)

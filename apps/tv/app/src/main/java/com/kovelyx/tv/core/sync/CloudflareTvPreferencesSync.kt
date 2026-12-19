@@ -67,7 +67,30 @@ class CloudflareTvPreferencesSync @Inject constructor(
         return if (content.isBlank()) buildJsonObject {} else Json.parseToJsonElement(content).jsonObject
     }
 
+    private fun portable(feature: String, prefs: Preferences) = buildJsonObject {
+        if (feature == PortablePreferences.SOURCE) {
+            val stored = prefs[stringPreferencesKey("more_like_this_source")]
+            put("more_like_this_source", com.kovelyx.tv.data.local.recommendationsSourceFromStorage(stored).name)
+        } else {
+            val keys = if (feature == PortablePreferences.METADATA) PortablePreferences.metadata else PortablePreferences.flags
+            for (key in keys) prefs[booleanPreferencesKey(key)]?.let { put(key, it) }
+            if (feature == PortablePreferences.PLAYER) for (key in PortablePreferences.languages) {
+                val value = prefs[stringPreferencesKey(key)]
+                if (value != null || key in PortablePreferences.optional) put(key, value.orEmpty())
+            }
+        }
+    }
+
     init {
+        for ((feature, store) in PortablePreferences.stores) {
+            scope.launch {
+                profiles.activeProfileId.collectLatest { pid ->
+                    factory.get(pid, store).data.map { portable(feature, it) }.distinctUntilChanged().drop(1).collect {
+                        if (!applying) edited(feature, pid)
+                    }
+                }
+            }
+        }
         scope.launch {
             profiles.activeProfileId.collectLatest { pid ->
                 factory.get(pid, "layout_settings").data.map(::resumeSettings).distinctUntilChanged().drop(1).collect {
@@ -141,101 +164,119 @@ class CloudflareTvPreferencesSync @Inject constructor(
             listOf("visual_theme_v1", resumeFeature, posterFeature, metadataFeature, pluginFeature)
             else listOf("visual_theme_v1", resumeFeature, posterFeature, metadataFeature)
         var ready = true
-        for (feature in features) {
-            suspend fun snapshot() = when (feature) {
-                pluginFeature -> pluginSnapshot()
-                resumeFeature -> resumeSettings(factory.get(pid, "layout_settings").data.first())
-                posterFeature -> posterSettings(factory.get(pid, "layout_settings").data.first())
-                metadataFeature -> metadataSettings(factory.get(pid, "tmdb_settings").data.first())
-                else -> theme(factory.get(pid, "theme_settings").data.first())
-            }
-            val fullRow = preferenceRow(rows, feature)
-            val themeKeys = setOf("selected_theme", "custom_theme_colors", "amoled_enabled")
-            val row = fullRow?.let {
-                when (feature) {
-                    "visual_theme_v1" -> it.copy(payload = JsonObject(it.payload.filterKeys(themeKeys::contains)))
-                    resumeFeature -> it.copy(payload = JsonObject(resumeFields(it.payload).filterKeys(resumeKeys::contains)))
-                    else -> it
+        for (feature in PortablePreferences.stores.keys + features) {
+            try {
+                suspend fun snapshot() = when (feature) {
+                    in PortablePreferences.stores -> portable(feature, factory.get(pid, PortablePreferences.stores.getValue(feature)).data.first())
+                    pluginFeature -> pluginSnapshot()
+                    resumeFeature -> resumeSettings(factory.get(pid, "layout_settings").data.first())
+                    posterFeature -> posterSettings(factory.get(pid, "layout_settings").data.first())
+                    metadataFeature -> metadataSettings(factory.get(pid, "tmdb_settings").data.first())
+                    else -> theme(factory.get(pid, "theme_settings").data.first())
                 }
-            }
-            val done = engine.synchronize(owner, uuid, feature, row, current = { check(current()); snapshot() },
-                apply = { expected, next ->
-                    check(current())
-                    if (snapshot() != expected) false else {
-                        applying = true
-                        try {
-                            if (feature == pluginFeature) {
-                                val pluginManager = manager.get()
-                                val repos = next["repositories"]?.jsonArray.orEmpty().map { it.jsonObject }
-                                require(repos.size <= 100)
-                                pluginManager.isSyncingFromRemote = true
-                                try {
-                                    if (repos.isEmpty()) plugins.repositories.first().forEach { check(current()); pluginManager.removeRepository(it.id) }
-                                    else pluginManager.reconcileWithRemoteRepoUrls(repos.map { RemotePluginInfo(it["url"]!!.jsonPrimitive.content, it["repo_type"]?.jsonPrimitive?.content) })
-                                    check(current())
-                                    val installed = plugins.repositories.first().map { it.url }.toSet()
-                                    check(repos.all { it["url"]!!.jsonPrimitive.content in installed }) { "Module indisponible : reprise nécessaire" }
-                                    val disabled = next["disabled"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content }.toSet()
-                                    val byId = plugins.repositories.first().associateBy { it.id }
-                                    plugins.saveScrapers(plugins.scrapers.first().map { it.copy(enabled = it.manifestEnabled && (byId[it.repositoryId]?.url.orEmpty() + "|" + it.filename) !in disabled) })
-                                    plugins.setPluginsEnabled(next["enabled"]?.jsonPrimitive?.booleanOrNull ?: true)
-                                    plugins.setGroupStreamsByRepository(next["group"]?.jsonPrimitive?.booleanOrNull ?: false)
-                                } finally { pluginManager.isSyncingFromRemote = false }
-                            } else if (feature == posterFeature) {
-                                val pattern = next["pattern"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                                require(pattern.length <= 8192)
-                                val all = next["allScreens"]?.jsonPrimitive?.booleanOrNull == true
-                                val keys = next["screens"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content }.toSet()
-                                factory.get(pid, "layout_settings").edit { values ->
-                                    check(current())
-                                    if (pattern.isBlank()) values.remove(posterPatternKey) else values[posterPatternKey] = pattern
-                                    val stored = if (all) null else CustomPosterScreen.toStorageValue(CustomPosterScreen.fromKeys(keys))
-                                    if (stored == null) values.remove(posterScreensKey) else values[posterScreensKey] = stored
-                                }
-                            } else if (feature == metadataFeature) {
-                                val language = next["language"]?.jsonPrimitive?.contentOrNull ?: error("Langue absente")
-                                require(language.length <= 35 && (language.isEmpty() || language.matches(Regex("[A-Za-z0-9-]+"))))
-                                factory.get(pid, "tmdb_settings").edit { values ->
-                                    check(current())
-                                    values[metadataLanguageKey] = language
-                                }
-                            } else if (feature == resumeFeature) {
-                                factory.get(pid, "layout_settings").edit { values ->
-                                    check(current())
-                                    for (key in resumeKeys) {
-                                        val preference = booleanPreferencesKey(key)
-                                        val flag = next[key]?.jsonPrimitive?.booleanOrNull
-                                        if (flag == null) values.remove(preference) else values[preference] = flag
-                                    }
-                                }
-                            } else {
-                                factory.get(pid, "theme_settings").edit { values ->
-                                    check(current())
-                                    for (key in listOf("selected_theme", "custom_theme_colors")) {
-                                        val localKey = stringPreferencesKey(key)
-                                        val value = next[key]?.jsonObject?.get("value")?.jsonPrimitive?.content
-                                        if (value == null) values.remove(localKey) else values[localKey] = value
-                                    }
-                                    val amoled = next["amoled_enabled"]?.jsonObject?.get("value")?.jsonPrimitive?.booleanOrNull
-                                    if (amoled == null) values.remove(booleanPreferencesKey("amoled_mode")) else values[booleanPreferencesKey("amoled_mode")] = amoled
-                                }
-                            }
-                            check(current()); true
-                        } finally { applying = false }
+                val fullRow = preferenceRow(rows, feature)
+                val themeKeys = setOf("selected_theme", "custom_theme_colors", "amoled_enabled")
+                val row = fullRow?.let {
+                    when (feature) {
+                        "visual_theme_v1" -> it.copy(payload = JsonObject(it.payload.filterKeys(themeKeys::contains)))
+                        resumeFeature -> it.copy(payload = JsonObject(resumeFields(it.payload).filterKeys(resumeKeys::contains)))
+                        else -> it
                     }
-                }, publish = { value, revision ->
-                    check(current())
-                    // Retain mobile-only theme fields when this TV changes its common theme.
-                    val payload = when (feature) {
-                        "visual_theme_v1" -> JsonObject((fullRow?.payload.orEmpty() - themeKeys) + value)
-                        resumeFeature -> buildJsonObject {
-                            put("value", JsonObject((resumeFields(fullRow?.payload) - resumeKeys) + value).toString())
+                }
+                val done = engine.synchronize(owner, uuid, feature, row, current = { check(current()); snapshot() },
+                    apply = { expected, next ->
+                        check(current())
+                        if (snapshot() != expected) false else {
+                            applying = true
+                            try {
+                                if (feature in PortablePreferences.stores) {
+                                    factory.get(pid, PortablePreferences.stores.getValue(feature)).edit { values ->
+                                        check(current() && portable(feature, values) == expected)
+                                        for ((key, element) in next) {
+                                            val value = element.jsonPrimitive
+                                            if (!value.isString) values[booleanPreferencesKey(key)] = value.boolean
+                                            else if (value.content.isEmpty()) values.remove(stringPreferencesKey(key))
+                                            else values[stringPreferencesKey(key)] = value.content
+                                        }
+                                    }
+                                } else if (feature == pluginFeature) {
+                                    val pluginManager = manager.get()
+                                    val repos = next["repositories"]?.jsonArray.orEmpty().map { it.jsonObject }
+                                    require(repos.size <= 100)
+                                    pluginManager.isSyncingFromRemote = true
+                                    try {
+                                        if (repos.isEmpty()) plugins.repositories.first().forEach { check(current()); pluginManager.removeRepository(it.id) }
+                                        else pluginManager.reconcileWithRemoteRepoUrls(repos.map { RemotePluginInfo(it["url"]!!.jsonPrimitive.content, it["repo_type"]?.jsonPrimitive?.content) })
+                                        check(current())
+                                        val installed = plugins.repositories.first().map { it.url }.toSet()
+                                        check(repos.all { it["url"]!!.jsonPrimitive.content in installed }) { "Module indisponible : reprise nécessaire" }
+                                        val disabled = next["disabled"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content }.toSet()
+                                        val byId = plugins.repositories.first().associateBy { it.id }
+                                        plugins.saveScrapers(plugins.scrapers.first().map { it.copy(enabled = it.manifestEnabled && (byId[it.repositoryId]?.url.orEmpty() + "|" + it.filename) !in disabled) })
+                                        plugins.setPluginsEnabled(next["enabled"]?.jsonPrimitive?.booleanOrNull ?: true)
+                                        plugins.setGroupStreamsByRepository(next["group"]?.jsonPrimitive?.booleanOrNull ?: false)
+                                    } finally { pluginManager.isSyncingFromRemote = false }
+                                } else if (feature == posterFeature) {
+                                    val pattern = next["pattern"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                                    require(pattern.length <= 8192)
+                                    val all = next["allScreens"]?.jsonPrimitive?.booleanOrNull == true
+                                    val keys = next["screens"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content }.toSet()
+                                    factory.get(pid, "layout_settings").edit { values ->
+                                        check(current())
+                                        if (pattern.isBlank()) values.remove(posterPatternKey) else values[posterPatternKey] = pattern
+                                        val stored = if (all) null else CustomPosterScreen.toStorageValue(CustomPosterScreen.fromKeys(keys))
+                                        if (stored == null) values.remove(posterScreensKey) else values[posterScreensKey] = stored
+                                    }
+                                } else if (feature == metadataFeature) {
+                                    val language = next["language"]?.jsonPrimitive?.contentOrNull ?: error("Langue absente")
+                                    require(language.length <= 35 && (language.isEmpty() || language.matches(Regex("[A-Za-z0-9-]+"))))
+                                    factory.get(pid, "tmdb_settings").edit { values ->
+                                        check(current())
+                                        values[metadataLanguageKey] = language
+                                    }
+                                } else if (feature == resumeFeature) {
+                                    factory.get(pid, "layout_settings").edit { values ->
+                                        check(current())
+                                        for (key in resumeKeys) {
+                                            val preference = booleanPreferencesKey(key)
+                                            val flag = next[key]?.jsonPrimitive?.booleanOrNull
+                                            if (flag == null) values.remove(preference) else values[preference] = flag
+                                        }
+                                    }
+                                } else {
+                                    factory.get(pid, "theme_settings").edit { values ->
+                                        check(current())
+                                        for (key in listOf("selected_theme", "custom_theme_colors")) {
+                                            val localKey = stringPreferencesKey(key)
+                                            val value = next[key]?.jsonObject?.get("value")?.jsonPrimitive?.content
+                                            if (value == null) values.remove(localKey) else values[localKey] = value
+                                        }
+                                        val amoled = next["amoled_enabled"]?.jsonObject?.get("value")?.jsonPrimitive?.booleanOrNull
+                                        if (amoled == null) values.remove(booleanPreferencesKey("amoled_mode")) else values[booleanPreferencesKey("amoled_mode")] = amoled
+                                    }
+                                }
+                                check(current()); true
+                            } finally { applying = false }
                         }
-                        else -> value
-                    }
-                    CloudflareTvAccountClient.writeSync(uuid, "profile_settings", feature, JSONObject(payload.toString()), revision)
-                }, isCurrent = ::current)
-            if (!done) ready = false
+                    }, publish = { value, revision ->
+                        check(current())
+                        // Retain mobile-only theme fields when this TV changes its common theme.
+                        val payload = when (feature) {
+                            "visual_theme_v1" -> JsonObject((fullRow?.payload.orEmpty() - themeKeys) + value)
+                            resumeFeature -> buildJsonObject {
+                                put("value", JsonObject((resumeFields(fullRow?.payload) - resumeKeys) + value).toString())
+                            }
+                            else -> value
+                        }
+                        CloudflareTvAccountClient.writeSync(uuid, "profile_settings", feature, JSONObject(payload.toString()), revision)
+                    }, isCurrent = ::current)
+                if (!done) ready = false
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                check(current())
+                ready = false
+            }
         }
         return ready
     }
