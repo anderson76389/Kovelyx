@@ -1,5 +1,6 @@
 package com.kovelyx.app.features.details
 
+import com.kovelyx.maintenance.ui.allowProfileRecommendations
 import co.touchlab.kermit.Logger
 import com.kovelyx.app.features.addons.AddonManifest
 import com.kovelyx.app.features.addons.AddonRepository
@@ -19,6 +20,8 @@ import com.kovelyx.app.features.servers.message
 import com.kovelyx.app.features.servers.serverFailure
 import com.kovelyx.app.features.tmdb.TmdbMetadataService
 import com.kovelyx.app.features.tmdb.TmdbService
+import com.kovelyx.app.core.cloud.CloudflareCatalogueAccess
+import com.kovelyx.app.features.tmdb.TmdbSettingsStorage
 import com.kovelyx.app.features.tmdb.TmdbSettingsRepository
 import com.kovelyx.app.features.trakt.TraktAuthRepository
 import com.kovelyx.app.features.trakt.TraktConnectionMode
@@ -96,16 +99,18 @@ object MetaDetailsRepository {
             scope.launch {
                 val enrichedMeta = withContext(Dispatchers.Default) {
                     enrichForMetaScreen(
-                        requestKey = requestKey,
                         meta = cachedBaseMeta,
                         fallbackItemId = id,
                         fallbackItemType = type,
                         settings = mdbListSettings,
-                        settingsFingerprint = metaScreenSettingsFingerprint,
                     )
                 }
+                if (activeRequestKey != requestKey) return@launch
+                cachedMetaByRequestKey[requestKey] = cachedEntry.copy(
+                    metaScreenMeta = enrichedMeta,
+                    metaScreenSettingsFingerprint = metaScreenSettingsFingerprint,
+                )
                 _uiState.value = MetaDetailsUiState(meta = enrichedMeta.withUnreleasedFilter())
-                activeRequestKey = requestKey
             }
             return
         }
@@ -142,6 +147,7 @@ object MetaDetailsRepository {
                     return@launch
                 }
 
+                if (activeRequestKey != requestKey) return@launch
                 log.w { "No addon provides meta for type=$type id=$id" }
                 _uiState.value = MetaDetailsUiState(
                     errorMessage = getString(Res.string.details_no_addon_meta),
@@ -180,6 +186,7 @@ object MetaDetailsRepository {
                 return@launch
             }
 
+            if (activeRequestKey != requestKey) return@launch
             _uiState.value = MetaDetailsUiState(
                 errorMessage = getString(Res.string.details_load_failed_all_addons),
             )
@@ -384,6 +391,7 @@ object MetaDetailsRepository {
         mdbListSettings: com.kovelyx.app.features.mdblist.MdbListSettings,
         metaScreenSettingsFingerprint: String,
     ) {
+        if (activeRequestKey != requestKey) return
         val cachedEntry = CachedMetaEntry(baseMeta = meta)
         cachedMetaByRequestKey[requestKey] = cachedEntry
 
@@ -399,14 +407,13 @@ object MetaDetailsRepository {
         )
         val enrichedMeta = withContext(Dispatchers.Default) {
             enrichForMetaScreen(
-                requestKey = requestKey,
                 meta = meta,
                 fallbackItemId = fallbackItemId,
                 fallbackItemType = fallbackItemType,
                 settings = mdbListSettings,
-                settingsFingerprint = metaScreenSettingsFingerprint,
             )
         }
+        if (activeRequestKey != requestKey) return
         cachedMetaByRequestKey[requestKey] = cachedEntry.copy(
             metaScreenMeta = enrichedMeta,
             metaScreenSettingsFingerprint = metaScreenSettingsFingerprint,
@@ -416,12 +423,10 @@ object MetaDetailsRepository {
     }
 
     private suspend fun enrichForMetaScreen(
-        requestKey: String,
         meta: MetaDetails,
         fallbackItemId: String,
         fallbackItemType: String,
         settings: com.kovelyx.app.features.mdblist.MdbListSettings,
-        settingsFingerprint: String,
     ): MetaDetails {
         val mdbListEnrichedMeta = withTimeoutOrNull(MDBLIST_ENRICH_TIMEOUT_MS) {
             MdbListMetadataService.enrichMeta(
@@ -435,17 +440,6 @@ object MetaDetailsRepository {
             fallbackItemId = fallbackItemId,
             fallbackItemType = fallbackItemType,
         )
-
-        cachedMetaByRequestKey[requestKey] = cachedMetaByRequestKey[requestKey]
-            ?.copy(
-                metaScreenMeta = enrichedMeta,
-                metaScreenSettingsFingerprint = settingsFingerprint,
-            )
-            ?: CachedMetaEntry(
-                baseMeta = meta,
-                metaScreenMeta = enrichedMeta,
-                metaScreenSettingsFingerprint = settingsFingerprint,
-            )
 
         return enrichedMeta
     }
@@ -473,12 +467,13 @@ object MetaDetailsRepository {
                     fallbackItemType = fallbackItemType,
                 )
             }.onFailure { error ->
+                if (error is CancellationException) throw error
                 log.w { "Failed to load Simkl related titles" }
             }.getOrDefault(emptyList())
 
-            return meta.copy(
+            if (items.isNotEmpty()) return meta.copy(
                 moreLikeThis = items,
-                moreLikeThisSource = MoreLikeThisSource.SIMKL.takeIf { items.isNotEmpty() },
+                moreLikeThisSource = MoreLikeThisSource.SIMKL,
             )
         }
 
@@ -496,22 +491,30 @@ object MetaDetailsRepository {
                     fallbackItemType = fallbackItemType,
                 )
             }.onFailure { error ->
+                if (error is CancellationException) throw error
                 log.w { "Failed to load Trakt related titles" }
             }.getOrDefault(emptyList())
 
-            return meta.copy(
+            if (items.isNotEmpty()) return meta.copy(
                 moreLikeThis = items,
-                moreLikeThisSource = MoreLikeThisSource.TRAKT.takeIf { items.isNotEmpty() },
+                moreLikeThisSource = MoreLikeThisSource.TRAKT,
             )
         }
 
         val tmdbSettings = TmdbSettingsRepository.snapshot()
-        if (!tmdbSettings.enabled || !tmdbSettings.useMoreLikeThis) {
+        if (!allowProfileRecommendations(TmdbSettingsStorage.loadEnabled(), tmdbSettings.useMoreLikeThis,
+                CloudflareCatalogueAccess.pinnedTmdbKey().isNotBlank())) {
             return meta.copy(moreLikeThis = emptyList(), moreLikeThisSource = null)
         }
-
+        val items = meta.moreLikeThis.ifEmpty {
+            if (!supportsMoreLikeThis(meta, fallbackItemType)) return meta
+            withTimeoutOrNull(TMDB_ENRICH_TIMEOUT_MS) {
+                TmdbMetadataService.relatedForDetails(meta, fallbackItemId, tmdbSettings.language)
+            }.orEmpty()
+        }
         return meta.copy(
-            moreLikeThisSource = MoreLikeThisSource.TMDB.takeIf { meta.moreLikeThis.isNotEmpty() },
+            moreLikeThis = items,
+            moreLikeThisSource = MoreLikeThisSource.TMDB.takeIf { items.isNotEmpty() },
         )
     }
 
@@ -545,7 +548,9 @@ object MetaDetailsRepository {
         return shouldUseTraktMoreLikeThis(
             isAuthenticated = isTraktAuthenticated,
             source = trackingSettings.moreLikeThisSource,
-        ) || !tmdbSettings.enabled || !tmdbSettings.useMoreLikeThis || meta.moreLikeThisSource == null && meta.moreLikeThis.isNotEmpty()
+        ) || shouldUseSimklMoreLikeThis(trackingSettings.moreLikeThisSource) ||
+            !tmdbSettings.enabled || !tmdbSettings.useMoreLikeThis || meta.moreLikeThis.isEmpty() ||
+            meta.moreLikeThisSource == null
     }
 
     private fun buildMetaScreenSettingsFingerprint(
@@ -562,6 +567,7 @@ object MetaDetailsRepository {
             append("${settings.enabled}:${settings.apiKey.trim()}:$providers")
             append("|mdblist_account=${settings.accountScope.takeUnless { settings.hasApiKey }}")
             append("|more_like=${trackingSettings.moreLikeThisSource}:$traktAuthMode")
+            append("|catalogue=${CloudflareCatalogueAccess.revision.value}")
             append("|tmdb=${tmdbSettings.enabled}:${tmdbSettings.useMoreLikeThis}:${tmdbSettings.language}")
         }
     }

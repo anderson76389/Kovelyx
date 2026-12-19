@@ -216,8 +216,13 @@ class MetaDetailsViewModel @Inject constructor(
 
     private fun observeTraktCommentsAvailability() {
         viewModelScope.launch {
-            traktSettingsDataStore.moreLikeThisSource.collectLatest { source ->
+            combine(
+                traktSettingsDataStore.moreLikeThisSource,
+                tmdbSettingsDataStore.settings.map { Triple(it.enabled, it.useMoreLikeThis, it.language) }.distinctUntilChanged(),
+                com.kovelyx.tv.core.sync.CloudflareTvCatalogueAccess.revision
+            ) { source, _, _ -> source }.collectLatest { source ->
                 moreLikeThisSourcePreference = source
+                _uiState.value.meta?.let { loadMoreLikeThisAsync(it) }
             }
         }
         viewModelScope.launch {
@@ -1269,69 +1274,44 @@ class MetaDetailsViewModel @Inject constructor(
     }
 
     private fun loadMoreLikeThisAsync(meta: Meta) {
+        if (isServerItem) return
         moreLikeThisJob?.cancel()
         moreLikeThisJob = viewModelScope.launch {
-            val source = when {
+            var source = when {
                 shouldLoadSimklMoreLikeThis() -> MoreLikeThisSource.SIMKL
                 shouldLoadTraktMoreLikeThis(meta) -> MoreLikeThisSource.TRAKT
-                else -> {
-                    val settings = tmdbSettingsDataStore.settings.first()
-                    if (!shouldLoadMoreLikeThis(settings)) {
-                        _uiState.update { it.copy(moreLikeThis = emptyList(), moreLikeThisSource = null) }
-                        return@launch
-                    }
-                    MoreLikeThisSource.TMDB
-                }
+                else -> MoreLikeThisSource.TMDB
             }
-
-            val rawRecommendations = when (source) {
-                MoreLikeThisSource.TRAKT -> {
-                    runCatching {
-                        traktRelatedService.getRelated(
-                            meta = meta,
-                            fallbackItemId = itemId,
-                            fallbackItemType = itemType
-                        )
-                    }.getOrElse {
-                        Log.w(TAG, "Failed to load Trakt related titles for ${meta.id}: ${it.message}")
-                        emptyList()
-                    }
+            val preferred = try {
+                when (source) {
+                    MoreLikeThisSource.TRAKT -> traktRelatedService.getRelated(
+                        meta = meta, fallbackItemId = itemId, fallbackItemType = itemType)
+                    MoreLikeThisSource.SIMKL -> simklRelatedService.getRelated(
+                        meta = meta, fallbackItemId = itemId, fallbackItemType = itemType)
+                    MoreLikeThisSource.TMDB -> emptyList()
                 }
-
-                MoreLikeThisSource.SIMKL -> {
-                    runCatching {
-                        simklRelatedService.getRelated(
-                            meta = meta,
-                            fallbackItemId = itemId,
-                            fallbackItemType = itemType
-                        )
-                    }.getOrElse {
-                        Log.w(TAG, "Failed to load Simkl related titles for ${meta.id}: ${it.message}")
-                        emptyList()
-                    }
-                }
-
-                MoreLikeThisSource.TMDB -> {
-                    val settings = tmdbSettingsDataStore.settings.first()
-                    val tmdbContentType = resolveTmdbContentType(meta)
-                    val tmdbLookupType = tmdbContentType.toApiString()
-                    val tmdbId = tmdbService.ensureTmdbId(meta.id, tmdbLookupType, fallbackImdbId = meta.imdbId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                Log.w(TAG, "Source de recommandations indisponible")
+                emptyList()
+            }
+            val rawRecommendations = if (preferred.isNotEmpty() || !tmdbSettingsDataStore.recommendationsEnabled()) {
+                preferred
+            } else {
+                source = MoreLikeThisSource.TMDB
+                val tmdbContentType = resolveTmdbContentType(meta)
+                try {
+                    val id = tmdbService.ensureTmdbId(meta.id, tmdbContentType.toApiString(), fallbackImdbId = meta.imdbId)
                         ?: tmdbService.ensureTmdbId(itemId, itemType, fallbackImdbId = meta.imdbId)
-                    if (tmdbId.isNullOrBlank()) {
-                        _uiState.update { it.copy(moreLikeThis = emptyList(), moreLikeThisSource = null) }
-                        return@launch
-                    }
-
-                    runCatching {
-                        tmdbMetadataService.fetchMoreLikeThis(
-                            tmdbId = tmdbId,
-                            contentType = tmdbContentType,
-                            language = settings.language
-                        )
-                    }.getOrElse {
-                        Log.w(TAG, "Failed to load More like this for ${meta.id}: ${it.message}")
-                        emptyList()
-                    }
+                    if (id.isNullOrBlank()) emptyList() else tmdbMetadataService.fetchMoreLikeThis(
+                        tmdbId = id, contentType = tmdbContentType,
+                        language = tmdbSettingsDataStore.settings.value.language)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    Log.w(TAG, "Recommandations TMDB indisponibles")
+                    emptyList()
                 }
             }
 
@@ -1357,10 +1337,6 @@ class MetaDetailsViewModel @Inject constructor(
                 }
             }
         }
-    }
-
-    private fun shouldLoadMoreLikeThis(settings: TmdbSettings): Boolean {
-        return settings.enabled && settings.useMoreLikeThis
     }
 
     private fun shouldLoadTraktMoreLikeThis(meta: Meta): Boolean {

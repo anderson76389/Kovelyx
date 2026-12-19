@@ -1,5 +1,6 @@
 package com.kovelyx.tv.core.tmdb
 
+import com.kovelyx.maintenance.ui.relatedTitles
 import android.util.Log
 import com.kovelyx.tv.BuildConfig
 import com.kovelyx.tv.data.remote.api.TmdbAggregateCreditsResponse
@@ -669,22 +670,21 @@ class TmdbMetadataService(
             else -> "movie"
         }
 
-        val includeImageLanguage = buildString {
-            append(normalizedLanguage.substringBefore("-"))
-            append(",")
-            append(normalizedLanguage)
-            append(",en,null")
-        }
-
         try {
-            val recommendations = when (tmdbType) {
-                "tv" -> tmdbApi.getTvRecommendations(numericId, TMDB_API_KEY, normalizedLanguage).body()
-                else -> tmdbApi.getMovieRecommendations(numericId, TMDB_API_KEY, normalizedLanguage).body()
+            val apiKey = TMDB_API_KEY.takeIf { it.isNotBlank() } ?: return@withContext emptyList()
+            suspend fun candidates(similar: Boolean): List<TmdbRecommendationResult>? {
+                val response = when {
+                    tmdbType == "tv" && similar -> tmdbApi.getSimilarShows(numericId, apiKey, normalizedLanguage)
+                    similar -> tmdbApi.getSimilarMovies(numericId, apiKey, normalizedLanguage)
+                    tmdbType == "tv" -> tmdbApi.getTvRecommendations(numericId, apiKey, normalizedLanguage)
+                    else -> tmdbApi.getMovieRecommendations(numericId, apiKey, normalizedLanguage)
+                }
+                return response.body()?.results?.relatedTitles(numericId, tmdbType, { it.id }, { it.mediaType }) { rec ->
+                    listOfNotNull(rec.title, rec.name, rec.originalTitle, rec.originalName).firstOrNull { it.isNotBlank() }
+                }
             }
-
-            val rawResults = recommendations?.results
-                .orEmpty()
-                .filter { it.id > 0 }
+            val primary = candidates(false) ?: return@withContext emptyList()
+            val rawResults = primary.ifEmpty { candidates(true).orEmpty() }
             val languageCode = normalizedLanguage.substringBefore("-")
             val sortedResults = rawResults
                 .sortedWith(
@@ -706,72 +706,32 @@ class TmdbMetadataService(
                 sortedResults
             }).take(itemLimit)
 
-            val items = coroutineScope {
-                recommendationResults.map { rec ->
-                    async {
-                        val recTmdbType = when (rec.mediaType?.trim()?.lowercase()) {
-                            "tv" -> "tv"
-                            "movie" -> "movie"
-                            else -> tmdbType
-                        }
-                        val recContentType = if (recTmdbType == "tv") ContentType.SERIES else ContentType.MOVIE
-                        val title = rec.title?.takeIf { it.isNotBlank() }
-                            ?: rec.name?.takeIf { it.isNotBlank() }
-                            ?: rec.originalTitle?.takeIf { it.isNotBlank() }
-                            ?: rec.originalName?.takeIf { it.isNotBlank() }
-                            ?: return@async null
-
-                        val localizedBackdropPath = runCatching {
-                            when (recTmdbType) {
-                                "tv" -> tmdbApi.getTvImages(rec.id, TMDB_API_KEY, includeImageLanguage).body()
-                                else -> tmdbApi.getMovieImages(rec.id, TMDB_API_KEY, includeImageLanguage).body()
-                            }
-                        }.getOrNull()?.let { images ->
-                            selectBestLocalizedImagePath(
-                                images = images.backdrops.orEmpty(),
-                                normalizedLanguage = normalizedLanguage
-                            )
-                        }
-
-                        val backdrop = buildImageUrl(localizedBackdropPath ?: rec.backdropPath, size = "w1280")
-                        val fallbackPoster = buildImageUrl(rec.posterPath, size = "w780")
-
-                        val releaseInfo = if (recTmdbType == "tv") {
-                            val startYear = rec.firstAirDate.yearPart()
-                            if (startYear != null) {
-                                val tvDetails = runCatching {
-                                    tmdbApi.getTvDetails(rec.id, TMDB_API_KEY, normalizedLanguage).body()
-                                }.getOrNull()
-                                val status = tvDetails?.status
-                                val endYear = tvDetails?.lastAirDate.yearPart()
-                                buildShowYearRange(startYear, endYear, status)
-                            } else null
-                        } else {
-                            rec.releaseDate.yearPart()
-                        }
-
-                        MetaPreview(
-                            id = "tmdb:${rec.id}",
-                            type = recContentType,
-                            name = title,
-                            poster = backdrop ?: fallbackPoster,
-                            posterShape = PosterShape.LANDSCAPE,
-                            background = backdrop,
-                            logo = null,
-                            description = rec.overview?.takeIf { it.isNotBlank() },
-                            releaseInfo = releaseInfo,
-                            imdbRating = rec.voteAverage?.toFloat(),
-                            genres = emptyList(),
-                            landscapePoster = backdrop,
-                            rawPosterUrl = fallbackPoster
-                        )
-                    }
-                }.awaitAll().filterNotNull()
+            // The response already includes art and dates. Do not block the row on 12–24 extra calls.
+            val items = recommendationResults.mapNotNull { rec ->
+                val title = listOfNotNull(rec.title, rec.name, rec.originalTitle, rec.originalName)
+                    .firstOrNull { it.isNotBlank() } ?: return@mapNotNull null
+                val backdrop = buildImageUrl(rec.backdropPath, size = "w1280")
+                val poster = buildImageUrl(rec.posterPath, size = "w780")
+                MetaPreview(
+                    id = "tmdb:${rec.id}",
+                    type = if (tmdbType == "tv") ContentType.SERIES else ContentType.MOVIE,
+                    name = title,
+                    poster = backdrop ?: poster,
+                    posterShape = PosterShape.LANDSCAPE,
+                    background = backdrop,
+                    logo = null,
+                    description = rec.overview?.takeIf { it.isNotBlank() },
+                    releaseInfo = (if (tmdbType == "tv") rec.firstAirDate else rec.releaseDate).yearPart(),
+                    imdbRating = rec.voteAverage?.toFloat(),
+                    genres = emptyList(),
+                    landscapePoster = backdrop,
+                    rawPosterUrl = poster
+                )
             }
-
-            moreLikeThisCache[cacheKey] = items
+            if (items.isNotEmpty()) moreLikeThisCache[cacheKey] = items
             items
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             Log.w(TAG, "Failed to fetch recommendations for $tmdbId")
             emptyList()
         }

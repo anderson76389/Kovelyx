@@ -14,6 +14,11 @@ import com.kovelyx.app.features.details.MetaScreenSettingsRepository
 import com.kovelyx.app.features.details.MetaScreenSettingsStorage
 import com.kovelyx.app.features.profiles.ProfileRepository
 import com.kovelyx.app.features.tmdb.TmdbSettingsRepository
+import com.kovelyx.app.features.tmdb.TmdbSettingsStorage
+import com.kovelyx.app.features.player.PlayerSettingsRepository
+import com.kovelyx.app.features.player.PlayerSettingsStorage
+import com.kovelyx.app.features.tracking.TrackingSettingsRepository
+import com.kovelyx.app.features.trakt.MoreLikeThisSourcePreference
 import com.kovelyx.app.features.settings.ThemeSettingsRepository
 import com.kovelyx.app.features.settings.ThemeSettingsStorage
 import com.kovelyx.app.features.home.HomeRepository
@@ -25,7 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
 
-/** Visual preferences only: never sends player hardware options or service credentials. */
+/** Portable preferences only: never sends player hardware options or service credentials. */
 object CloudflareVisualSettingsSync {
     internal val engine = PreferenceSnapshotEngine(object : CatalogueStateStore {
         override fun load(key: String) = SyncClientIdentityStorage.loadCloudflareCatalogues(key)
@@ -34,29 +39,84 @@ object CloudflareVisualSettingsSync {
     })
     @kotlin.concurrent.Volatile private var applying = false
     private fun uuid(profileId: Int) = ProfileRepository.state.value.profiles.firstOrNull { it.profileIndex == profileId }?.id
-    private fun snapshot(): Map<String, JsonObject> {
+    private fun ensureLoaded() {
         ThemeSettingsRepository.ensureLoaded(); MetaScreenSettingsRepository.ensureLoaded()
         PosterCardStyleRepository.ensureLoaded(); CardDepthStyleRepository.ensureLoaded()
         CustomPosterUrlRepository.ensureLoaded(); CollectionMobileSettingsRepository.ensureLoaded()
+        TrackingSettingsRepository.ensureLoaded()
+    }
+
+    private val features = listOf(
+        PortablePreferences.SOURCE,
+        PortablePreferences.METADATA,
+        PortablePreferences.PLAYER,
+        "visual_theme_v1",
+        "visual_stream_badges_v1",
+        "visual_continue_watching_v1",
+        "visual_meta_v1",
+        "visual_posters_v1",
+        "visual_depth_v1",
+        "visual_collection_v1",
+        "metadata_language_v1",
+        "visual_custom_poster_v1"
+    )
+    private fun snapshot(): Map<String, JsonObject> {
+        ensureLoaded()
+        return features.associateWith(::readFeature)
+    }
+    private fun readFeature(feature: String): JsonObject {
         fun text(value: String?) = buildJsonObject { put("value", value.orEmpty()) }
-        return linkedMapOf(
-            "visual_theme_v1" to ThemeSettingsStorage.exportToSyncPayload(),
-            "visual_stream_badges_v1" to StreamBadgeSettingsStorage.exportToSyncPayload(),
-            "visual_continue_watching_v1" to text(ContinueWatchingPreferencesStorage.loadPayload()),
-            "visual_meta_v1" to text(MetaScreenSettingsStorage.loadPayload()),
-            "visual_posters_v1" to text(PosterCardStyleStorage.loadPayload()),
-            "visual_depth_v1" to text(CardDepthStyleStorage.loadPayload()),
-            "visual_collection_v1" to text(CollectionMobileSettingsStorage.loadPayload()),
-            "metadata_language_v1" to buildJsonObject {
+        return when (feature) {
+            PortablePreferences.SOURCE -> buildJsonObject {
+                put("more_like_this_source", TrackingSettingsRepository.uiState.value.moreLikeThisSource.name)
+            }
+            PortablePreferences.METADATA -> buildJsonObject {
+                TmdbSettingsStorage.loadEnabled()?.let { put("tmdb_enabled", it) }
+                TmdbSettingsStorage.loadUseTrailers()?.let { put("tmdb_use_trailers", it) }
+                TmdbSettingsStorage.loadUseArtwork()?.let { put("tmdb_use_artwork", it) }
+                TmdbSettingsStorage.loadUseBasicInfo()?.let { put("tmdb_use_basic_info", it) }
+                TmdbSettingsStorage.loadUseDetails()?.let { put("tmdb_use_details", it) }
+                TmdbSettingsStorage.loadUseCredits()?.let { put("tmdb_use_credits", it) }
+                TmdbSettingsStorage.loadUseProductions()?.let { put("tmdb_use_productions", it) }
+                TmdbSettingsStorage.loadUseNetworks()?.let { put("tmdb_use_networks", it) }
+                TmdbSettingsStorage.loadUseEpisodes()?.let { put("tmdb_use_episodes", it) }
+                TmdbSettingsStorage.loadUseMoreLikeThis()?.let { put("tmdb_use_more_like_this", it) }
+                TmdbSettingsStorage.loadUseCollections()?.let { put("tmdb_use_collections", it) }
+            }
+            PortablePreferences.PLAYER -> buildJsonObject {
+                PlayerSettingsStorage.loadPreferredAudioLanguage()?.let { put("preferred_audio_language", it) }
+                put("secondary_preferred_audio_language", PlayerSettingsStorage.loadSecondaryPreferredAudioLanguage().orEmpty())
+                PlayerSettingsStorage.loadPreferredSubtitleLanguage()?.let { put("subtitle_preferred_language", it) }
+                put("subtitle_secondary_language", PlayerSettingsStorage.loadSecondaryPreferredSubtitleLanguage().orEmpty())
+                PlayerSettingsStorage.loadSkipIntroEnabled()?.let { put("skip_intro_enabled", it) }
+                PlayerSettingsStorage.loadSubtitleOutlineEnabled()?.let { put("subtitle_outline_enabled", it) }
+                PlayerSettingsStorage.loadSubtitleBold()?.let { put("subtitle_bold", it) }
+                PlayerSettingsStorage.loadSubtitleStripSdh()?.let { put("subtitle_strip_sdh", it) }
+                PlayerSettingsStorage.loadSubtitleUseForcedSubtitles()?.let { put("subtitle_use_forced_subtitles", it) }
+                PlayerSettingsStorage.loadSubtitleShowOnlyPreferredLanguages()?.let { put("subtitle_show_only_preferred_languages", it) }
+                PlayerSettingsStorage.loadStreamAutoPlayNextEpisodeEnabled()?.let { put("stream_auto_play_next_episode_enabled", it) }
+                PlayerSettingsStorage.loadStreamAutoPlayNextEpisodeFallbackEnabled()?.let { put("stream_auto_play_next_episode_fallback_enabled", it) }
+                PlayerSettingsStorage.loadStreamAutoPlayReuseBingeGroup()?.let { put("stream_auto_play_reuse_binge_group", it) }
+            }
+            "visual_theme_v1" -> ThemeSettingsStorage.exportToSyncPayload()
+            "visual_stream_badges_v1" -> StreamBadgeSettingsStorage.exportToSyncPayload()
+            "visual_continue_watching_v1" -> text(ContinueWatchingPreferencesStorage.loadPayload())
+            "visual_meta_v1" -> text(MetaScreenSettingsStorage.loadPayload())
+            "visual_posters_v1" -> text(PosterCardStyleStorage.loadPayload())
+            "visual_depth_v1" -> text(CardDepthStyleStorage.loadPayload())
+            "visual_collection_v1" -> text(CollectionMobileSettingsStorage.loadPayload())
+            "metadata_language_v1" -> buildJsonObject {
                 put("language", TmdbSettingsRepository.snapshot().language)
-            },
-            "visual_custom_poster_v1" to buildJsonObject {
+            }
+            "visual_custom_poster_v1" -> buildJsonObject {
                 put("pattern", CustomPosterUrlStorage.loadPattern().orEmpty())
                 put("screens", JsonArray(CustomPosterUrlStorage.loadEnabledScreens().orEmpty().sorted().map(::JsonPrimitive)))
                 put("allScreens", CustomPosterUrlStorage.loadEnabledScreens() == null)
             }
-        )
+            else -> error("Réglage de profil inconnu")
+        }
     }
+
     fun edited() {
         if (!CloudflareAccountClient.enabled || applying) return
         val account = AuthRepository.state.value as? AuthState.Authenticated ?: return
@@ -86,25 +146,33 @@ object CloudflareVisualSettingsSync {
             CloudflareAccountClient.currentSession?.userId == owner &&
             (AuthRepository.state.value as? AuthState.Authenticated)?.userId == owner
         var ready = true
-        for (feature in withContext(Dispatchers.Main.immediate) { check(current()); snapshot().keys }) {
-            val ok = engine.synchronize(owner, id, feature, preferenceRow(rows, feature),
-                current = { withContext(Dispatchers.Main.immediate) { check(current()); snapshot().getValue(feature) } },
-                apply = { expected, next -> withContext(Dispatchers.Main.immediate) {
-                    check(current())
-                    if (snapshot()[feature] != expected) false else {
-                        applying = true
-                        try {
-                            apply(feature, next)
-                            val identity = owner to id
-                            observed?.takeIf { it.first == identity }?.let { (_, previous) ->
-                                observed = identity to (previous + (feature to snapshot().getValue(feature)))
-                            }
-                        } finally { applying = false }
-                        true
-                    }
-                } },
-                publish = { value, revision -> check(current()); CloudflareAccountClient.writeSync(id, "profile_settings", feature, value, revision) },
-                isCurrent = ::current)
+        withContext(Dispatchers.Main.immediate) { check(current()); ensureLoaded() }
+        for (feature in features) {
+            val ok = try {
+                engine.synchronize(owner, id, feature, preferenceRow(rows, feature),
+                    current = { withContext(Dispatchers.Main.immediate) { check(current()); readFeature(feature) } },
+                    apply = { expected, next -> withContext(Dispatchers.Main.immediate) {
+                        check(current())
+                        if (readFeature(feature) != expected) false else {
+                            applying = true
+                            try {
+                                apply(feature, next)
+                                val identity = owner to id
+                                observed?.takeIf { it.first == identity }?.let { (_, previous) ->
+                                    observed = identity to (previous + (feature to readFeature(feature)))
+                                }
+                            } finally { applying = false }
+                            true
+                        }
+                    } },
+                    publish = { value, revision -> check(current()); CloudflareAccountClient.writeSync(id, "profile_settings", feature, value, revision) },
+                    isCurrent = ::current)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                check(current())
+                false
+            }
             if (!ok) ready = false
         }
         return ready
@@ -112,6 +180,38 @@ object CloudflareVisualSettingsSync {
     private fun apply(feature: String, value: JsonObject) {
         val text = value["value"]?.jsonPrimitive?.content.orEmpty()
         when (feature) {
+            PortablePreferences.SOURCE -> TrackingSettingsRepository.setMoreLikeThisSource(
+                MoreLikeThisSourcePreference.fromStorage(value["more_like_this_source"]?.jsonPrimitive?.content))
+            PortablePreferences.METADATA -> {
+                value["tmdb_enabled"]?.jsonPrimitive?.boolean?.let(TmdbSettingsStorage::saveEnabled)
+                value["tmdb_use_trailers"]?.jsonPrimitive?.boolean?.let(TmdbSettingsStorage::saveUseTrailers)
+                value["tmdb_use_artwork"]?.jsonPrimitive?.boolean?.let(TmdbSettingsStorage::saveUseArtwork)
+                value["tmdb_use_basic_info"]?.jsonPrimitive?.boolean?.let(TmdbSettingsStorage::saveUseBasicInfo)
+                value["tmdb_use_details"]?.jsonPrimitive?.boolean?.let(TmdbSettingsStorage::saveUseDetails)
+                value["tmdb_use_credits"]?.jsonPrimitive?.boolean?.let(TmdbSettingsStorage::saveUseCredits)
+                value["tmdb_use_productions"]?.jsonPrimitive?.boolean?.let(TmdbSettingsStorage::saveUseProductions)
+                value["tmdb_use_networks"]?.jsonPrimitive?.boolean?.let(TmdbSettingsStorage::saveUseNetworks)
+                value["tmdb_use_episodes"]?.jsonPrimitive?.boolean?.let(TmdbSettingsStorage::saveUseEpisodes)
+                value["tmdb_use_more_like_this"]?.jsonPrimitive?.boolean?.let(TmdbSettingsStorage::saveUseMoreLikeThis)
+                value["tmdb_use_collections"]?.jsonPrimitive?.boolean?.let(TmdbSettingsStorage::saveUseCollections)
+                TmdbSettingsRepository.onProfileChanged()
+            }
+            PortablePreferences.PLAYER -> {
+                value["preferred_audio_language"]?.jsonPrimitive?.content?.let { PlayerSettingsStorage.savePreferredAudioLanguage(it) }
+                value["secondary_preferred_audio_language"]?.jsonPrimitive?.content?.let { PlayerSettingsStorage.saveSecondaryPreferredAudioLanguage(it.takeIf(String::isNotBlank)) }
+                value["subtitle_preferred_language"]?.jsonPrimitive?.content?.let { PlayerSettingsStorage.savePreferredSubtitleLanguage(it) }
+                value["subtitle_secondary_language"]?.jsonPrimitive?.content?.let { PlayerSettingsStorage.saveSecondaryPreferredSubtitleLanguage(it.takeIf(String::isNotBlank)) }
+                value["skip_intro_enabled"]?.jsonPrimitive?.boolean?.let(PlayerSettingsStorage::saveSkipIntroEnabled)
+                value["subtitle_outline_enabled"]?.jsonPrimitive?.boolean?.let(PlayerSettingsStorage::saveSubtitleOutlineEnabled)
+                value["subtitle_bold"]?.jsonPrimitive?.boolean?.let(PlayerSettingsStorage::saveSubtitleBold)
+                value["subtitle_strip_sdh"]?.jsonPrimitive?.boolean?.let(PlayerSettingsStorage::saveSubtitleStripSdh)
+                value["subtitle_use_forced_subtitles"]?.jsonPrimitive?.boolean?.let(PlayerSettingsStorage::saveSubtitleUseForcedSubtitles)
+                value["subtitle_show_only_preferred_languages"]?.jsonPrimitive?.boolean?.let(PlayerSettingsStorage::saveSubtitleShowOnlyPreferredLanguages)
+                value["stream_auto_play_next_episode_enabled"]?.jsonPrimitive?.boolean?.let(PlayerSettingsStorage::saveStreamAutoPlayNextEpisodeEnabled)
+                value["stream_auto_play_next_episode_fallback_enabled"]?.jsonPrimitive?.boolean?.let(PlayerSettingsStorage::saveStreamAutoPlayNextEpisodeFallbackEnabled)
+                value["stream_auto_play_reuse_binge_group"]?.jsonPrimitive?.boolean?.let(PlayerSettingsStorage::saveStreamAutoPlayReuseBingeGroup)
+                PlayerSettingsRepository.onProfileChanged()
+            }
             "visual_stream_badges_v1" -> {
                 StreamBadgeSettingsStorage.replaceFromSyncPayload(value)
                 StreamBadgeSettingsRepository.onProfileChanged()

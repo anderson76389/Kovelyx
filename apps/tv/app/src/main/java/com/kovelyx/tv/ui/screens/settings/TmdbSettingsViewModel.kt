@@ -29,8 +29,11 @@ class TmdbSettingsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            dataStore.settings.collectLatest { settings ->
-                _uiState.update { it.fromSettings(settings) }
+            kotlinx.coroutines.flow.combine(dataStore.settings,
+                com.kovelyx.tv.core.sync.CloudflareTvCatalogueAccess.revision
+            ) { settings, _ -> settings }.collectLatest { settings ->
+                val available = dataStore.recommendationsEnabled(includeSwitch = false)
+                _uiState.update { it.fromSettings(settings).copy(recommendationsAvailable = available) }
             }
         }
     }
@@ -84,6 +87,7 @@ data class TmdbSettingsUiState(
     val useEpisodes: Boolean = true,
     val useTrailers: Boolean = true,
     val useMoreLikeThis: Boolean = true,
+    val recommendationsAvailable: Boolean = false,
     val useCollections: Boolean = true
 ) {
     fun fromSettings(settings: TmdbSettings): TmdbSettingsUiState = copy(

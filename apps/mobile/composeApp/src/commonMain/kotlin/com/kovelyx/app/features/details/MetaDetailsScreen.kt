@@ -213,6 +213,7 @@ fun MetaDetailsScreen(
         TrackingSettingsRepository.ensureLoaded()
         TrackingSettingsRepository.uiState
     }.collectAsStateWithLifecycle()
+    val catalogueRevision by com.kovelyx.app.core.cloud.CloudflareCatalogueAccess.revision.collectAsStateWithLifecycle()
     val tmdbSettingsUiState by remember {
         TmdbSettingsRepository.ensureLoaded()
         TmdbSettingsRepository.uiState
@@ -424,6 +425,7 @@ fun MetaDetailsScreen(
         uiState.isLoading,
         trackingSettingsUiState.moreLikeThisSource,
         traktAuthUiState.mode,
+        catalogueRevision,
         tmdbSettingsUiState.enabled,
         tmdbSettingsUiState.useMoreLikeThis,
         tmdbSettingsUiState.language,

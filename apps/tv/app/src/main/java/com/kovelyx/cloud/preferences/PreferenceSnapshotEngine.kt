@@ -40,6 +40,18 @@ class PreferenceSnapshotEngine(private val store: CatalogueStateStore) {
         val saved = checkpoint(raw)
         val local = current()
         check(isCurrent())
+        if (feature in PortablePreferences.stores) {
+            val merged = PortablePreferences.merge(feature, saved.baseline, local, row?.payload, saved.pending)
+            if (current() != local || !isCurrent() || store.load(key) != raw) return@withLock false
+            // Publish first. A revision conflict must never replace a local edit with stale remote fields.
+            if (merged != row?.payload && merged.isNotEmpty()) {
+                publish(merged, row?.revision ?: 0)
+                if (!isCurrent() || current() != local || store.load(key) != raw) return@withLock false
+            }
+            if (merged != local && !apply(local, merged)) return@withLock false
+            if (!isCurrent() || current() != merged) return@withLock false
+            return@withLock save(key, raw, json.encodeToString(PreferenceCheckpoint(merged)))
+        }
         val changed = saved.pending || (!saved.receiving && saved.baseline != null && saved.baseline != local)
         if (row != null && !changed && row.payload != local) {
             if (store.load(key) != raw || !isCurrent() || current() != local) return@withLock false

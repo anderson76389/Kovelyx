@@ -1,6 +1,7 @@
 package com.kovelyx.cloud.preferences
 
 import com.kovelyx.cloud.catalogues.CatalogueStateStore
+import com.kovelyx.maintenance.ui.*
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.*
 import org.junit.Test
@@ -94,5 +95,63 @@ class PreferenceSnapshotEngineTest {
             current = { blue }, apply = { _, _ -> throw AssertionError("Une modification locale ne doit pas être écrasée") },
             publish = { payload, revision -> assertEquals(2, revision); published = payload }, isCurrent = { true }))
         assertEquals(blue, published)
+    }
+
+    @Test fun profileSettingsMergeOfflineEditsAndClearSecondaryLanguage() = runBlocking {
+        var row: PreferenceRow? = null
+        var writes = 0
+        val player = PortablePreferences.PLAYER
+        val audio = "preferred_audio_language"
+        val secondary = "subtitle_secondary_language"
+        val bold = "subtitle_bold"
+        class Client(var local: JsonObject) {
+            val engine = PreferenceSnapshotEngine(Store())
+            suspend fun cycle() = engine.synchronize("owner", "profile", player, row,
+                current = { local },
+                apply = { expected, next -> check(local == expected); local = next; true },
+                publish = { payload, revision ->
+                    check(revision == (row?.revision ?: 0))
+                    row = PreferenceRow(payload, revision + 1)
+                    writes++
+                }, isCurrent = { true })
+        }
+        val pc = Client(buildJsonObject { put(audio, "fr"); put(secondary, "en"); put(bold, true) })
+        val mobile = Client(buildJsonObject { put(secondary, "") })
+        val tv = Client(buildJsonObject { put(secondary, "") })
+        assertTrue(pc.cycle()); assertTrue(mobile.cycle()); assertTrue(tv.cycle())
+        assertEquals(pc.local, tv.local)
+        pc.local = JsonObject(pc.local + (audio to JsonPrimitive("original")))
+        mobile.local = JsonObject(mobile.local + (bold to JsonPrimitive(false)))
+        tv.local = JsonObject(tv.local + (secondary to JsonPrimitive("")))
+        repeat(3) { assertTrue(pc.cycle()); assertTrue(mobile.cycle()); assertTrue(tv.cycle()) }
+        assertEquals(4, writes)
+        assertEquals(buildJsonObject { put(audio, "original"); put(bold, false); put(secondary, "") }, pc.local)
+        assertEquals(pc.local, mobile.local); assertEquals(pc.local, tv.local)
+    }
+
+    @Test fun moduleSwitchesAndPrivateSettingsStaySeparate() {
+        val feature = PortablePreferences.METADATA
+        val disabled = buildJsonObject { put("tmdb_enabled", false) }
+        val enabled = buildJsonObject { put("tmdb_enabled", true) }
+        assertEquals(disabled, PortablePreferences.merge(feature, null, enabled, disabled, false))
+        assertEquals(enabled, PortablePreferences.merge(feature, disabled, enabled, disabled, false))
+        for (invalid in listOf(buildJsonObject { put("api_key", "test") },
+            buildJsonObject { put("tmdb_enabled", "false") }, buildJsonObject { put("decoder", true) })) {
+            assertTrue(runCatching { PortablePreferences.validate(feature, invalid) }.isFailure)
+        }
+    }
+
+    @Test fun settingsSearchAndRecommendationEligibility() {
+        assertTrue("films recommandes" in settingAliases("tmdb-more-like-this").foldSettingText())
+        assertEquals("sous titres a l ecran", "Sous-TITRES à l’écran".foldSettingText())
+        assertTrue(allowProfileRecommendations(null, true, true))
+        assertFalse(allowProfileRecommendations(false, true, true))
+        assertFalse(allowProfileRecommendations(true, false, true))
+        assertFalse(allowProfileRecommendations(null, true, false))
+        data class Film(val id: Int, val type: String?, val title: String)
+        val valid = Film(2, null, "Autre film")
+        val results = listOf(Film(1, "movie", "Déjà ouvert"), valid, valid, Film(3, "tv", "Série"),
+            Film(4, "movie", " "), Film(0, "movie", "Invalide"))
+        assertEquals(listOf(valid), results.relatedTitles(1, "movie", { it.id }, { it.type }, { it.title }))
     }
 }

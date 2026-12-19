@@ -1981,11 +1981,19 @@ private fun MetaDetailsContent(
         index
     }
     val initialPeopleTab = when {
+        !isSeries && hasMoreLikeThisSection -> PeopleSectionTab.MORE_LIKE_THIS
         availablePeopleTabs.contains(PeopleSectionTab.CAST) -> PeopleSectionTab.CAST
         availablePeopleTabs.isNotEmpty() -> availablePeopleTabs.first()
         else -> PeopleSectionTab.RATINGS
     }
     var activePeopleTab by rememberSaveable(meta.id) { mutableStateOf(initialPeopleTab) }
+    var tabChosen by rememberSaveable(meta.id) { mutableStateOf(false) }
+    LaunchedEffect(meta.id, hasMoreLikeThisSection) {
+        // Recommendations arrive asynchronously. Never move a user's selection or override back navigation.
+        if (!isSeries && hasMoreLikeThisSection && !tabChosen && pendingRestoreType == null) {
+            activePeopleTab = PeopleSectionTab.MORE_LIKE_THIS
+        }
+    }
     var seasonOptionsDialogSeason by remember { mutableStateOf<Int?>(null) }
     // Tracks whether the initial auto-scroll to the "next to play" episode has fired.
     // Once it fires, no more auto-scrolls happen for the lifetime of this detail screen.
@@ -2673,6 +2681,7 @@ private fun MetaDetailsContent(
                                     else -> null
                                 }
                                 if (lockedTab == null || tab == lockedTab) {
+                                    tabChosen = true
                                     activePeopleTab = tab
                                 }
                             }
