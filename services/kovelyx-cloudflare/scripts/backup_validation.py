@@ -1,4 +1,5 @@
 """Restore SQL in isolation and verify published media/catalogue bytes."""
+from contextlib import closing, contextmanager
 import hashlib
 import json
 import sqlite3
@@ -10,7 +11,14 @@ REQUIRED_TABLES = BASE_TABLES + MEDIA_TABLES + PIN_TABLES
 
 
 def validate_export(path):
-    with sqlite3.connect(':memory:') as db:
+    with validated_snapshot(path) as (_, counts):
+        return counts
+
+
+@contextmanager
+def validated_snapshot(path):
+    """Expose the exact checked database for an optional offline SQLite copy."""
+    with closing(sqlite3.connect(':memory:')) as db:
         def authorize(action, first, second, *_):
             if action in (sqlite3.SQLITE_ATTACH, sqlite3.SQLITE_DETACH):
                 return sqlite3.SQLITE_DENY
@@ -82,5 +90,8 @@ def validate_export(path):
             json.loads(data)
             verified_catalogues += 1
         counts = {table: db.execute('SELECT count(*) FROM "' + table + '"').fetchone()[0] for table in REQUIRED_TABLES}
-        return {'tables': counts, 'verified_media': verified_media, 'verified_catalogues': verified_catalogues,
+        # Do not back up a connection with an open write transaction.
+        if db.in_transaction:
+            raise RuntimeError('Transaction de sauvegarde incomplète.')
+        yield db, {'tables': counts, 'verified_media': verified_media, 'verified_catalogues': verified_catalogues,
                 'legacy_inline_catalogues': legacy_catalogues, 'validation': 'isolated-sqlite-and-sha256'}

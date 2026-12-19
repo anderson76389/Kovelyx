@@ -56,6 +56,63 @@ class CatalogueSnapshotEngineTest {
             }, isCurrent = { active })
     }
 
+    @Test fun supersededUploadNeverPublishesObsoleteManifest() = runBlocking {
+        val remote = Remote()
+        val pc = Device(remote, one)
+        assertTrue(pc.sync())
+        val initial = remote.head
+        val before = remote.writes
+        pc.edit(one.replace("Films", "x".repeat(13000)))
+        remote.duringWrite = { pc.edit(two) }
+        assertFalse(pc.sync())
+        assertEquals(initial, remote.head)
+        assertEquals(before + 1, remote.writes)
+        assertTrue(pc.sync())
+        val another = Device(remote)
+        assertTrue(another.sync())
+        assertEquals(Json.parseToJsonElement(two), Json.parseToJsonElement(another.text))
+    }
+
+    @Test fun cancelledSessionCannotPublishEvenAfterLastChunk() = runBlocking {
+        val remote = Remote()
+        val pc = Device(remote, one)
+        remote.duringWrite = { pc.active = false }
+        assertFailsWith<IllegalStateException> { pc.sync() }
+        assertNull(remote.head)
+        pc.active = true
+        assertTrue(pc.sync())
+        assertEquals(1, remote.head?.revision)
+    }
+
+    @Test fun repeatedOfflineEditsConvergeAcrossFourDevicesWithoutIdleTraffic() = runBlocking {
+        val remote = Remote()
+        val devices = List(4) { Device(remote) }
+        devices.first().edit(one)
+        for (device in devices) assertTrue(device.sync())
+        repeat(100) { round ->
+            val editor = devices[round % 4]
+            val offline = devices[(round + 1) % 4]
+            val title = "Collection " + round
+            val folder = "Cinéma " + round
+            val source = Json.parseToJsonElement(editor.text).jsonArray.single().jsonObject
+            val child = source.getValue("folders").jsonArray.single().jsonObject
+            editor.edit(JsonArray(listOf(JsonObject(source + ("title" to JsonPrimitive(title))))).toString())
+            val folders = JsonArray(listOf(JsonObject(child + ("title" to JsonPrimitive(folder)))))
+            offline.edit(JsonArray(listOf(JsonObject(source + ("folders" to folders)))).toString())
+            assertTrue(editor.sync())
+            assertFalse(offline.sync())
+            assertTrue(offline.sync())
+            for (device in devices) {
+                assertTrue(device.sync())
+                assertEquals(offline.text, device.text)
+                assertTrue(device.text.contains(title) && device.text.contains(folder))
+            }
+            val traffic = remote.reads to remote.writes
+            repeat(3) { for (device in devices) assertTrue(device.sync()) }
+            assertEquals(traffic, remote.reads to remote.writes)
+        }
+    }
+
     @Test fun offlineEditDoesNotEraseAnotherDevicesAdditionOrResurrectItsDeletion() = runBlocking {
         val remote = Remote()
         val pc = Device(remote, one)

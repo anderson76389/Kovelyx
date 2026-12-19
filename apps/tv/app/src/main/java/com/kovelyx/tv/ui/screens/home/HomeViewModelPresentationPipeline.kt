@@ -832,6 +832,19 @@ internal fun HomeViewModel.preloadAdjacentItemPipeline(item: MetaPreview) {
     }
 }
 
+// Keep unchanged lists by reference, particularly when a late result targets an offscreen row.
+private inline fun <T : Any> List<T>.mapChangedRows(transform: (T) -> T): List<T> {
+    var copy: MutableList<T>? = null
+    forEachIndexed { index, original ->
+        val updated = transform(original)
+        if (updated !== original) {
+            val result = copy ?: toMutableList().also { copy = it }
+            result[index] = updated
+        }
+    }
+    return copy ?: this
+}
+
 /**
  * Applies enrichment to the collections consumed by the non-modern layouts.
  *
@@ -855,8 +868,8 @@ private fun HomeViewModel.applyEnrichmentToDisplayedRows(
             return row.copy(items = row.items.toMutableList().apply { set(index, merged) })
         }
 
-        val updatedCatalogRows = state.catalogRows.map(::patch)
-        val updatedHomeRows = state.homeRows.map { homeRow ->
+        val updatedCatalogRows = state.catalogRows.mapChangedRows(::patch)
+        val updatedHomeRows = state.homeRows.mapChangedRows { homeRow ->
             if (homeRow is HomeRow.Catalog) {
                 val patched = patch(homeRow.row)
                 if (patched === homeRow.row) homeRow else HomeRow.Catalog(patched)
@@ -864,7 +877,7 @@ private fun HomeViewModel.applyEnrichmentToDisplayedRows(
                 homeRow
             }
         }
-        val updatedGridItems = state.gridItems.map { gridItem ->
+        val updatedGridItems = state.gridItems.mapChangedRows { gridItem ->
             if (gridItem is GridItem.Content && gridItem.item.id == itemId) {
                 val merged = transform(gridItem.item)
                 if (merged == gridItem.item) {
@@ -947,7 +960,7 @@ internal fun HomeViewModel.updateCatalogItemMdbListRatings(
     // reach catalogRows so the carousel presentation rebuild picks them up.
     _uiState.update { state ->
         var changed = false
-        val updatedRows = state.catalogRows.map { row ->
+        val updatedRows = state.catalogRows.mapChangedRows { row ->
             val idx = row.items.indexOfFirst { it.id == itemId }
             if (idx < 0) row
             else {
@@ -978,7 +991,7 @@ internal fun HomeViewModel.updateCatalogItemImdbRating(itemId: String, rating: F
     }
     _uiState.update { state ->
         var changed = false
-        val updatedRows = state.catalogRows.map { row ->
+        val updatedRows = state.catalogRows.mapChangedRows { row ->
             val idx = row.items.indexOfFirst { it.id == itemId }
             if (idx < 0) row
             else {
@@ -1054,7 +1067,7 @@ private fun HomeViewModel.updateCatalogItemArtworkOnly(itemId: String, meta: Met
 
     _uiState.update { state ->
         var changed = false
-        val updatedRows = state.catalogRows.map { row ->
+        val updatedRows = state.catalogRows.mapChangedRows { row ->
             val itemIndex = row.items.indexOfFirst { it.id == itemId }
             if (itemIndex < 0) {
                 row

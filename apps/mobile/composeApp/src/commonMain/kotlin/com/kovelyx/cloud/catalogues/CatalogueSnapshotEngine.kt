@@ -188,7 +188,7 @@ class CatalogueSnapshotEngine(
             val text = parts.joinToString("") { it.text }
             val bytes = text.encodeToByteArray()
             require(bytes.size == remoteHead.utf8Bytes && digest(bytes) == remoteHead.sha256) { "Catalogue incomplet ; données locales conservées" }
-            Json.parseToJsonElement(text)
+            // All consumers parse before applying or publishing.
             return text
         }
 
@@ -197,7 +197,8 @@ class CatalogueSnapshotEngine(
         if (head != null && (!initialized || !state.dirty || concurrent)) {
             val received = receive(head)
             valid()
-            if (load(key).raw != entry.raw || current() != local) return@withLock false
+            if (store.load(key) != entry.raw || current() != local) return@withLock false
+            valid()
             val merged = when {
                 concurrent && layout != null && state.layoutBase != null -> layout.merge(state.layoutBase, local, received)
                 concurrent && changes != null && state.collectionBase != null -> changes.merge(state.collectionBase, local, received)
@@ -205,9 +206,12 @@ class CatalogueSnapshotEngine(
                 else -> received
             }
             require(merged.encodeToByteArray().size <= CATALOGUE_MAX_BYTES) { "Ensemble des catalogues supérieur à 4 Mo ; données locales conservées" }
-            if (Json.parseToJsonElement(merged) != Json.parseToJsonElement(local) && !apply(local, merged)) return@withLock false
+            val mergedJson = Json.parseToJsonElement(merged)
+            val pending = merged != received && mergedJson != Json.parseToJsonElement(received)
+            val needsApply = merged != local && mergedJson != Json.parseToJsonElement(local)
             valid()
-            val pending = Json.parseToJsonElement(merged) != Json.parseToJsonElement(received)
+            if (needsApply && !apply(local, merged)) return@withLock false
+            valid()
             val projected = current()
             valid()
             return@withLock save(key, entry, state.copy(profileUuid = profileUuid, initialized = true,
@@ -221,7 +225,8 @@ class CatalogueSnapshotEngine(
         if (kind == "layout" && head != null && state.dirty) {
             val previous = receive(head)
             valid()
-            if (load(key).raw != entry.raw || current() != local) return@withLock false
+            if (store.load(key) != entry.raw || current() != local) return@withLock false
+            valid()
             publication = mergeInitialCatalogue(kind, previous, local, preferLocal = true)
         }
         val bytes = publication.encodeToByteArray()
@@ -248,10 +253,20 @@ class CatalogueSnapshotEngine(
             // Persist the attempted hash before network I/O. If publication succeeds
             // but its response is lost, its own old snapshot is never unioned back
             // into a newer local edit during initial migration.
-            if (!save(key, entry, state.copy(profileUuid = profileUuid, pendingHash = hash, dirty = true))) return@withLock false
-            entry = load(key)
+            val uploading = state.copy(profileUuid = profileUuid, pendingHash = hash, dirty = true)
+            val marker = json.encodeToString(uploading)
+            valid()
+            if (!store.compareAndSave(key, entry.raw, marker)) return@withLock false
+            entry = Entry(marker, uploading)
             val parts = splitCatalogue(publication)
-            for (part in parts) { valid(); remote.putChunk(profileUuid, kind, hash, part) }
+            for (part in parts) {
+                valid()
+                // An edit replaces the marker. Never commit an upload we know is obsolete.
+                if (store.load(key) != marker) return@withLock false
+                remote.putChunk(profileUuid, kind, hash, part)
+            }
+            valid()
+            if (current() != local || store.load(key) != marker) return@withLock false
             valid()
             remote.publish(profileUuid, kind, CatalogueHead(hash, parts.size, bytes.size, head?.revision ?: 0))
         }
