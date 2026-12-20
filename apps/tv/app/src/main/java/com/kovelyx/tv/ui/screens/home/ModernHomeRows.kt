@@ -121,8 +121,7 @@ import com.kovelyx.tv.ui.components.rememberArtworkBackedCardGlow
 import com.kovelyx.tv.ui.components.rememberPlaceholderShimmerOffsetState
 import com.kovelyx.tv.LocalSidebarExpanded
 import kotlin.math.abs
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
 import com.kovelyx.tv.ui.util.recompositionHighlighter
 import com.kovelyx.tv.ui.util.StableMap
@@ -180,10 +179,6 @@ private fun ModernContinueWatchingRowItem(
         // Update global focus state immediately so "self-claiming" logic in other items
         // knows this item is now the one in charge.
         latestOnFocused()
-
-        val targetEventId = focusEventId
-        delay(MODERN_HORIZONTAL_FOCUS_DEBOUNCE_MS)
-        if (!isCardFocused || focusEventId != targetEventId) return@LaunchedEffect
     }
 
     LaunchedEffect(isTargetItem) {
@@ -259,7 +254,7 @@ private fun ModernCatalogRowItem(
 
     val metaPreview = item.metaPreview
     val isWatched = metaPreview?.let { isCatalogItemWatched(it) } ?: false
-    val enrichedMeta by remember {
+    val enrichedMeta by remember(payload, enrichedPreviews) {
         derivedStateOf { (payload as? ModernPayload.Catalog)?.itemId?.let { enrichedPreviews.value.map[it] } }
     }
     val enrichedLogoUrl = enrichedMeta?.logo
@@ -650,7 +645,11 @@ internal fun ModernRowSection(
             row.key,
             isActiveRow,
             isVerticalRowsScrollingState,
-            rowItemCount,
+            rowListState,
+            density,
+            imageLoader,
+            continueWatchingCardStyle,
+            useLandscapePosters,
             portraitCatalogCardWidth,
             portraitCatalogCardHeight,
             landscapeCatalogCardWidth,
@@ -660,18 +659,15 @@ internal fun ModernRowSection(
             useEpisodeThumbnails,
             blurUnwatchedEpisodes
         ) {
-            if (!isActiveRow() || isVerticalRowsScrollingState.value) return@LaunchedEffect
-            delay(150) // Wait before spamming image requests to survive rapid vertical D-pad scrolls!
-            val cwWidthPx = with(density) {
-                continueWatchingArtworkWidth(
-                    continueWatchingCardStyle, continueWatchingCardWidth, continueWatchingCardHeight
-                ).roundToPx()
-            }
-            val cwHeightPx = with(density) { continueWatchingCardHeight.roundToPx() }
-            fun imageUrlAndKey(item: ModernCarouselItem): Pair<String, String>? {
-                return when (val payload = item.payload) {
-                    is ModernPayload.Catalog -> {
-                        val url = item.imageUrl ?: return null
+            suspend fun prefetch(item: ModernCarouselItem) {
+                val url: String
+                val widthPx: Int
+                val heightPx: Int
+                val blur: Boolean
+                val cacheKey: String
+                when (val payload = item.payload) {
+                    is ModernPayload.Catalog, is ModernPayload.CollectionFolder -> {
+                        url = item.imageUrl ?: return
                         val metrics = item.catalogCardMetrics(
                             useLandscapePosters = useLandscapePosters,
                             portraitCardWidth = portraitCatalogCardWidth,
@@ -679,48 +675,29 @@ internal fun ModernRowSection(
                             landscapeCardWidth = landscapeCatalogCardWidth,
                             landscapeCardHeight = landscapeCatalogCardHeight
                         )
-                        val widthPx = with(density) { metrics.width.roundToPx() }
-                        val heightPx = with(density) { metrics.height.roundToPx() }
-                        url to "${url}_${widthPx}x${heightPx}"
-                    }
-                    is ModernPayload.CollectionFolder -> {
-                        val url = item.imageUrl ?: return null
-                        val metrics = item.catalogCardMetrics(
-                            useLandscapePosters = useLandscapePosters,
-                            portraitCardWidth = portraitCatalogCardWidth,
-                            portraitCardHeight = portraitCatalogCardHeight,
-                            landscapeCardWidth = landscapeCatalogCardWidth,
-                            landscapeCardHeight = landscapeCatalogCardHeight
-                        )
-                        val widthPx = with(density) { metrics.width.roundToPx() }
-                        val heightPx = with(density) { metrics.height.roundToPx() }
-                        url to "${url}_${widthPx}x${heightPx}"
+                        widthPx = with(density) { metrics.width.roundToPx() }
+                        heightPx = with(density) { metrics.height.roundToPx() }
+                        blur = false
+                        cacheKey = "${url}_${widthPx}x${heightPx}"
                     }
                     is ModernPayload.ContinueWatching -> {
-                        // Use the same model and cache key the card computes so the prefetch warms the entry the card actually reads.
-                        val model = continueWatchingImageModel(
-                            payload.item, continueWatchingUsesEpisodeThumbnails(continueWatchingCardStyle, useEpisodeThumbnails),
-                            continueWatchingCardStyle != ContinueWatchingCardStyle.CARD
-                        ) ?: return null
-                        val blur = continueWatchingShouldBlur(
-                            payload.item, blurUnwatchedEpisodes, continueWatchingUsesEpisodeThumbnails(continueWatchingCardStyle, useEpisodeThumbnails),
-                            continueWatchingCardStyle != ContinueWatchingCardStyle.CARD
-                        )
-                        model to continueWatchingImageCacheKey(model, cwWidthPx, cwHeightPx, blur)
+                        val thumbs = continueWatchingUsesEpisodeThumbnails(continueWatchingCardStyle, useEpisodeThumbnails)
+                        val poster = continueWatchingCardStyle != ContinueWatchingCardStyle.CARD
+                        url = continueWatchingImageModel(payload.item, thumbs, poster) ?: return
+                        blur = continueWatchingShouldBlur(payload.item, blurUnwatchedEpisodes, thumbs, poster)
+                        widthPx = with(density) {
+                            continueWatchingArtworkWidth(
+                                continueWatchingCardStyle, continueWatchingCardWidth, continueWatchingCardHeight
+                            ).roundToPx()
+                        }
+                        heightPx = with(density) { continueWatchingCardHeight.roundToPx() }
+                        cacheKey = continueWatchingImageCacheKey(url, widthPx, heightPx, blur)
                     }
                 }
-            }
-            fun enqueueIfNeeded(item: ModernCarouselItem, widthPx: Int, heightPx: Int) {
-                if (widthPx <= 0 || heightPx <= 0) return
-                val (url, cacheKey) = imageUrlAndKey(item) ?: return
+                if (widthPx <= 0 || heightPx <= 0 || url.isBlank() || url.isPlaceholder()) return
                 if (imageLoader.memoryCache?.get(MemoryCache.Key(cacheKey)) != null) return
-                val payload = item.payload
-                val blur = payload is ModernPayload.ContinueWatching &&
-                    continueWatchingShouldBlur(
-                        payload.item, blurUnwatchedEpisodes, continueWatchingUsesEpisodeThumbnails(continueWatchingCardStyle, useEpisodeThumbnails),
-                            continueWatchingCardStyle != ContinueWatchingCardStyle.CARD
-                    )
-                imageLoader.enqueue(
+                // Keep Coil tied to this collector. Leaving the row cancels the request.
+                imageLoader.execute(
                     ImageRequest.Builder(context)
                         .data(url)
                         .memoryCacheKey(cacheKey)
@@ -731,71 +708,16 @@ internal fun ModernRowSection(
                         .build()
                 )
             }
-            // Prefetch initial visible + ahead items immediately when row appears
-            val items = currentRowState.value.items.list
-            withContext(Dispatchers.IO) {
-                for (i in 0 until minOf(POSTER_PREFETCH_DISTANCE, items.size)) {
-                    val item = items.getOrNull(i) ?: continue
-                    val (wPx, hPx) = when (item.payload) {
-                        is ModernPayload.Catalog -> {
-                            val metrics = item.catalogCardMetrics(
-                                useLandscapePosters = useLandscapePosters,
-                                portraitCardWidth = portraitCatalogCardWidth,
-                                portraitCardHeight = portraitCatalogCardHeight,
-                                landscapeCardWidth = landscapeCatalogCardWidth,
-                                landscapeCardHeight = landscapeCatalogCardHeight
-                            )
-                            with(density) { metrics.width.roundToPx() } to with(density) { metrics.height.roundToPx() }
-                        }
-                        is ModernPayload.CollectionFolder -> {
-                            val metrics = item.catalogCardMetrics(
-                                useLandscapePosters = useLandscapePosters,
-                                portraitCardWidth = portraitCatalogCardWidth,
-                                portraitCardHeight = portraitCatalogCardHeight,
-                                landscapeCardWidth = landscapeCatalogCardWidth,
-                                landscapeCardHeight = landscapeCatalogCardHeight
-                            )
-                            with(density) { metrics.width.roundToPx() } to with(density) { metrics.height.roundToPx() }
-                        }
-                        is ModernPayload.ContinueWatching -> cwWidthPx to cwHeightPx
-                    }
-                    enqueueIfNeeded(item, wPx, hPx)
-                }
-            }
 
-            snapshotFlow {
-                rowListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            }
-                .distinctUntilChanged()
-                .collect { lastVisibleIndex ->
-                    val currentItems = currentRowState.value.items.list
-                    withContext(Dispatchers.IO) {
-                        for (i in (lastVisibleIndex + 1)..(lastVisibleIndex + POSTER_PREFETCH_DISTANCE)) {
-                            val item = currentItems.getOrNull(i) ?: continue
-                            val (wPx, hPx) = when (item.payload) {
-                                is ModernPayload.Catalog -> {
-                                    val metrics = item.catalogCardMetrics(
-                                        useLandscapePosters = useLandscapePosters,
-                                        portraitCardWidth = portraitCatalogCardWidth,
-                                        portraitCardHeight = portraitCatalogCardHeight,
-                                        landscapeCardWidth = landscapeCatalogCardWidth,
-                                        landscapeCardHeight = landscapeCatalogCardHeight
-                                    )
-                                    with(density) { metrics.width.roundToPx() } to with(density) { metrics.height.roundToPx() }
-                                }
-                                is ModernPayload.CollectionFolder -> {
-                                    val metrics = item.catalogCardMetrics(
-                                        useLandscapePosters = useLandscapePosters,
-                                        portraitCardWidth = portraitCatalogCardWidth,
-                                        portraitCardHeight = portraitCatalogCardHeight,
-                                        landscapeCardWidth = landscapeCatalogCardWidth,
-                                        landscapeCardHeight = landscapeCatalogCardHeight
-                                    )
-                                    with(density) { metrics.width.roundToPx() } to with(density) { metrics.height.roundToPx() }
-                                }
-                                is ModernPayload.ContinueWatching -> cwWidthPx to cwHeightPx
-                            }
-                            enqueueIfNeeded(item, wPx, hPx)
+            snapshotFlow { isActiveRow() && !isVerticalRowsScrollingState.value }
+                .collectLatest { settled ->
+                    if (settled) {
+                        delay(150)
+                        snapshotFlow {
+                            val last = rowListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
+                            last?.let { currentRowState.value.items.list.getOrNull(it + POSTER_PREFETCH_DISTANCE) }
+                        }.collectLatest { next ->
+                            if (next != null) prefetch(next)
                         }
                     }
                 }
