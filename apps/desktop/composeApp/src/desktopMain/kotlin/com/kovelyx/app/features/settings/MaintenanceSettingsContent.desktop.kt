@@ -122,7 +122,7 @@ internal object DesktopMaintenance {
 
 @Composable
 internal actual fun MaintenanceSettingsContent() {
-    MaintenancePanel(readStorage = DesktopMaintenance::report, readSync = { CloudflareDataSync.diagnosticText() },
+    MaintenancePanel(readStorage = DesktopMaintenance::report, readSync = { CloudflareDataSync.diagnosticText() }, recovery = { CloudflareDataSync.recovery() },
         export = DesktopMaintenance::export, restore = DesktopMaintenance::restore,
         clear = { key -> withContext(Dispatchers.IO) { DesktopMaintenance.engine().scheduleCacheClear(key) } },
         cancelRestore = { withContext(Dispatchers.IO) { DesktopMaintenance.engine().cancelRestore() } })

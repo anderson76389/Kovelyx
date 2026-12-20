@@ -109,13 +109,14 @@ object AndroidMaintenance {
 }
 
 @Composable
-fun AndroidMaintenancePanel(account: () -> String, readSync: suspend () -> String) {
+fun AndroidMaintenancePanel(account: () -> String, readSync: suspend () -> String,
+    recovery: () -> com.kovelyx.maintenance.ui.Recovery? = { null }) {
     val context = LocalContext.current.applicationContext
     var waiter by remember { mutableStateOf<CompletableDeferred<Uri?>?>(null) }
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { waiter?.complete(it) }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { waiter?.complete(it) }
     MaintenancePanel(
-        readStorage = { AndroidMaintenance.report(context) }, readSync = readSync,
+        readStorage = { AndroidMaintenance.report(context) }, readSync = readSync, recovery = recovery,
         export = { password ->
             val response = CompletableDeferred<Uri?>(); waiter = response
             try {

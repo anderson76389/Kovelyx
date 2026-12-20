@@ -14,5 +14,5 @@ internal actual fun MaintenanceSettingsContent() {
             AuthState.Unauthenticated -> "guest"
             else -> error("Compte en cours de chargement")
         }
-    }, readSync = { CloudflareDataSync.diagnosticText() })
+    }, readSync = { CloudflareDataSync.diagnosticText() }, recovery = { CloudflareDataSync.recovery() })
 }

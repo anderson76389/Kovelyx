@@ -18,6 +18,9 @@ import com.kovelyx.tv.domain.model.librarySyncIdentity
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.kovelyx.maintenance.ui.DeviceSync
+import com.kovelyx.maintenance.ui.RecentDeletes
+import com.kovelyx.maintenance.ui.Recovery
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +52,29 @@ class CloudflareTvDataSync @Inject constructor(
     private val profileMedia: CloudflareTvProfileMediaSync
 ) {
     private val health get() = com.kovelyx.maintenance.ui.SyncHealth
+    private val recent = RecentDeletes()
+    private fun activeScope(): String? {
+        val owner = CloudflareTvAccountClient.account?.id ?: return null
+        val profile = profileManager.activeProfileId.value
+        val uuid = profileManager.profiles.value.singleOrNull { it.id == profile }?.cloudProfileId ?: return null
+        return "$owner:$uuid"
+    }
+
+    fun recovery(): Recovery? {
+        val scope = activeScope() ?: return null
+        val entry = recent.latest(scope) ?: return null
+        val profile = profileManager.activeProfileId.value
+        return Recovery(entry.category) {
+            mutex.withLock {
+                recent.recover(activeScope().orEmpty(), entry) {
+                    CloudflareTvAccountClient.writeSync(scope.substringAfterLast(':'), it.category, it.key,
+                        JSONObject(it.payload), it.revision)
+                    request(profile)
+                }
+            }
+        }
+    }
+
     private fun healthKey(owner: String, profileId: Int) = "$owner:$profileId"
     suspend fun diagnosticText(): String {
         val account = CloudflareTvAccountClient.account ?: return "Mode local : aucun compte connecté"
@@ -58,6 +84,7 @@ class CloudflareTvDataSync @Inject constructor(
         val watchPending = mutations.pendingProgressUpserts(profile).size + mutations.pendingProgressDeletes(profile).size +
             mutations.pendingWatchedUpserts(profile).size + mutations.pendingWatchedDeletes(profile).size
         return health.describe(healthKey(account.id, profile)) + "\nBibliothèque : $pending modification(s) en attente\nProgression et vu : $watchPending modification(s) en attente" +
+            DeviceSync.describe(activeScope()) +
             if (CloudflareTvCatalogueAccess.pinnedTmdbKey().isNotBlank()) "\nTMDB : clé verrouillée sur ce profil" else ""
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -241,6 +268,7 @@ class CloudflareTvDataSync @Inject constructor(
             requireSameProfile()
             CloudflareTvAccountClient.writeSync(uuid, category, key,
                 JSONObject().put("removed", true), revision, deleted = true)
+            recent.record("$owner:$uuid", category, key, payload(remote["$category|$key"])?.toString(), revision)
         }
         requireSameProfile()
         syncLibrary(profileId, uuid, remote)
@@ -272,6 +300,18 @@ class CloudflareTvDataSync @Inject constructor(
         check(catalogueAccessReady) { "Accès aux catalogues en attente de synchronisation" }
         check(catalogueReady) { "Catalogues TV en attente" }
         check(imagesReady) { "Images Cloudflare en attente" }
+        val deviceRows = remote.mapNotNull { (identity, row) ->
+            val key = identity.removePrefix("profile_settings|")
+            if (!identity.startsWith("profile_settings|") || !DeviceSync.accepts(key) || deleted(row)) null
+            else key to (row.optLong("updatedAt"))
+        }.toMap()
+        val deviceKey = DeviceSync.key("TV", CloudflareTvAccountClient.installation)
+        DeviceSync.report("$owner:$uuid", deviceKey, deviceRows) {
+            requireSameProfile()
+            CloudflareTvAccountClient.writeSync(uuid, "profile_settings", deviceKey,
+                JSONObject().put("version", 1), revision(remote["profile_settings|$deviceKey"]))
+        }
+        requireSameProfile()
         health.succeeded(diagnosticKey, generation)
         } catch (cancelled: CancellationException) {
             health.cancelled(diagnosticKey); throw cancelled
@@ -296,6 +336,9 @@ class CloudflareTvDataSync @Inject constructor(
             CloudflareTvAccountClient.writeSync(uuid, "library", key,
                 JSONObject().put("id", item.contentId).put("type", item.contentType),
                 revision(record), deleted = true)
+            activeScope()?.takeIf { it.endsWith(":$uuid") }?.let {
+                recent.record(it, "library", key, payload(record)?.toString(), revision(record))
+            }
         }
         for (item in before.items) {
             val key = librarySyncIdentity(item.id, item.type)

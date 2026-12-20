@@ -20,6 +20,9 @@ import com.kovelyx.app.features.watched.watchedItemKey
 import com.kovelyx.app.features.watchprogress.WatchProgressEntry
 import com.kovelyx.app.features.watchprogress.WatchProgressRepository
 import com.kovelyx.app.features.watchprogress.resolvedProgressKey
+import com.kovelyx.maintenance.ui.DeviceSync
+import com.kovelyx.maintenance.ui.RecentDeletes
+import com.kovelyx.maintenance.ui.Recovery
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +52,29 @@ import kotlinx.serialization.json.put
  */
 object CloudflareDataSync {
     private val health get() = com.kovelyx.maintenance.ui.SyncHealth
+    private val recent = RecentDeletes()
+    private fun activeScope(): String? {
+        val owner = (AuthRepository.state.value as? AuthState.Authenticated)?.takeUnless { it.isAnonymous }?.userId ?: return null
+        val profile = ProfileRepository.activeProfileId
+        val uuid = ProfileRepository.state.value.profiles.singleOrNull { it.profileIndex == profile }?.id ?: return null
+        return "$owner:$uuid"
+    }
+
+    fun recovery(): Recovery? {
+        val scope = activeScope() ?: return null
+        val entry = recent.latest(scope) ?: return null
+        val profile = ProfileRepository.activeProfileId
+        return Recovery(entry.category) {
+            mutex.withLock {
+                recent.recover(activeScope().orEmpty(), entry) {
+                    CloudflareAccountClient.writeSync(scope.substringAfterLast(':'), it.category, it.key,
+                        json.parseToJsonElement(it.payload).jsonObject, it.revision)
+                    request(profile)
+                }
+            }
+        }
+    }
+
     private fun healthKey(owner: String, profileId: Int) = "$owner:$profileId"
 
     fun diagnosticText(): String {
@@ -72,6 +98,7 @@ object CloudflareDataSync {
             (count?.let { "$it modification(s) en attente" } ?: "profil pas encore chargé") +
             "\nCatalogues : $phase" +
             "\nHistorique et progression : ${pending ?: "?"} suppression(s) en attente" +
+            DeviceSync.describe(activeScope()) +
             if (CloudflareCatalogueAccess.pinnedTmdbKey().isNotBlank()) "\nTMDB : clé verrouillée sur ce profil" else ""
     }
     private val log = Logger.withTag("KovelyxD1Sync")
@@ -213,10 +240,14 @@ object CloudflareDataSync {
             val row = remote[identity]
             val newerRemote = row != null && !isDeleted(row) && pending.supersededBy(row["payload"] as? JsonObject)
             if (!newerLocal && !newerRemote) {
-                if (row == null || !isDeleted(row)) CloudflareAccountClient.writeSync(
-                    cloudId, pending.category, pending.itemKey,
-                    buildJsonObject { put("removed", true) }, revision(row), deleted = true
-                )
+                if (row == null || !isDeleted(row)) {
+                    CloudflareAccountClient.writeSync(
+                        cloudId, pending.category, pending.itemKey,
+                        buildJsonObject { put("removed", true) }, revision(row), deleted = true
+                    )
+                    recent.record("${account.userId}:$cloudId", pending.category, pending.itemKey,
+                        (row?.get("payload") as? JsonObject)?.toString(), revision(row))
+                }
                 suppressed += identity
             }
             deletes.acknowledge(pending)
@@ -250,6 +281,18 @@ object CloudflareDataSync {
         check(catalogueAccessReady) { "Accès aux catalogues en attente de synchronisation" }
         check(catalogueReady) { "Catalogues en attente de synchronisation" }
         check(profileImagesReady) { "Images de profil en attente de synchronisation" }
+        val deviceRows = remote.mapNotNull { (identity, row) ->
+            val key = identity.removePrefix("profile_settings|")
+            if (!identity.startsWith("profile_settings|") || !DeviceSync.accepts(key) || isDeleted(row)) null
+            else key to (row["updatedAt"]?.jsonPrimitive?.longOrNull ?: 0L)
+        }.toMap()
+        val deviceKey = DeviceSync.key("Mobile", com.kovelyx.app.core.sync.SyncClientIdentity.currentClientId())
+        DeviceSync.report("${account.userId}:$cloudId", deviceKey, deviceRows) {
+            requireSameProfile()
+            CloudflareAccountClient.writeSync(cloudId, "profile_settings", deviceKey,
+                buildJsonObject { put("version", 1) }, revision(remote["profile_settings|$deviceKey"]))
+        }
+        requireSameProfile()
         health.succeeded(diagnosticKey, generation)
         } catch (cancelled: CancellationException) {
             health.cancelled(diagnosticKey)
@@ -315,6 +358,9 @@ object CloudflareDataSync {
                 },
                 revision = revision(row), deleted = true
             )
+            activeScope()?.takeIf { it.endsWith(":$cloudId") }?.let {
+                recent.record(it, "library", key, (row?.get("payload") as? JsonObject)?.toString(), revision(row))
+            }
         }
         for (item in snapshot.items) {
             val key = libraryItemKey(item.id, item.type)

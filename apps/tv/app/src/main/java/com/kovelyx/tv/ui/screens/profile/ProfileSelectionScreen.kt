@@ -2125,6 +2125,9 @@ private fun EditProfileOverlay(
                                 )
                             }
 
+                            com.kovelyx.maintenance.ui.BackgroundPreview(selectedBackgroundUrl) { url ->
+                                CustomProfileBackgroundImage(imageUrl = url, contentDescription = null, modifier = Modifier.fillMaxSize())
+                            }
                             ProfileBackgroundPicker(
                                 backgrounds = if (hasProfileBackgroundAccess) profileBackgroundCatalog else emptyList(),
                                 selectedBackgroundId = selectedBackgroundId,

@@ -47,6 +47,7 @@ class AdvancedSettingsViewModel @Inject constructor(
     private val maintenanceSync: com.kovelyx.tv.core.sync.CloudflareTvDataSync,
     private val appRestarter: AppRestarter
 ) : ViewModel() {
+    fun maintenanceRecovery() = maintenanceSync.recovery()
     suspend fun maintenanceSyncText(): String = maintenanceSync.diagnosticText()
 
     private val _uiState = MutableStateFlow(AdvancedSettingsUiState())

@@ -11,6 +11,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+class Recovery(val category: String, val restore: suspend () -> String)
+
 data class StorageLine(val label: String, val bytes: Long, val clearKey: String? = null)
 data class MaintenanceReport(val lines: List<StorageLine>, val pendingRestore: Boolean, val startupNotice: String?)
 
@@ -22,6 +24,7 @@ fun MaintenancePanel(
     restore: suspend (CharArray) -> String?,
     clear: suspend (String) -> Unit,
     cancelRestore: suspend () -> Unit,
+    recovery: () -> Recovery? = { null },
 ) {
     val scope = rememberCoroutineScope()
     var storage by remember { mutableStateOf<MaintenanceReport?>(null) }
@@ -68,6 +71,17 @@ fun MaintenancePanel(
         OutlinedButton(enabled = !busy, onClick = { run { "Mesures actualisées" } }) { Text("Actualiser le diagnostic") }
         Text("Synchronisation du profil actif", style = MaterialTheme.typography.titleMedium)
         Text(sync, style = MaterialTheme.typography.bodySmall)
+        recovery()?.let { item ->
+            val label = when (item.category) {
+                "watch_progress" -> "progression"
+                "watched_items" -> "historique"
+                else -> "bibliothèque"
+            }
+            Text("Sur cet appareil, pendant 10 min après une suppression synchronisée.", style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(enabled = !busy, onClick = { run { item.restore() } }) {
+                Text("Annuler la dernière suppression · $label")
+            }
+        }
         Text("Sauvegarde chiffrée par mot de passe", style = MaterialTheme.typography.titleMedium)
         Text("Bibliothèque, progression, profils, extensions et réglages locaux. Les sessions de connexion, connexions aux serveurs multimédias, PIN, caches, fichiers de plugins exécutables et vidéos téléchargées sont exclus. Restauration sur le même compte et le même type d'application. Garde ton mot de passe : il ne peut pas être récupéré. Mets la lecture en pause et évite les modifications pendant la sauvegarde.", style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(value = password, onValueChange = { password = it.take(256) },

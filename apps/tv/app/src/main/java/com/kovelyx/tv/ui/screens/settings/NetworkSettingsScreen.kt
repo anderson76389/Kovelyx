@@ -418,6 +418,7 @@ fun AdvancedSettingsContent(
                 com.kovelyx.maintenance.android.AndroidMaintenancePanel(
                     account = { com.kovelyx.tv.core.auth.CloudflareTvAccountClient.account?.id ?: "guest" },
                     readSync = { viewModel.maintenanceSyncText() },
+                    recovery = { viewModel.maintenanceRecovery() },
                 )
             }
         }
