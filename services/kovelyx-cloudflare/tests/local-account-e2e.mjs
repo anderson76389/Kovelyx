@@ -636,6 +636,98 @@ try {
     "Delete only the disposable secondary test profile");
   console.log("PASS: 3 sessions Windows/Android/TV, films et séries, suppressions bidirectionnelles, anti-résurrection, vues, progression et isolation des profils");
 
+  // Same account, same movie, same catalogue credential, three independent histories.
+  const devices = [alice.token, mobileToken, tvToken];
+  const family = [];
+  const sharedDemoKey = randomUUID().replaceAll("-", "");
+  for (const name of ["A","B","C"]) {
+    const created = await req("/v1/profiles","POST",{displayName:"Test "+name},alice.token);
+    assert.equal(created.status,201);
+    const id = created.data.profile.id;
+    family.push(id);
+    assert.equal((await req("/v1/catalogue-access","POST",{
+      profileId:id, revision:0, tmdbKey:sharedDemoKey, traktClientId:"", consent:true, lockTmdb:true
+    },alice.token)).status,200);
+  }
+  assert.equal(new Set(family).size,3);
+  const familyKey = "movie:tt9876543";
+  const familyProgress = (index,round) => ({
+    ...progressData, parentMetaId:"tt9876543", videoId:"tt9876543", title:"Movie",
+    lastPositionMs:(index+1)*600000 + round*1000, durationMs:7200000,
+    lastUpdatedEpochMs:savedAt + round*1000
+  });
+  const marks = family.map((_,i)=>Array.from({length:27},(_,j)=>({
+    category:"watched_items", itemKey:"series:tt9876544:1:"+(j+1), revision:0, deleted:false,
+    payload:{id:"tt9876544",type:"series",name:"Series",season:1,episode:j+1,markedAtEpochMs:savedAt+i*100+j}
+  })));
+  await Promise.all(family.map(async (id,i)=>{
+    for (let j=0;j<marks[i].length;j+=25) {
+      const part=marks[i].slice(j,j+25);
+      const result=await req("/v1/sync-batch","POST",{profileId:id,items:part},devices[i]);
+      assert.equal(result.data.written,part.length);
+    }
+    assert.equal((await threeWayWrite(devices[i],"library","movie:private-"+i,0,
+      {...filmData,id:"private-"+i},false,id)).status,201);
+  }));
+  const cursors = devices.map(()=>family.map(()=>0));
+  for (let round=0;round<3;round++) {
+    await Promise.all(family.map(async (id,i)=>{
+      const result = await threeWayWrite(devices[(i+round)%3],"watch_progress",familyKey,
+        round,familyProgress(i,round),false,id);
+      assert.equal(result.status,round?200:201);
+    }));
+    for (let offset=0;offset<3;offset++) {
+      await Promise.all(devices.map(async (token,d)=>{
+        const i=(offset+d+round)%3, id=family[i];
+        const delta=await readDelta(token,cursors[d][i],id);
+        cursors[d][i]=delta.since;
+        if (!round) {
+          assert.equal(delta.pages,2);
+          const access=await req("/v1/catalogue-access?profileId="+id,"GET",null,token);
+          assert.equal(access.data.tmdbLocked,true);
+          assert.equal(access.data.tmdbKey,sharedDemoKey);
+          assert.ok(!JSON.stringify(delta.items).includes(sharedDemoKey));
+          assert.deepEqual(delta.items.filter(r=>r.category==="library").map(r=>r.itemKey),["movie:private-"+i]);
+          const history=delta.items.filter(r=>r.category==="watched_items");
+          assert.equal(history.length,27);
+          for (const entry of marks[i]) assert.deepEqual(history.find(r=>r.itemKey===entry.itemKey)?.payload,entry.payload);
+        } else assert.equal(delta.items.length,1);
+        const positions=delta.items.filter(r=>r.category==="watch_progress");
+        assert.equal(positions.length,1);
+        assert.equal(positions[0].itemKey,familyKey);
+        assert.deepEqual(positions[0].payload,familyProgress(i,round));
+      }));
+    }
+  }
+  // An offline phone reconnects after newer playback. Only profile B unmarks
+  // an episode, only C clears progress. Cold and incremental reads must agree.
+  assert.equal((await threeWayWrite(mobileToken,"watch_progress",familyKey,1,
+    familyProgress(0,0),false,family[0])).status,409);
+  assert.equal((await threeWayWrite(tvToken,"watched_items",marks[1][0].itemKey,1,
+    {removed:true},true,family[1])).status,200);
+  assert.equal((await threeWayWrite(alice.token,"watch_progress",familyKey,3,
+    {removed:true},true,family[2])).status,200);
+  for (const [d,token] of devices.entries()) {
+    for (const [i,id] of family.entries()) {
+      const delta=await readDelta(token,cursors[d][i],id);
+      assert.deepEqual(delta.items.map(r=>[r.category,r.deleted]),
+        i===0 ? [] : [[i===1?"watched_items":"watch_progress",true]]);
+      const cold=await threeWayRows(token,id);
+      const position=cold.find(r=>r.category==="watch_progress" && r.itemKey===familyKey);
+      assert.equal(position.deleted,i===2);
+      if (i!==2) assert.deepEqual(position.payload,familyProgress(i,2));
+      const episodes=cold.filter(r=>r.category==="watched_items" && !r.deleted);
+      assert.equal(episodes.length,i===1?26:27);
+      for (const entry of marks[i].slice(i===1?1:0)) {
+        assert.deepEqual(episodes.find(r=>r.itemKey===entry.itemKey)?.payload,entry.payload);
+      }
+    }
+  }
+  for(const id of family) {
+    assert.equal((await req("/v1/profiles?profileId="+id,"DELETE",{},alice.token)).status,200);
+  }
+  console.log("PASS: 3 profils × 3 sessions, même clé fictive, 27 épisodes par profil, rotations, conflit, suppressions et relecture complète");
+
   // Site Ma-Collection VRAIMENT publié, transféré à un Worker D1 LOCAL jetable.
   // Aucune requête authentifiée vers les comptes Cloudflare de production.
   const siteRoot="https://anderson76389.github.io/Ma-Collection";

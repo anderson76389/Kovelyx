@@ -3262,7 +3262,8 @@
     <string name="tracking_mdblist_features_title">Fonctions MDBList</string>
     <string name="debug_member_tier_one">Membre de soutien</string>
     <string name="profile_editor_tab_background">Arrière-plan</string>
-    <string name="profile_background_member_note">Les URL de fonds personnalisés nécessitent un panneau Web de compte compatible.</string>
+    <string name="profile_background_member_note">Les photos et les GIF s’adaptent à l’écran. Si les formats sont très différents, le fond reste visible en entier.</string>
+    <string name="settings_search_toggle">Recherche</string>
     <string name="profile_avatar_category_supporter">Membre de soutien</string>
     <string name="profile_copy_settings_apply">Appliquer</string>
     <string name="addon_delete_confirm_title">Supprimer l’extension ?</string>
