@@ -8,8 +8,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -1174,20 +1174,17 @@ internal fun LazyListScope.settingsSearchRootContent(
     onTargetClick: (SettingsSearchTarget) -> Unit,
 ) {
     val searching = showSearchField || query.isNotBlank()
-    item(key = "settings-search-tabs") {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FilterChip(
-                selected = !searching,
-                onClick = { onSearchTab(false) },
-                label = { Text(stringResource(Res.string.compose_nav_settings)) },
-            )
-            FilterChip(
-                selected = searching,
-                onClick = { onSearchTab(true) },
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                label = { Text(stringResource(Res.string.compose_nav_search)) },
-            )
-        }
+    item(key = "settings-search-toggle") {
+        FilterChip(
+            selected = searching,
+            onClick = { onSearchTab(!searching) },
+            label = { Text(stringResource(Res.string.settings_search_toggle)) },
+            leadingIcon = {
+                Icon(if (searching) Icons.Rounded.Close else Icons.Rounded.Search, contentDescription = null)
+            },
+            modifier = Modifier.heightIn(min = 48.dp),
+            shape = RoundedCornerShape(24.dp),
+        )
     }
     if (searching) {
         item(key = "settings-search-field") {

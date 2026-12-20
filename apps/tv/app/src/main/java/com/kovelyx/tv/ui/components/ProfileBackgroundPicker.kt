@@ -35,7 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.ContentScale
+import com.kovelyx.maintenance.ui.ProfileBackgroundScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -210,8 +210,8 @@ fun ProfileBackgroundImage(
             .crossfade(true)
             .build(),
         contentDescription = contentDescription,
-        modifier = modifier,
-        contentScale = ContentScale.Crop
+        modifier = modifier.background(Color(0xFF121212)),
+        contentScale = ProfileBackgroundScale
     )
 }
 
@@ -240,7 +240,7 @@ fun CustomProfileBackgroundImage(
             .crossfade(true)
             .build(),
         contentDescription = contentDescription,
-        modifier = modifier,
-        contentScale = ContentScale.Crop
+        modifier = modifier.background(Color(0xFF121212)),
+        contentScale = ProfileBackgroundScale
     )
 }

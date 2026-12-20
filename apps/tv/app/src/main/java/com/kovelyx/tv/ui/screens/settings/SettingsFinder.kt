@@ -60,7 +60,7 @@ internal fun SettingsFinderButton(open: () -> Unit) {
     ) {
         val ink = if (focused) Color(0xFF201538) else Color.White
         Icon(Icons.Default.Search, null, Modifier.size(19.dp), tint = ink)
-        Text(stringResource(R.string.nav_search), color = ink, fontSize = 15.sp)
+        Text(stringResource(R.string.settings_search_toggle), color = ink, fontSize = 15.sp)
     }
 }
 
@@ -78,7 +78,7 @@ internal fun SettingsFinder(
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedTextField(
                 value = query, onValueChange = { query = it }, singleLine = true,
-                label = { Text(stringResource(R.string.nav_search), color = Color.White) },
+                label = { Text(stringResource(R.string.settings_search_toggle), color = Color.White) },
                 modifier = Modifier.fillMaxWidth().focusRequester(field),
                 colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White, focusedBorderColor = Color(0xFFC9AEFF),

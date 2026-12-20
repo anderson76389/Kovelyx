@@ -11,7 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import com.kovelyx.maintenance.ui.ProfileBackgroundScale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kovelyx.app.core.ui.KovelyxAsyncImage as AsyncImage
 import com.kovelyx.app.core.ui.KovelyxDesktopImageScaling
@@ -74,8 +74,8 @@ fun ProfileBackgroundBackdrop(
             AsyncImage(
                 model = backgroundModel,
                 contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().background(profileColor.copy(alpha = 0.18f)),
+                contentScale = ProfileBackgroundScale,
                 desktopImageScaling = KovelyxDesktopImageScaling.Disabled,
             )
             Box(
