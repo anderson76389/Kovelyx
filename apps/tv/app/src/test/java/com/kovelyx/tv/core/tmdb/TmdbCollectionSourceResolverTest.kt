@@ -299,4 +299,26 @@ class TmdbCollectionSourceResolverTest {
         assertEquals(listOf("series", "movie"), row.items.map { it.apiType })
         assertFalse(row.hasMore)
     }
+
+    @Test
+    fun `missing list and unreachable archive use the eight known local titles`() = runTest {
+        val api = mockk<TmdbApi>()
+        coEvery { api.getListDetails(8690687, any(), "en", 1) } returns
+            Response.error(404, okhttp3.ResponseBody.create(null, "{}"))
+        coEvery { api.getMaCollectionArchive(8690687, 0, 20) } throws java.io.IOException("offline")
+        val ids = listOf(603, 9303, 604, 83542, 605, 7459, 624860, 76757)
+        ids.forEach { id ->
+            coEvery { api.getMovieDetails(id, any(), "en") } returns Response.success(
+                com.kovelyx.tv.data.remote.api.TmdbDetailsResponse(id = id, title = "Movie $id")
+            )
+        }
+        val result = TmdbCollectionSourceResolver(context, api, settings).resolve(TmdbCollectionSource(
+            sourceType = TmdbCollectionSourceType.LIST, title = "Archive", tmdbId = 8690687,
+            sortBy = "original"
+        )).first { it !is NetworkResult.Loading }
+        assertTrue(result is NetworkResult.Success)
+        val row = (result as NetworkResult.Success).data
+        assertEquals(ids.map { "tmdb:$it" }, row.items.map { it.id })
+        assertFalse(row.hasMore)
+    }
 }
