@@ -368,6 +368,10 @@ fun ProfileEditScreen(
                             Button(onClick = { selectedBackgroundUrl?.let { cropTarget = it to true } },
                                 modifier = Modifier.fillMaxWidth()) { Text("Recadrer le fond") }
                         }
+                        com.kovelyx.maintenance.ui.BackgroundPreview(selectedBackgroundUrl) { url ->
+                            AsyncImage(model = url, contentDescription = null, modifier = Modifier.fillMaxSize(),
+                                contentScale = com.kovelyx.maintenance.ui.ProfileBackgroundScale)
+                        }
                         ProfileBackgroundPicker(
                             backgrounds = if (hasMemberBackgrounds) backgroundCatalog else emptyList(),
                             selectedBackgroundId = selectedBackgroundId,

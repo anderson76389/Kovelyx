@@ -48,9 +48,18 @@ internal object CloudflareTvAccountClient {
     private var sessionStore: CloudflareTvSessionStore? = null
 
     /** Prepare private encrypted persistence synchronously before a fast user sign-in. */
+    @Volatile var installation: String = ""
+        private set
+
     fun initialize(context: Context) {
         synchronized(sessionLock) {
             if (sessionStore == null) sessionStore = CloudflareTvSessionStore(context)
+            if (installation.isEmpty()) {
+                val prefs = context.getSharedPreferences("kovelyx_device", Context.MODE_PRIVATE)
+                installation = prefs.getString("installation", null) ?: java.util.UUID.randomUUID().toString().also {
+                    prefs.edit().putString("installation", it).apply()
+                }
+            }
         }
     }
 
