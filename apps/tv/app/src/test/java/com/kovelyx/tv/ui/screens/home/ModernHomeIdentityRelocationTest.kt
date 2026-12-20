@@ -3,6 +3,7 @@ package com.kovelyx.tv.ui.screens.home
 import com.kovelyx.tv.ui.util.StableList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 class ModernHomeIdentityRelocationTest {
@@ -55,6 +56,29 @@ class ModernHomeIdentityRelocationTest {
             ?.list
 
         assertEquals(listOf("movie:a", "series:b"), identities)
+    }
+
+    @Test
+    fun `unchanged rows retain indexes but replacements drop obsolete keys and artwork`() {
+        val first = catalogItem("one", "a", "movie")
+        val second = catalogItem("two", "b", "series")
+        val row = HeroCarouselRow("r", "Titles", 0, StableList(listOf(
+            first, second.copy(heroPreview = second.heroPreview.copy(backdrop = "background"))
+        )))
+        val other = HeroCarouselRow("s", "Other", 1, StableList(listOf(catalogItem("three", "c", "movie"))))
+        val before = buildCarouselRowLookups(listOf(row, other))
+        val reordered = buildCarouselRowLookups(listOf(other, row))
+        assertSame(before.activeItemKeysByRow["r"], reordered.activeItemKeysByRow["r"])
+        assertSame(before.itemIdentitiesByRow["r"], reordered.itemIdentitiesByRow["r"])
+        assertEquals(1, reordered.rowIndexByKey["r"])
+        assertEquals("background", reordered.fallbackBackdropByRow["r"])
+
+        val after = buildCarouselRowLookups(listOf(row.copy(items = StableList(listOf(first)))))
+        assertEquals(setOf("one"), after.activeItemKeysByRow["r"])
+        assertEquals(listOf("movie:a"), after.itemIdentitiesByRow["r"]?.list)
+        assertEquals(setOf("a"), after.activeCatalogItemIds.set)
+        assertNull(after.fallbackBackdropByRow["r"])
+        assertNull(after.rowByKey["s"])
     }
 
     private fun catalogItem(key: String, id: String, type: String): ModernCarouselItem {
