@@ -44,6 +44,8 @@ class TmdbCollectionSourceResolver @Inject constructor(
 ) {
     private fun string(resId: Int): String = appContext.getString(resId)
 
+    private val recentTitles = com.kovelyx.cloud.catalogues.RecentPublicTitles<MetaPreview>()
+
     private fun catalogueKey(): String = com.kovelyx.tv.core.sync.CloudflareTvCatalogueAccess.tmdbKey()
         .ifBlank { BuildConfig.TMDB_API_KEY }
 
@@ -66,7 +68,10 @@ class TmdbCollectionSourceResolver @Inject constructor(
         }
         result.fold(
             onSuccess = { emit(NetworkResult.Success(it)) },
-            onFailure = { emit(NetworkResult.Error(it.message ?: string(R.string.tmdb_error_load_source))) }
+            onFailure = {
+                if (it is kotlinx.coroutines.CancellationException) throw it
+                emit(NetworkResult.Error(it.message ?: string(R.string.tmdb_error_load_source)))
+            }
         )
     }
 
@@ -175,8 +180,13 @@ class TmdbCollectionSourceResolver @Inject constructor(
         if (body.items.isNullOrEmpty() && MaCollectionArchive.tryEmptyPage(id, page)) {
             resolveArchivedList(source, id, language, page)?.let { return it }
         }
+        val publicList = MaCollectionArchive.offset(id, page) != null
         val items = body.items.orEmpty()
-            .mapNotNull { it.toPreview() }
+            .mapNotNull { item ->
+                val preview = item.toPreview() ?: return@mapNotNull null
+                if (publicList) recentTitles.remember(language, item.mediaType, item.id, preview)
+                preview
+            }
             .sortedFor(source.sortBy)
             .distinctBy { "${it.apiType}:${it.id}" }
         return row(
@@ -195,18 +205,20 @@ class TmdbCollectionSourceResolver @Inject constructor(
                     tmdbApi.getMaCollectionArchive(id, offset, MaCollectionArchive.PAGE_SIZE).body()
                 } ?: return@withTimeoutOrNull null
                 val hydrated = MaCollectionArchive.hydrate(snapshot) { item ->
-                    val response = if (item.mediaType == "movie") {
-                        tmdbApi.getMovieDetails(item.mediaId, catalogueKey(), language)
-                    } else {
-                        tmdbApi.getTvDetails(item.mediaId, catalogueKey(), language)
+                    recentTitles.resolve(language, item.mediaType, item.mediaId) title@{
+                        val response = if (item.mediaType == "movie") {
+                            tmdbApi.getMovieDetails(item.mediaId, catalogueKey(), language)
+                        } else {
+                            tmdbApi.getTvDetails(item.mediaId, catalogueKey(), language)
+                        }
+                        val details = response.body()?.takeIf { it.id == item.mediaId } ?: return@title null
+                        TmdbListItem(id = details.id, title = details.title, name = details.name,
+                            originalTitle = details.originalTitle, originalName = details.originalName,
+                            mediaType = item.mediaType, posterPath = details.posterPath, backdropPath = details.backdropPath,
+                            overview = details.overview, releaseDate = details.releaseDate,
+                            firstAirDate = details.firstAirDate, voteAverage = details.voteAverage,
+                            voteCount = details.voteCount).toPreview()
                     }
-                    val details = response.body()?.takeIf { it.id == item.mediaId } ?: return@hydrate null
-                    TmdbListItem(id = details.id, title = details.title, name = details.name,
-                        originalTitle = details.originalTitle, originalName = details.originalName,
-                        mediaType = item.mediaType, posterPath = details.posterPath, backdropPath = details.backdropPath,
-                        overview = details.overview, releaseDate = details.releaseDate,
-                        firstAirDate = details.firstAirDate, voteAverage = details.voteAverage,
-                        voteCount = details.voteCount).toPreview()
                 } ?: return@withTimeoutOrNull null
                 row(source, page, snapshot.nextOffset != null, hydrated.sortedFor(source.sortBy))
             } catch (cancelled: kotlinx.coroutines.CancellationException) {

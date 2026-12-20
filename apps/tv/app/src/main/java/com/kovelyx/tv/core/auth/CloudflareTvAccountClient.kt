@@ -286,7 +286,7 @@ internal object CloudflareTvAccountClient {
         }
     }
 
-    suspend fun syncRows(profileId: String, snapshotKind: String? = null, snapshotHash: String? = null): List<JSONObject> = withContext(Dispatchers.IO) {
+    suspend fun syncRows(profileId: String, snapshotKind: String? = null, snapshotHash: String? = null, guard: () -> Unit = {}): List<JSONObject> = withContext(Dispatchers.IO) {
         syncReadMutex.withLock {
             val active = checkNotNull(account) { "Compte Kovelyx non connecté" }
             require(profileId.matches(Regex("[a-fA-F0-9-]{36}")))
@@ -306,6 +306,9 @@ internal object CloudflareTvAccountClient {
             var profileCursor = if (snapshotKind == null) "start" else ""
             var resetOnce = false
             while (true) {
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                guard()
+                check(account == active) { "Compte modifié" }
                 val query = if (delta) "&mode=delta&since=$cursor" else ""
                 val cursorQuery = if (profileCursor.isEmpty()) "" else "&profileCursor=$profileCursor"
                 val request = Request.Builder()
@@ -318,6 +321,8 @@ internal object CloudflareTvAccountClient {
                     }
                     JSONObject(response.body?.string().orEmpty())
                 }
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                guard()
                 val values = page.getJSONArray("items")
                 val rows = List(values.length()) { values.getJSONObject(it) }
                 if (delta && page.optInt("syncVersion") == 1) {

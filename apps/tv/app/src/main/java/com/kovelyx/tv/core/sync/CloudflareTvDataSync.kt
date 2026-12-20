@@ -157,11 +157,19 @@ class CloudflareTvDataSync @Inject constructor(
         try { profileMedia.synchronize(reportFailure = true, includeImages = false) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) { imagesReady = false; Log.w(TAG, "Profils Cloudflare différés", error) }
+        if (CloudflareTvAccountClient.account?.id != owner ||
+            profileManager.activeProfileId.value != profileId) return@withLock
         // Never equate the numeric local ID with an ordinal in the cloud list:
         // deleted/reordered profiles would silently mix another person's history.
         val localProfile = profileManager.profiles.value
             .firstOrNull { it.id == profileId } ?: return@withLock
         val remoteProfiles = CloudflareTvAccountClient.cloudProfiles()
+        fun stillCurrent() = CloudflareTvAccountClient.account?.id == owner &&
+            profileManager.activeProfileId.value == profileId &&
+            profileManager.profiles.value.singleOrNull { it.id == profileId }?.let {
+                it.name == localProfile.name && it.cloudProfileId == localProfile.cloudProfileId
+            } == true
+        if (!stillCurrent()) return@withLock
         val linkedUuid = localProfile.cloudProfileId
         val otherLinkedUuids = profileManager.profiles.value.filter { it.id != profileId }.mapNotNull { it.cloudProfileId }.toSet()
         if (linkedUuid != null && linkedUuid in otherLinkedUuids) {
@@ -196,30 +204,29 @@ class CloudflareTvDataSync @Inject constructor(
                 return@withLock
             }
         }
+        if (!stillCurrent()) return@withLock
         if (localProfile.cloudProfileId != uuid) {
             if (!profileManager.linkCloudProfile(profileId, uuid)) return@withLock
         }
-        val rows = CloudflareTvAccountClient.syncRows(uuid)
-        if (CloudflareTvAccountClient.account?.id != owner ||
-            profileManager.activeProfileId.value != profileId ||
-            profileManager.profiles.value.singleOrNull { it.cloudProfileId == uuid }?.id != profileId) return@withLock
-        var catalogueAccessReady = true
-        try { CloudflareTvCatalogueAccess.synchronize(profileManager, profileId, uuid, rows) }
-        catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { catalogueAccessReady = false; Log.w(TAG, "Accès catalogues privé en attente") }
-        if (CloudflareTvAccountClient.account?.id != owner ||
-            profileManager.activeProfileId.value != profileId) return@withLock
-        // Reconcile addons before any history or library upload can block the pull.
-        var addonsReady = true
-        try { addons.synchronizeCloudAddons(uuid, rows, expectedActiveId = profileId, expectedOwner = owner) }
-        catch (cancelled: CancellationException) { throw cancelled }
-        catch (error: Exception) { addonsReady = false; Log.w(TAG, "Extensions Cloudflare différées, configuration locale conservée", error) }
         fun requireSameProfile() {
             check(CloudflareTvAccountClient.account?.id == owner && profileManager.activeProfileId.value == profileId &&
                 profileManager.profiles.value.singleOrNull { it.cloudProfileId == uuid }?.id == profileId) {
                 "Compte ou profil modifié pendant la synchronisation"
             }
         }
+        requireSameProfile()
+        val rows = CloudflareTvAccountClient.syncRows(uuid, guard = ::requireSameProfile)
+        requireSameProfile()
+        var catalogueAccessReady = true
+        try { CloudflareTvCatalogueAccess.synchronize(profileManager, profileId, uuid, rows) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { catalogueAccessReady = false; Log.w(TAG, "Accès catalogues privé en attente") }
+        requireSameProfile()
+        // Reconcile addons before any history or library upload can block the pull.
+        var addonsReady = true
+        try { addons.synchronizeCloudAddons(uuid, rows, expectedActiveId = profileId, expectedOwner = owner) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (error: Exception) { addonsReady = false; Log.w(TAG, "Extensions Cloudflare différées, configuration locale conservée", error) }
         requireSameProfile()
         val remote = rows.associateBy {
             it.optString("category") + "|" + it.optString("itemKey")

@@ -32,6 +32,8 @@ object TmdbCollectionSourceResolver {
     private val log = Logger.withTag("TmdbCollectionSource")
     private val json = Json { ignoreUnknownKeys = true }
 
+    private val recentTitles = com.kovelyx.cloud.catalogues.RecentPublicTitles<MetaPreview>()
+
     private fun catalogueKey(): String = com.kovelyx.app.core.cloud.CloudflareCatalogueAccess.tmdbKey()
         .ifBlank { TmdbSettingsRepository.effectiveApiKey() }
 
@@ -219,8 +221,13 @@ object TmdbCollectionSourceResolver {
         if (body.items.isNullOrEmpty() && MaCollectionArchive.tryEmptyPage(id, page)) {
             resolveArchivedList(source, id, apiKey, language, page)?.let { return it }
         }
+        val publicList = MaCollectionArchive.offset(id, page) != null
         val items = body.items.orEmpty()
-            .mapNotNull { it.toPreview() }
+            .mapNotNull { item ->
+                val preview = item.toPreview() ?: return@mapNotNull null
+                if (publicList) recentTitles.remember(language, item.mediaType, item.id, preview)
+                preview
+            }
             .sortedFor(source.sortBy)
             .distinctBy { "${it.type}:${it.id}" }
         return CatalogPage(
@@ -241,10 +248,12 @@ object TmdbCollectionSourceResolver {
                 )
             } ?: return@withTimeoutOrNull null
             val hydrated = MaCollectionArchive.hydrate(snapshot) { item ->
-                fetch<TmdbListItem>("${item.mediaType}/${item.mediaId}", apiKey, mapOf("language" to language))
-                    ?.takeIf { it.id == item.mediaId }
-                    ?.copy(mediaType = item.mediaType)
-                    ?.toPreview()
+                recentTitles.resolve(language, item.mediaType, item.mediaId) {
+                    fetch<TmdbListItem>("${item.mediaType}/${item.mediaId}", apiKey, mapOf("language" to language))
+                        ?.takeIf { it.id == item.mediaId }
+                        ?.copy(mediaType = item.mediaType)
+                        ?.toPreview()
+                }
             } ?: return@withTimeoutOrNull null
             CatalogPage(
                 items = hydrated.sortedFor(source.sortBy),
