@@ -1,7 +1,11 @@
 package com.kovelyx.app.core.cloud
 
+import com.kovelyx.maintenance.ui.SyncRows
+import com.kovelyx.maintenance.ui.mergeSyncRows
+import com.kovelyx.maintenance.ui.sendSyncBatches
 import com.kovelyx.app.features.addons.httpRequestRaw
 import com.kovelyx.app.core.auth.CloudflareCredentialStore
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.TimeSource
@@ -322,7 +326,7 @@ object CloudflareAccountClient {
     // after every page succeeds. Old Workers transparently return offset pages.
     private data class DeltaSnapshot(
         val session: Session, val profileId: String, val cursor: Long,
-        val rows: List<JsonObject>, val started: TimeMark
+        val snapshot: SyncRows<JsonObject>, val started: TimeMark
     )
     private val syncReadMutex = Mutex()
     private var deltaSnapshot: DeltaSnapshot? = null
@@ -383,22 +387,14 @@ object CloudflareAccountClient {
                 val prior = if (resetOnce) null else cached
                 if (changed.isEmpty() && prior != null) {
                     batchSession = active
-                    return@withLock prior.rows
+                    return@withLock prior.snapshot.rows
                 }
-                val merged = run {
-                    val byKey = linkedMapOf<Pair<String, String>, JsonObject>()
-                    fun key(row: JsonObject) = row.getValue("category").jsonPrimitive.content to row.getValue("itemKey").jsonPrimitive.content
-                    prior?.rows?.forEach { byKey[key(it)] = it }
-                    changed.forEach { byKey[key(it)] = it }
-                    byKey.values.toList()
-                }
-                // Limit retained memory; large accounts still use indexed delta pages
-                // but restart from zero rather than retaining an unbounded snapshot.
-                deltaSnapshot = if (merged.size <= 8000 &&
-                    merged.sumOf { it.toString().length.toLong() } <= 4_000_000L)
+                fun key(row: JsonObject) = row.getValue("category").jsonPrimitive.content to row.getValue("itemKey").jsonPrimitive.content
+                val merged = mergeSyncRows(prior?.snapshot, changed, ::key)
+                deltaSnapshot = if (merged.lengths != null)
                     DeltaSnapshot(active, profileId, cursor, merged, prior?.started ?: TimeSource.Monotonic.markNow()) else null
                 batchSession = active
-                return@withLock merged
+                return@withLock merged.rows
             }
             if (delta) {
                 check(page.containsKey("nextOffset")) { "Protocole Cloudflare inattendu" }
@@ -421,13 +417,15 @@ object CloudflareAccountClient {
 
     internal data class SyncWrite(val category: String, val key: String, val payload: JsonObject, val revision: Int)
 
-    internal suspend fun writeSyncBatch(profileId: String, items: List<SyncWrite>) {
+    internal suspend fun writeSyncBatch(profileId: String, items: List<SyncWrite>, guard: () -> Unit) {
         if (items.isEmpty()) return
         val active = checkNotNull(session) { "Compte Kovelyx non connecté" }
-        for (chunk in items.chunked(25)) {
+        sendSyncBatches(items, guard) { chunk ->
             check(session == active) { "Compte modifié" }
             if (batchSession != active) {
                 for (item in chunk) {
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    guard()
                     check(session == active) { "Compte modifié" }
                     writeSync(profileId, item.category, item.key, item.payload, item.revision)
                 }

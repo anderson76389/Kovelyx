@@ -172,11 +172,18 @@ internal fun HomeViewModel.snapshotCatalogState(): Pair<List<String>, Map<String
 
 // A title can be in several rows with different data: prefer the row the user is on.
 internal fun HomeViewModel.findCatalogItemById(itemId: String): MetaPreview? = synchronized(catalogStateLock) {
-    val rows = catalogItemKeyIndex[itemId]?.toList().orEmpty().mapNotNull { catalogsMap[it] }
-    val focusedRow = liveFocusedRowKey?.let { key -> rows.firstOrNull { it.stableKey() == key } }
-    (listOfNotNull(focusedRow) + rows).firstNotNullOfOrNull { row ->
-        row.items.firstOrNull { it.id == itemId }
+    val keys = catalogItemKeyIndex[itemId] ?: return@synchronized null
+    val focused = liveFocusedRowKey
+    var fallback: MetaPreview? = null
+    for (key in keys) {
+        val row = catalogsMap[key] ?: continue
+        val preferred = focused == null || row.stableKey() == focused
+        if (fallback != null && !preferred) continue
+        val match = row.items.firstOrNull { it.id == itemId } ?: continue
+        if (preferred) return@synchronized match
+        if (fallback == null) fallback = match
     }
+    fallback
 }
 
 internal inline fun HomeViewModel.updateIndexedCatalogItem(

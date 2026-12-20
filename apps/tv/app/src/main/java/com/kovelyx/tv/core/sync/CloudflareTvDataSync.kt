@@ -464,7 +464,7 @@ class CloudflareTvDataSync @Inject constructor(
             writes += CloudflareTvAccountClient.SyncWrite("watch_progress", cloudKey, data, revision(record))
         }
         guard()
-        CloudflareTvAccountClient.writeSyncBatch(uuid, writes)
+        CloudflareTvAccountClient.writeSyncBatch(uuid, writes, guard)
         guard()
         mutations.acknowledgeProgressUpserts(local.filterKeys { it !in deletedKeys }, profileId)
     }
@@ -526,7 +526,7 @@ class CloudflareTvDataSync @Inject constructor(
             writes += CloudflareTvAccountClient.SyncWrite("watched_items", key, data, revision(record))
         }
         guard()
-        CloudflareTvAccountClient.writeSyncBatch(uuid, writes)
+        CloudflareTvAccountClient.writeSyncBatch(uuid, writes, guard)
         guard()
         mutations.acknowledgeWatchedUpserts(local.filter { watchedKey(it) !in deletedKeys }, profileId)
     }

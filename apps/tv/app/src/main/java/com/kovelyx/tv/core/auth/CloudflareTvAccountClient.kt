@@ -1,8 +1,12 @@
 package com.kovelyx.tv.core.auth
 
+import com.kovelyx.maintenance.ui.SyncRows
+import com.kovelyx.maintenance.ui.mergeSyncRows
+import com.kovelyx.maintenance.ui.sendSyncBatches
 import com.kovelyx.tv.BuildConfig
 import android.content.Context
 import android.util.Log
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -264,7 +268,7 @@ internal object CloudflareTvAccountClient {
 
     private data class DeltaSnapshot(
         val account: Account, val profileId: String, val cursor: Long,
-        val rows: List<JSONObject>, val startedAt: Long
+        val snapshot: SyncRows<JSONObject>, val startedAt: Long
     )
     private val syncReadMutex = Mutex()
     @Volatile private var deltaSnapshot: DeltaSnapshot? = null
@@ -343,20 +347,14 @@ internal object CloudflareTvAccountClient {
                     val prior = if (resetOnce) null else cached
                     if (changed.isEmpty() && prior != null) {
                         batchAccount = active
-                        return@withLock prior.rows
+                        return@withLock prior.snapshot.rows
                     }
-                    val merged = run {
-                        val byKey = linkedMapOf<Pair<String, String>, JSONObject>()
-                        fun key(row: JSONObject) = row.getString("category") to row.getString("itemKey")
-                        prior?.rows?.forEach { byKey[key(it)] = it }
-                        changed.forEach { byKey[key(it)] = it }
-                        byKey.values.toList()
-                    }
-                    deltaSnapshot = if (merged.size <= 8000 &&
-                        merged.sumOf { it.toString().length.toLong() } <= 4_000_000L)
+                    fun key(row: JSONObject) = row.getString("category") to row.getString("itemKey")
+                    val merged = mergeSyncRows(prior?.snapshot, changed, ::key)
+                    deltaSnapshot = if (merged.lengths != null)
                         DeltaSnapshot(active, profileId, cursor, merged, prior?.startedAt ?: SystemClock.elapsedRealtime()) else null
                     batchAccount = active
-                    return@withLock merged
+                    return@withLock merged.rows
                 }
                 if (delta) {
                     check(page.has("nextOffset")) { "Protocole Cloudflare inattendu" }
@@ -380,13 +378,15 @@ internal object CloudflareTvAccountClient {
 
     data class SyncWrite(val category: String, val key: String, val payload: JSONObject, val revision: Int)
 
-    suspend fun writeSyncBatch(profileId: String, items: List<SyncWrite>) = withContext(Dispatchers.IO) {
+    suspend fun writeSyncBatch(profileId: String, items: List<SyncWrite>, guard: () -> Unit) = withContext(Dispatchers.IO) {
         if (items.isEmpty()) return@withContext
         val active = checkNotNull(account) { "Compte Kovelyx non connecté" }
-        for (chunk in items.chunked(25)) {
+        sendSyncBatches(items, guard) { chunk ->
             check(account == active) { "Compte modifié" }
             if (batchAccount != active) {
                 for (item in chunk) {
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    guard()
                     check(account == active) { "Compte modifié" }
                     writeSync(profileId, item.category, item.key, item.payload, item.revision)
                 }

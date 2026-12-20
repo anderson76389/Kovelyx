@@ -460,7 +460,7 @@ object CloudflareDataSync {
             writes += CloudflareAccountClient.SyncWrite("watch_progress", key, progressPayload(entry), revision(row))
         }
         guard()
-        CloudflareAccountClient.writeSyncBatch(cloudId, writes)
+        CloudflareAccountClient.writeSyncBatch(cloudId, writes, guard)
     }
 
     private fun progressPayload(entry: WatchProgressEntry): JsonObject = buildJsonObject {
@@ -525,6 +525,6 @@ object CloudflareDataSync {
             )
         }
         guard()
-        CloudflareAccountClient.writeSyncBatch(cloudId, writes)
+        CloudflareAccountClient.writeSyncBatch(cloudId, writes, guard)
     }
 }

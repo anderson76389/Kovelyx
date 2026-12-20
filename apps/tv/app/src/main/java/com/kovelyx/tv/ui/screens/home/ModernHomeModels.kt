@@ -125,7 +125,10 @@ data class HeroCarouselRow(
     val supportsSkip: Boolean = false,
     val hasMore: Boolean = false,
     val isLoading: Boolean = false
-)
+) {
+    // Owned by this immutable row. A copy with new items cannot reuse a stale index.
+    internal val itemIndex by lazy(LazyThreadSafetyMode.PUBLICATION) { indexCarouselItems(items.list) }
+}
 
 @Immutable
 data class CarouselRowLookups(
@@ -174,6 +177,7 @@ internal data class ModernCatalogRowBuildCacheEntry(
     val source: CatalogRow,
     val useLandscapePosters: Boolean,
     val showCatalogTypeSuffix: Boolean,
+    val showFullReleaseDate: Boolean,
     val showImdbRatings: Boolean,
     val localeTag: String,
     val mappedRow: HeroCarouselRow
@@ -197,6 +201,7 @@ class ModernCarouselRowBuildCache {
     var upcomingUseLandscapePosters: Boolean = false
     var upcomingShowImdbRatings: Boolean = true
     var upcomingRow: HeroCarouselRow? = null
+    internal val placeholders = java.util.concurrent.ConcurrentHashMap<HomeRow.PlaceholderCatalog, HeroCarouselRow>()
     internal val catalogRows = java.util.concurrent.ConcurrentHashMap<String, ModernCatalogRowBuildCacheEntry>()
     internal val collectionRows = java.util.concurrent.ConcurrentHashMap<String, ModernCollectionRowBuildCacheEntry>()
     // per-item cache: rowKey -> (itemId -> cached carousel item + source MetaPreview)

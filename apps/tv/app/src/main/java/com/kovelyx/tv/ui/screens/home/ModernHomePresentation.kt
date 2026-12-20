@@ -43,6 +43,7 @@ internal fun buildModernHomePresentation(
     val strTypeSeries = localizedContext.getString(R.string.type_series)
 
     val rows = buildList {
+        val activePlaceholders = HashSet<HomeRow.PlaceholderCatalog>()
         val activeCatalogKeys = LinkedHashSet<String>()
         val activeCollectionKeys = LinkedHashSet<String>()
         val catalogRowLimit = maxCatalogRows?.coerceAtLeast(0)
@@ -147,6 +148,7 @@ internal fun buildModernHomePresentation(
                             cached.source == row &&
                             cached.useLandscapePosters == input.useLandscapePosters &&
                             cached.showCatalogTypeSuffix == input.showCatalogTypeSuffix &&
+                            cached.showFullReleaseDate == input.showFullReleaseDate &&
                             cached.showImdbRatings == input.showImdbRatings &&
                             cached.localeTag == currentLocaleTag
 
@@ -220,6 +222,7 @@ internal fun buildModernHomePresentation(
                         source = row,
                         useLandscapePosters = input.useLandscapePosters,
                         showCatalogTypeSuffix = input.showCatalogTypeSuffix,
+                        showFullReleaseDate = input.showFullReleaseDate,
                         showImdbRatings = input.showImdbRatings,
                         localeTag = currentLocaleTag,
                         mappedRow = mappedRow
@@ -277,6 +280,19 @@ internal fun buildModernHomePresentation(
                     }
                     renderedCatalogRows++
                     val stableRowKey = homeRow.stableCatalogKey
+                    val placeholderTitle = if (input.showCatalogTypeSuffix) {
+                        homeRow.displayTitle
+                    } else {
+                        homeRow.catalogName.replaceFirstChar { it.uppercase() }
+                    }
+                    activePlaceholders += homeRow
+                    val previous = cache.placeholders[homeRow]
+                    if (previous != null && previous.title == placeholderTitle) {
+                        val reused = if (previous.globalRowIndex == index) previous else previous.copy(globalRowIndex = index)
+                        cache.placeholders[homeRow] = reused
+                        add(reused)
+                        return@forEachIndexed
+                    }
                     val fakeItemCount = 8
                     val fakeItems = (0 until fakeItemCount).map { i ->
                         val fakeId = "__placeholder_${homeRow.catalogKey}_$i"
@@ -303,11 +319,6 @@ internal fun buildModernHomePresentation(
                             )
                         )
                     }.asStable()
-                    val placeholderTitle = if (input.showCatalogTypeSuffix) {
-                        homeRow.displayTitle
-                    } else {
-                        homeRow.catalogName.replaceFirstChar { it.uppercase() }
-                    }
                     val placeholderRow = HeroCarouselRow(
                         key = stableRowKey,
                         title = placeholderTitle,
@@ -318,11 +329,13 @@ internal fun buildModernHomePresentation(
                         items = fakeItems,
                         isLoading = true
                     )
+                    cache.placeholders[homeRow] = placeholderRow
                     add(placeholderRow)
                 }
             }
         }
 
+        cache.placeholders.keys.retainAll(activePlaceholders)
         cache.catalogRows.keys.retainAll(activeCatalogKeys)
         cache.catalogItemCache.keys.retainAll(activeCatalogKeys)
         cache.collectionRows.keys.retainAll(activeCollectionKeys)
@@ -386,30 +399,12 @@ internal fun buildCarouselRowLookups(carouselRows: List<HeroCarouselRow>): Carou
             rowKeyByGlobalRowIndex[row.globalRowIndex] = row.key
         }
         row.items.list.firstOrNull()?.heroPreview?.let { firstHeroPreviewByRow[row.key] = it }
-        row.items.list.firstNotNullOfOrNull { item ->
-            item.heroPreview.backdrop?.takeIf { it.isNotBlank() }
-        }?.let { fallbackBackdropByRow[row.key] = it }
+        val indexed = row.itemIndex
+        indexed.backdrop?.let { fallbackBackdropByRow[row.key] = it }
         activeRowKeys += row.key
-
-        val itemKeys = LinkedHashSet<String>(row.items.list.size)
-        val itemIdentities = ArrayList<String>(row.items.list.size)
-        row.items.list.forEach { item ->
-            itemKeys.add(item.key)
-            when (val payload = item.payload) {
-                is ModernPayload.Catalog -> {
-                    itemIdentities += "${payload.itemType}:${payload.itemId}"
-                    activeCatalogItemIds += payload.itemId
-                }
-                is ModernPayload.CollectionFolder -> {
-                    itemIdentities += "folder:${payload.folderId}"
-                }
-                is ModernPayload.ContinueWatching -> {
-                    itemIdentities += "cw:${payload.item.hashCode()}"
-                }
-            }
-        }
-        activeItemKeysByRow[row.key] = itemKeys
-        itemIdentitiesByRow[row.key] = itemIdentities.asStable()
+        activeItemKeysByRow[row.key] = indexed.keys
+        itemIdentitiesByRow[row.key] = indexed.identities
+        activeCatalogItemIds.addAll(indexed.catalogIds)
     }
 
     return CarouselRowLookups(
@@ -423,4 +418,31 @@ internal fun buildCarouselRowLookups(carouselRows: List<HeroCarouselRow>): Carou
         itemIdentitiesByRow = itemIdentitiesByRow.asStable(),
         activeCatalogItemIds = activeCatalogItemIds.asStable()
     )
+}
+
+internal class CarouselItemIndex(
+    val keys: Set<String>,
+    val identities: StableList<String>,
+    val catalogIds: List<String>,
+    val backdrop: String?
+)
+
+internal fun indexCarouselItems(items: List<ModernCarouselItem>): CarouselItemIndex {
+    val keys = LinkedHashSet<String>(items.size)
+    val identities = ArrayList<String>(items.size)
+    val catalogIds = ArrayList<String>(items.size)
+    var backdrop: String? = null
+    for (item in items) {
+        if (backdrop == null) backdrop = item.heroPreview.backdrop?.takeIf { it.isNotBlank() }
+        keys.add(item.key)
+        when (val payload = item.payload) {
+            is ModernPayload.Catalog -> {
+                identities += "${payload.itemType}:${payload.itemId}"
+                catalogIds += payload.itemId
+            }
+            is ModernPayload.CollectionFolder -> identities += "folder:${payload.folderId}"
+            is ModernPayload.ContinueWatching -> identities += "cw:${payload.item.hashCode()}"
+        }
+    }
+    return CarouselItemIndex(keys, identities.asStable(), catalogIds, backdrop)
 }
