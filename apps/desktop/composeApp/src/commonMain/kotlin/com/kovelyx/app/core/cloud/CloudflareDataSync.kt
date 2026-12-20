@@ -3,6 +3,8 @@ package com.kovelyx.app.core.cloud
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.kovelyx.maintenance.ui.PlaybackSyncCadence
+import com.kovelyx.maintenance.ui.ProfileSyncQueue
+import com.kovelyx.maintenance.ui.SyncTarget
 import co.touchlab.kermit.Logger
 import com.kovelyx.app.core.sync.SyncClientIdentityStorage
 import kotlin.random.Random
@@ -27,9 +29,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -105,50 +104,10 @@ object CloudflareDataSync {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mutex = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
-    // One worker for all devices' local profile mutations. A new player-position
-    // update must NEVER cancel an in-flight D1 request: cancellation could drop
-    // a successful upload or leave a 409 reconciliation without another retry.
-    // Conflation queues the latest profile once, even during continuous playback.
-    private val requests = Channel<Int>(Channel.CONFLATED)
     private val deletes = CloudflareDeleteOutbox(
         SyncClientIdentityStorage::loadCloudflareDeletes,
         SyncClientIdentityStorage::saveCloudflareDeletes
     )
-
-    init {
-        scope.launch {
-            for (profileId in requests) {
-                // Coalesce position ticks and rapid UI edits; persistence is local first.
-                delay(10_000L)
-                var retryDelayMs = 2_000L
-                // A transient outage or HTTP 409 must not silently discard the
-                // only queued upload. Each attempt pulls fresh D1 revisions.
-                while (true) {
-                    val user = AuthRepository.state.value as? AuthState.Authenticated
-                    if (user == null || user.isAnonymous ||
-                        ProfileRepository.activeProfileId != profileId ||
-                        CloudflareAccountClient.currentSession?.userId != user.userId) break
-                    try {
-                        synchronize(profileId)
-                        break
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (error: Exception) {
-                        // No local deletion. Retry while this same user/profile
-                        // remains active, with a bounded exponential delay.
-                        log.w(error) { "Cloudflare D1 indisponible : nouvelle tentative automatique, données conservées" }
-                        // Quotas may remain exhausted until the next UTC day.
-                        // Avoid a hot retry loop while preserving the pending edits.
-                        val quota = error.message.orEmpty().contains("HTTP 429") ||
-                            error.message.orEmpty().contains("quota", ignoreCase = true)
-                        if (quota) retryDelayMs = maxOf(retryDelayMs, 15 * 60_000L)
-                        delay(retryDelayMs)
-                        retryDelayMs = (retryDelayMs * 2).coerceAtMost(if (quota || retryDelayMs >= 15 * 60_000L) 60 * 60_000L else 60_000L)
-                    }
-                }
-            }
-        }
-    }
 
     private val cadence = PlaybackSyncCadence()
     private val playingProfiles = MutableStateFlow<Map<Int, Int>>(emptyMap())
@@ -170,13 +129,30 @@ object CloudflareDataSync {
         if (cadence.admit(owner, profileId, profileId in playingProfiles.value)) request(profileId)
     }
 
-    fun request(profileId: Int) {
-        if (!CloudflareAccountClient.enabled) return
-        (AuthRepository.state.value as? AuthState.Authenticated)?.let { health.queued(healthKey(it.userId, profileId)) }
-        requests.trySend(profileId)
+    private fun targetFor(profileId: Int): SyncTarget? {
+        if (!CloudflareAccountClient.enabled || ProfileRepository.activeProfileId != profileId) return null
+        val account = AuthRepository.state.value as? AuthState.Authenticated ?: return null
+        if (account.isAnonymous || CloudflareAccountClient.currentSession?.userId != account.userId) return null
+        val profile = ProfileRepository.state.value.profiles.singleOrNull { it.profileIndex == profileId } ?: return null
+        return SyncTarget(account.userId, profileId, profile.id.takeIf { it.isNotBlank() })
     }
 
-    suspend fun synchronize(profileId: Int) = mutex.withLock {
+    private val queue: ProfileSyncQueue by lazy {
+        ProfileSyncQueue(scope, { targetFor(it.profile) == it }) { expected ->
+            synchronizeExpected(expected.profile, expected)
+        }
+    }
+
+    fun request(profileId: Int) {
+        val target = targetFor(profileId) ?: return
+        health.queued(healthKey(target.owner, profileId))
+        queue.request(target)
+    }
+
+    suspend fun synchronize(profileId: Int) = synchronizeExpected(profileId, targetFor(profileId))
+
+    private suspend fun synchronizeExpected(profileId: Int, expected: SyncTarget?) = mutex.withLock {
+        if (expected != null && targetFor(profileId) != expected) return@withLock
         val account = AuthRepository.state.value as? AuthState.Authenticated ?: return@withLock
         if (account.isAnonymous || CloudflareAccountClient.currentSession?.userId != account.userId ||
             ProfileRepository.activeProfileId != profileId) return@withLock
@@ -254,11 +230,11 @@ object CloudflareDataSync {
         }
         val reconciled = remote.filterKeys { it !in suppressed }
         requireSameProfile()
-        synchronizeLibrary(profileId, cloudId, reconciled)
+        synchronizeLibrary(::requireSameProfile, profileId, cloudId, reconciled)
         requireSameProfile()
-        synchronizeProgress(profileId, cloudId, reconciled, suppressed)
+        synchronizeProgress(::requireSameProfile, profileId, cloudId, reconciled, suppressed)
         requireSameProfile()
-        synchronizeWatched(profileId, cloudId, reconciled, suppressed)
+        synchronizeWatched(::requireSameProfile, profileId, cloudId, reconciled, suppressed)
         requireSameProfile()
         // Essential account state must not wait behind large photos or third-party manifests/code.
         var visualReady = true
@@ -340,6 +316,7 @@ object CloudflareDataSync {
         row?.get("revision")?.jsonPrimitive?.intOrNull ?: 0
 
     private suspend fun synchronizeLibrary(
+        guard: () -> Unit,
         profileId: Int, cloudId: String, remote: Map<String, JsonObject>
     ) {
         val snapshot = LibraryRepository.cloudSnapshotForSync(profileId) ?: return
@@ -350,6 +327,7 @@ object CloudflareDataSync {
             val key = libraryItemKey(deleted.contentId, deleted.contentType)
             val row = remote["library|$key"]
             if (row != null && isDeleted(row)) continue
+            guard()
             CloudflareAccountClient.writeSync(
                 cloudId, "library", key,
                 buildJsonObject {
@@ -378,8 +356,10 @@ object CloudflareDataSync {
             val outgoing = if (item.savedAtEpochMs == remoteDate && previous != null)
                 com.kovelyx.cloud.library.enrichLibraryMetadata(previous, localPayload) else localPayload
             if (previous == outgoing) continue
+            guard()
             CloudflareAccountClient.writeSync(cloudId, "library", key, outgoing, revision(row))
         }
+        guard()
         LibraryRepository.acknowledgeCloudSnapshot(snapshot)
         val pendingUpserts = snapshot.pendingUpsertKeys.mapTo(mutableSetOf()) {
             libraryItemKey(it.contentId, it.contentType)
@@ -416,6 +396,7 @@ object CloudflareDataSync {
             eventId += 1L
             events += LibraryDeltaEvent(eventId, "upsert", enriched)
         }
+        guard()
         LibraryRepository.applyCloudChanges(profileId, events)
     }
 
@@ -439,6 +420,7 @@ object CloudflareDataSync {
     }
 
     private suspend fun synchronizeProgress(
+        guard: () -> Unit,
         profileId: Int, cloudId: String, remote: Map<String, JsonObject>, suppressed: Set<String>
     ) {
         val local = WatchProgressRepository.cloudLocalEntries(profileId)
@@ -460,7 +442,9 @@ object CloudflareDataSync {
                 incoming += entry
             }
         }
+        guard()
         if (remoteDeletes.isNotEmpty()) WatchProgressRepository.applyCloudProgressDeletes(profileId, remoteDeletes)
+        guard()
         if (incoming.isNotEmpty()) WatchProgressRepository.applyExternalProgress(incoming, profileId)
         val writes = mutableListOf<CloudflareAccountClient.SyncWrite>()
         for (entry in local) {
@@ -475,6 +459,7 @@ object CloudflareDataSync {
             if (row != null && entry.lastUpdatedEpochMs <= remoteDate) continue
             writes += CloudflareAccountClient.SyncWrite("watch_progress", key, progressPayload(entry), revision(row))
         }
+        guard()
         CloudflareAccountClient.writeSyncBatch(cloudId, writes)
     }
 
@@ -493,6 +478,7 @@ object CloudflareDataSync {
     }
 
     private suspend fun synchronizeWatched(
+        guard: () -> Unit,
         profileId: Int, cloudId: String, remote: Map<String, JsonObject>, suppressed: Set<String>
     ) {
         val local = WatchedRepository.cloudLocalItems(profileId)
@@ -512,7 +498,9 @@ object CloudflareDataSync {
             val current = localByKey[key.removePrefix("watched_items|")]
             if (current == null || item.markedAtEpochMs > current.markedAtEpochMs) incoming += item
         }
+        guard()
         if (remoteDeletes.isNotEmpty()) WatchedRepository.applyCloudDeletedWatched(profileId, remoteDeletes)
+        guard()
         if (incoming.isNotEmpty()) WatchedRepository.applyCloudWatched(incoming, profileId)
         val writes = mutableListOf<CloudflareAccountClient.SyncWrite>()
         for (item in local) {
@@ -536,6 +524,7 @@ object CloudflareDataSync {
                 }, revision(row)
             )
         }
+        guard()
         CloudflareAccountClient.writeSyncBatch(cloudId, writes)
     }
 }

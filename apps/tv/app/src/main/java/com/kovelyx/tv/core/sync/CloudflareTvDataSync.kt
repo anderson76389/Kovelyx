@@ -3,6 +3,8 @@ package com.kovelyx.tv.core.sync
 import kotlinx.coroutines.flow.drop
 import com.kovelyx.tv.core.recommendations.TvRecommendationManager
 import com.kovelyx.maintenance.ui.PlaybackSyncCadence
+import com.kovelyx.maintenance.ui.ProfileSyncQueue
+import com.kovelyx.maintenance.ui.SyncTarget
 import android.util.Log
 import com.kovelyx.tv.core.auth.CloudflareTvAccountClient
 import com.kovelyx.tv.core.profile.ProfileManager
@@ -15,7 +17,6 @@ import com.kovelyx.tv.domain.model.SavedLibraryItem
 import com.kovelyx.tv.domain.model.WatchProgress
 import com.kovelyx.tv.domain.model.WatchedItem
 import com.kovelyx.tv.domain.model.librarySyncIdentity
-import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import com.kovelyx.maintenance.ui.DeviceSync
@@ -26,7 +27,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -89,10 +89,18 @@ class CloudflareTvDataSync @Inject constructor(
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
-    private val inFlight = ConcurrentHashMap.newKeySet<Int>()
-    // A local edit made during a network sync must be retried once the current
-    // snapshot finishes, not silently discarded by the inFlight gate.
-    private val rerunRequested = ConcurrentHashMap.newKeySet<Int>()
+    private fun targetFor(profileId: Int): SyncTarget? {
+        if (!CloudflareTvAccountClient.enabled || profileManager.activeProfileId.value != profileId) return null
+        val owner = CloudflareTvAccountClient.account?.id ?: return null
+        val profile = profileManager.profiles.value.singleOrNull { it.id == profileId } ?: return null
+        return SyncTarget(owner, profileId, profile.cloudProfileId?.takeIf { it.isNotBlank() })
+    }
+
+    private val queue: ProfileSyncQueue by lazy {
+        ProfileSyncQueue(scope, { targetFor(it.profile) == it }) { expected ->
+            synchronizeExpected(expected.profile, expected)
+        }
+    }
 
     private val cadence = PlaybackSyncCadence()
 
@@ -131,49 +139,15 @@ class CloudflareTvDataSync @Inject constructor(
     }
 
     fun request(profileId: Int) {
-        if (!CloudflareTvAccountClient.enabled) return
-        CloudflareTvAccountClient.account?.let { health.queued(healthKey(it.id, profileId)) }
-        if (!inFlight.add(profileId)) {
-            rerunRequested.add(profileId)
-            return
-        }
-        scope.launch {
-            try {
-                var retryDelayMs = 2_000L
-                do {
-                    // Local edits are already persisted. Coalesce repeated requests, including playback ticks.
-                    delay(10_000L)
-                    rerunRequested.remove(profileId)
-                    try {
-                        synchronize(profileId)
-                        retryDelayMs = 2_000L
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (error: Exception) {
-                        Log.w(TAG, "Synchronisation D1 TV différée : reprise automatique, données locales préservées", error)
-                        if (CloudflareTvAccountClient.account == null ||
-                            profileManager.activeProfileId.value != profileId) break
-                        val quota = error.message.orEmpty().contains("HTTP 429") ||
-                            error.message.orEmpty().contains("quota", ignoreCase = true)
-                        if (quota) retryDelayMs = maxOf(retryDelayMs, 15 * 60_000L)
-                        delay(retryDelayMs)
-                        retryDelayMs = (retryDelayMs * 2).coerceAtMost(if (quota || retryDelayMs >= 15 * 60_000L) 60 * 60_000L else 60_000L)
-                        rerunRequested.add(profileId)
-                    }
-                    // Les modifications reçues pendant la requête sont reprises.
-                } while (rerunRequested.remove(profileId))
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } finally {
-                inFlight.remove(profileId)
-                // Close the race between the last loop condition and removing
-                // the in-flight marker. A pending edit always gets a new run.
-                if (rerunRequested.remove(profileId)) request(profileId)
-            }
-        }
+        val target = targetFor(profileId) ?: return
+        health.queued(healthKey(target.owner, profileId))
+        queue.request(target)
     }
 
-    suspend fun synchronize(profileId: Int) = mutex.withLock {
+    suspend fun synchronize(profileId: Int) = synchronizeExpected(profileId, targetFor(profileId))
+
+    private suspend fun synchronizeExpected(profileId: Int, expected: SyncTarget?) = mutex.withLock {
+        if (expected != null && targetFor(profileId) != expected) return@withLock
         val owner = CloudflareTvAccountClient.account?.id ?: return@withLock
         if (profileManager.activeProfileId.value != profileId) return@withLock
         val diagnosticKey = healthKey(owner, profileId)
@@ -271,13 +245,13 @@ class CloudflareTvDataSync @Inject constructor(
             recent.record("$owner:$uuid", category, key, payload(remote["$category|$key"])?.toString(), revision)
         }
         requireSameProfile()
-        syncLibrary(profileId, uuid, remote)
+        syncLibrary(::requireSameProfile, profileId, uuid, remote)
         requireSameProfile()
-        syncProgress(profileId, uuid, remote.filterKeys {
+        syncProgress(::requireSameProfile, profileId, uuid, remote.filterKeys {
             !it.startsWith("watch_progress|") || it.removePrefix("watch_progress|") !in deletedKeys.progress
         }, deletedKeys.progress)
         requireSameProfile()
-        syncWatched(profileId, uuid, remote.filterKeys {
+        syncWatched(::requireSameProfile, profileId, uuid, remote.filterKeys {
             !it.startsWith("watched_items|") || it.removePrefix("watched_items|") !in deletedKeys.watched
         }, deletedKeys.watched)
         // Addons are already reconciled; apply their layout after watch state.
@@ -324,7 +298,7 @@ class CloudflareTvDataSync @Inject constructor(
     private fun deleted(record: JSONObject): Boolean = record.optBoolean("deleted", false)
     private fun payload(record: JSONObject?): JSONObject? = record?.optJSONObject("payload")
 
-    private suspend fun syncLibrary(profileId: Int, uuid: String, remote: Map<String, JSONObject>) {
+    private suspend fun syncLibrary(guard: () -> Unit, profileId: Int, uuid: String, remote: Map<String, JSONObject>) {
         val before = library.getSyncState(profileId)
         val pendingDeletes = before.pendingDeleteKeys.mapTo(mutableSetOf()) {
             librarySyncIdentity(it.contentId, it.contentType)
@@ -333,6 +307,7 @@ class CloudflareTvDataSync @Inject constructor(
             val key = librarySyncIdentity(item.contentId, item.contentType)
             val record = remote["library|$key"]
             if (record != null && deleted(record)) continue
+            guard()
             CloudflareTvAccountClient.writeSync(uuid, "library", key,
                 JSONObject().put("id", item.contentId).put("type", item.contentType),
                 revision(record), deleted = true)
@@ -372,8 +347,10 @@ class CloudflareTvDataSync @Inject constructor(
                     kotlinx.serialization.json.Json.parseToJsonElement(itemData.toString()) as kotlinx.serialization.json.JsonObject).toString())
             } else itemData
             if (previous?.toString() == outgoing.toString()) continue
+            guard()
             CloudflareTvAccountClient.writeSync(uuid, "library", key, outgoing, revision(record))
         }
+        guard()
         library.acknowledgePush(profileId, before.mutationRevision)
         val local = before.items.associateBy { librarySyncIdentity(it.id, it.type) }
         val pendingUpserts = before.pendingUpsertKeys.mapTo(mutableSetOf()) {
@@ -417,10 +394,11 @@ class CloudflareTvDataSync @Inject constructor(
             cursor += 1L
             events += LibraryDeltaEvent(cursor, if (deleted(record)) "delete" else "upsert", enriched)
         }
+        guard()
         if (events.isNotEmpty()) library.applyRemoteDelta(profileId, events)
     }
 
-    private suspend fun syncProgress(profileId: Int, uuid: String, remote: Map<String, JSONObject>,
+    private suspend fun syncProgress(guard: () -> Unit, profileId: Int, uuid: String, remote: Map<String, JSONObject>,
                                      deletedKeys: Set<String>) {
         val local = progress.getAllRawEntries(profileId)
         val updates = mutableMapOf<String, WatchProgress>()
@@ -458,6 +436,7 @@ class CloudflareTvDataSync @Inject constructor(
                 lastWatched = lastUpdated
             )
         }
+        guard()
         progress.applyCloudHistory(profileId, updates, removals, local.keys)
         val writes = mutableListOf<CloudflareTvAccountClient.SyncWrite>()
         for ((key, item) in local) {
@@ -484,14 +463,16 @@ class CloudflareTvDataSync @Inject constructor(
             item.episode?.let { data.put("episodeNumber", it) }
             writes += CloudflareTvAccountClient.SyncWrite("watch_progress", cloudKey, data, revision(record))
         }
+        guard()
         CloudflareTvAccountClient.writeSyncBatch(uuid, writes)
+        guard()
         mutations.acknowledgeProgressUpserts(local.filterKeys { it !in deletedKeys }, profileId)
     }
 
     private fun watchedKey(item: WatchedItem): String =
         "${item.contentType.trim()}:${item.contentId.trim()}:${item.season ?: -1}:${item.episode ?: -1}"
 
-    private suspend fun syncWatched(profileId: Int, uuid: String, remote: Map<String, JSONObject>,
+    private suspend fun syncWatched(guard: () -> Unit, profileId: Int, uuid: String, remote: Map<String, JSONObject>,
                                     deletedKeys: Set<String>) {
         val local = watched.getAllItems(profileId)
         val localByKey = local.associateBy(::watchedKey)
@@ -522,6 +503,7 @@ class CloudflareTvDataSync @Inject constructor(
             )
         }
         if (additions.isNotEmpty() || removals.isNotEmpty()) {
+            guard()
             watched.applyRemoteChanges(additions, removals, profileId = profileId)
         }
         val writes = mutableListOf<CloudflareTvAccountClient.SyncWrite>()
@@ -543,7 +525,9 @@ class CloudflareTvDataSync @Inject constructor(
             item.episode?.let { data.put("episode", it) }
             writes += CloudflareTvAccountClient.SyncWrite("watched_items", key, data, revision(record))
         }
+        guard()
         CloudflareTvAccountClient.writeSyncBatch(uuid, writes)
+        guard()
         mutations.acknowledgeWatchedUpserts(local.filter { watchedKey(it) !in deletedKeys }, profileId)
     }
 
