@@ -5,20 +5,19 @@ import com.kovelyx.tv.domain.model.Meta
 import com.kovelyx.tv.domain.model.MetaPreview
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val ROW_FOCUS_DEBOUNCE_MS = 250L
 
 internal fun HomeViewModel.onFocusedRowChangedForMdbBatch(rowKey: String?) {
+    mdbBatchRowFocusJob?.cancel()
     if (rowKey == null) return
     if (!isMdbBatchPrefetchEnabled()) return
 
     val isFirst = !mdbBatchHasFired
-    mdbBatchRowFocusJob?.cancel()
     mdbBatchRowFocusJob = viewModelScope.launch(Dispatchers.IO) {
         if (!isFirst) delay(ROW_FOCUS_DEBOUNCE_MS)
         mdbBatchHasFired = true
@@ -31,7 +30,7 @@ internal fun HomeViewModel.onCatalogRowItemsChanged(rowKey: String) {
 
     viewModelScope.launch(Dispatchers.IO) {
         val row = readCatalogRow(rowKey) ?: return@launch
-        val newItems = row.items.filter { it.mdbListRatings == null && it.id !in mdbBatchNegativeIds }
+        val newItems = row.items.filter { it.mdbListRatings == null && (it.apiType to it.id) !in mdbBatchNegativeIds }
         if (newItems.isEmpty()) return@launch
         batchFetchRatingsForItems(newItems)
     }
@@ -62,8 +61,8 @@ private suspend fun HomeViewModel.batchFetchRatingsForRowAndNext(focusedRowKey: 
         val carouselRow = allRows.firstOrNull { it.key == rk } ?: continue
         for (carouselItem in carouselRow.items.list) {
             val meta = carouselItem.metaPreview ?: continue
-            if (meta.id in mdbBatchNegativeIds) continue
-            val current = findCatalogItemById(meta.id)
+            if ((meta.apiType to meta.id) in mdbBatchNegativeIds) continue
+            val current = findCatalogItemById(meta.id)?.takeIf { it.apiType == meta.apiType }
             if (current?.mdbListRatings != null) continue
             itemsToFetch.add(current ?: meta)
         }
@@ -76,30 +75,34 @@ private suspend fun HomeViewModel.batchFetchRatingsForRowAndNext(focusedRowKey: 
 private suspend fun HomeViewModel.batchFetchRatingsForItems(items: List<MetaPreview>) {
     if (items.isEmpty()) return
 
-    try {
-        coroutineScope {
-            items.map { item ->
-                async(Dispatchers.IO) {
-                    try {
-                        val result = mdbListRepository.getRatingsForMeta(
-                            meta = item.toMdbMeta(),
-                            fallbackItemId = item.id,
-                            fallbackItemType = item.apiType
-                        )
-                        if (result != null) {
-                            updateCatalogItemMdbListRatings(item.id, result.ratings)
-                        } else {
-                            mdbBatchNegativeIds.add(item.id)
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) { }
-                }
-            }.awaitAll()
+    val settings = currentMdbListSettings
+    ratingBatches.load(
+        items = items,
+        key = { it.apiType to it.id },
+        fetch = fetch@{ item ->
+            val key = item.apiType to item.id
+            if (settings != currentMdbListSettings || key in mdbBatchNegativeIds) return@fetch null
+            val current = findCatalogItemById(item.id)
+            if (current?.apiType == item.apiType && current.mdbListRatings != null) return@fetch null
+            try {
+                val result = mdbListRepository.getRatingsForMeta(
+                    meta = item.toMdbMeta(),
+                    fallbackItemId = item.id,
+                    fallbackItemType = item.apiType
+                )
+                currentCoroutineContext().ensureActive()
+                if (result == null && settings == currentMdbListSettings) mdbBatchNegativeIds.add(key)
+                result?.ratings
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+        },
+        publish = { updates ->
+            if (settings == currentMdbListSettings) updateCatalogItemMdbListRatings(updates)
         }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) { }
+    )
 }
 
 private fun HomeViewModel.isMdbBatchPrefetchEnabled(): Boolean {

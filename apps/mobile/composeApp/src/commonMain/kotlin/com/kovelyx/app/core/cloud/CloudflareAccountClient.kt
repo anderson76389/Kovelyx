@@ -332,7 +332,7 @@ object CloudflareAccountClient {
     private var deltaSnapshot: DeltaSnapshot? = null
     private var batchSession: Session? = null
 
-    suspend fun synchronizeAll(profileId: String, snapshotKind: String? = null, snapshotHash: String? = null): List<JsonObject> = syncReadMutex.withLock {
+    suspend fun synchronizeAll(profileId: String, snapshotKind: String? = null, snapshotHash: String? = null, guard: () -> Unit = {}): List<JsonObject> = syncReadMutex.withLock {
         val active = checkNotNull(session) { "Compte Kovelyx non connecté" }
         require(profileId.matches(Regex("[a-fA-F0-9-]{36}")))
         require((snapshotKind == null && snapshotHash == null) ||
@@ -350,6 +350,9 @@ object CloudflareAccountClient {
         var profileCursor = if (snapshotKind == null) "start" else ""
         var resetOnce = false
         while (true) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            guard()
+            check(session == active) { "Compte modifié" }
             val query = if (delta) "&mode=delta&since=$cursor" else ""
             val cursorQuery = if (profileCursor.isEmpty()) "" else "&profileCursor=$profileCursor"
             val response = httpRequestRaw(
@@ -358,6 +361,8 @@ object CloudflareAccountClient {
                 body = "", followRedirects = false, maxResponseBodyBytes = 1048576
             )
             check(response.status == 200 && session == active) { "Kovelyx Cloud : synchronisation HTTP ${response.status} ou compte modifié" }
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            guard()
             val page = json.parseToJsonElement(response.body).jsonObject
             val rows = page["items"]?.jsonArray.orEmpty().map { it.jsonObject }
             if (delta && page["syncVersion"]?.jsonPrimitive?.intOrNull == 1) {

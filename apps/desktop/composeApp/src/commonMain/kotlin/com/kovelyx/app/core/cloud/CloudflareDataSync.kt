@@ -184,7 +184,7 @@ object CloudflareDataSync {
             }
         }
         requireSameProfile()
-        val records = CloudflareAccountClient.synchronizeAll(cloudId)
+        val records = CloudflareAccountClient.synchronizeAll(cloudId, guard = ::requireSameProfile)
         requireSameProfile()
         var catalogueAccessReady = true
         try { CloudflareCatalogueAccess.synchronize(profileId, cloudId, records) }

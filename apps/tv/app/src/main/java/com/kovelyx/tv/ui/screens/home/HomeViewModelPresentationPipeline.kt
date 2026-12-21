@@ -943,44 +943,37 @@ private fun HomeViewModel.updateCatalogItemWithTmdb(itemId: String, enrichment: 
 }
 
 internal fun HomeViewModel.updateCatalogItemMdbListRatings(
-    itemId: String,
-    ratings: com.kovelyx.tv.domain.model.MDBListRatings
+    updates: Map<Pair<String, String>, com.kovelyx.tv.domain.model.MDBListRatings>
 ) {
     val order = currentMdbListSettings.ratingOrder
-    fun mergeItem(currentItem: MetaPreview): MetaPreview =
-        currentItem.copy(
+    val ids = updates.keys.mapTo(HashSet()) { it.second }
+    fun mergeItem(item: MetaPreview): MetaPreview {
+        if (item.id !in ids) return item
+        val ratings = updates[item.apiType to item.id] ?: return item
+        val updated = item.copy(
             mdbListRatings = ratings,
             mdbListRatingOrder = order,
-            imdbRating = ratings.imdb?.toFloat() ?: currentItem.imdbRating
+            imdbRating = ratings.imdb?.toFloat() ?: item.imdbRating
         )
-
-    updateIndexedCatalogItem(itemId, ::mergeItem)
-    // Apply to _uiState.catalogRows for ALL layouts including MODERN.
-    // applyEnrichmentToDisplayedRows skips MODERN, but MDB ratings must
-    // reach catalogRows so the carousel presentation rebuild picks them up.
-    _uiState.update { state ->
-        var changed = false
-        val updatedRows = state.catalogRows.mapChangedRows { row ->
-            val idx = row.items.indexOfFirst { it.id == itemId }
-            if (idx < 0) row
-            else {
-                val merged = mergeItem(row.items[idx])
-                if (merged == row.items[idx]) row
-                else {
-                    changed = true
-                    row.copy(items = row.items.toMutableList().apply { set(idx, merged) })
-                }
-            }
-        }
-        if (changed) state.copy(catalogRows = updatedRows) else state
+        return if (updated == item) item else updated
     }
 
-    val existing = _enrichedPreviews.value[itemId]
-    if (existing != null) {
-        val enriched = findCatalogItemById(itemId)
-        if (enriched != null && enriched != existing) {
+    for (id in ids) updateIndexedCatalogItem(id, ::mergeItem)
+    // Publish one state change per group, copying only rows with changed ratings.
+    _uiState.update { state ->
+        val rows = state.catalogRows.mapChangedRows { row ->
+            val items = row.items.mapChangedRows(::mergeItem)
+            if (items === row.items) row else row.copy(items = items)
+        }
+        if (rows === state.catalogRows) state else state.copy(catalogRows = rows)
+    }
+
+    for (id in ids) {
+        val existing = _enrichedPreviews.value[id] ?: continue
+        val enriched = mergeItem(existing)
+        if (enriched !== existing) {
             _lastEnrichedPreview.value = enriched
-            addEnrichedPreview(itemId, enriched)
+            addEnrichedPreview(id, enriched)
         }
     }
 }

@@ -62,17 +62,12 @@ import com.kovelyx.tv.ui.util.StableRef
 import com.kovelyx.tv.ui.util.dpadVerticalFastScroll
 import com.kovelyx.tv.ui.util.recompositionHighlighter
 import com.kovelyx.tv.ui.components.rememberPlaceholderShimmerOffsetState
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.withContext
 
 @OptIn(
     ExperimentalFoundationApi::class,
     ExperimentalTvMaterial3Api::class,
     ExperimentalComposeUiApi::class,
-    kotlinx.coroutines.FlowPreview::class
 )
 @Composable
 internal fun ModernHomeRowsList(
@@ -167,6 +162,7 @@ internal fun ModernHomeRowsList(
 
     LaunchedEffect(
         verticalPrefetchImageLoader,
+        isVerticalRowsScrollingState,
         verticalRowListState,
         density,
         useLandscapePosters,
@@ -176,45 +172,39 @@ internal fun ModernHomeRowsList(
         landscapeCatalogCardWidth,
         landscapeCatalogCardHeight
     ) {
-        val prefetchAheadRows = 1
-        val prefetchItemsPerRow = 1
+        // A scroll start cancels both the wait and any outstanding Coil request.
+        // Observe the card itself so the first real poster replaces a placeholder.
         snapshotFlow {
-            verticalRowListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-        }
-            .distinctUntilChanged()
-            .debounce(240L) // VERTICAL_PREFETCH_DEBOUNCE_MS
-            .collect { lastVisibleRowIndex ->
-                withContext(Dispatchers.IO) {
-                    for (rowOffset in 1..prefetchAheadRows) {
-                        val row = latestCarouselRowsForImagePrefetch.value.list
-                            .getOrNull(lastVisibleRowIndex + rowOffset) ?: continue
-                        for (i in 0 until minOf(prefetchItemsPerRow, row.items.list.size)) {
-                            val item = row.items.list[i]
-                            val url = item.imageUrl ?: continue
-                            val metrics = item.catalogCardRequestMetrics(
-                                useLandscapePosters = useLandscapePosters,
-                                portraitCardWidth = portraitCatalogCardWidth,
-                                portraitCardHeight = portraitCatalogCardHeight,
-                                landscapeCardWidth = landscapeCatalogCardWidth,
-                                landscapeCardHeight = landscapeCatalogCardHeight,
-                                expandEnabled = effectiveExpandEnabled
-                            )
-                            val wPx = with(density) { metrics.width.roundToPx() }
-                            val hPx = with(density) { metrics.height.roundToPx() }
-                            if (wPx <= 0 || hPx <= 0) continue
-                            val cacheKey = "${url}_${wPx}x${hPx}"
-                            if (verticalPrefetchImageLoader.memoryCache?.get(MemoryCache.Key(cacheKey)) != null) continue
-                            verticalPrefetchImageLoader.enqueue(
-                                ImageRequest.Builder(context)
-                                    .data(url)
-                                    .memoryCacheKey(cacheKey)
-                                    .size(width = wPx, height = hPx)
-                                    .build()
-                            )
-                        }
-                    }
-                }
+            if (verticalRowListState.isScrollInProgress || isVerticalRowsScrollingState.value) null
+            else verticalRowListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { last ->
+                latestCarouselRowsForImagePrefetch.value.list.getOrNull(last + 1)
+                    ?.items?.list?.firstOrNull()
             }
+        }.collectLatest { item ->
+            val url = item?.imageUrl ?: return@collectLatest
+            if (url.isBlank() || url.isPlaceholder() || item.payload is ModernPayload.ContinueWatching) {
+                return@collectLatest
+            }
+            delay(240L)
+            val metrics = item.catalogCardRequestMetrics(
+                useLandscapePosters = useLandscapePosters,
+                portraitCardWidth = portraitCatalogCardWidth,
+                portraitCardHeight = portraitCatalogCardHeight,
+                landscapeCardWidth = landscapeCatalogCardWidth,
+                landscapeCardHeight = landscapeCatalogCardHeight,
+                expandEnabled = effectiveExpandEnabled
+            )
+            val width = with(density) { metrics.width.roundToPx() }
+            val height = with(density) { metrics.height.roundToPx() }
+            if (width <= 0 || height <= 0) return@collectLatest
+            val cacheKey = "${url}_${width}x${height}"
+            if (verticalPrefetchImageLoader.memoryCache?.get(MemoryCache.Key(cacheKey)) == null) {
+                verticalPrefetchImageLoader.execute(
+                    ImageRequest.Builder(context).data(url).memoryCacheKey(cacheKey)
+                        .size(width = width, height = height).build()
+                )
+            }
+        }
     }
 
     val latestOnRequestLazyCatalogLoad = rememberUpdatedState(onRequestLazyCatalogLoad)
