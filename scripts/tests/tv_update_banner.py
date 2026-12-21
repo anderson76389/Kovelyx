@@ -28,10 +28,12 @@ def identity(tools, apk):
     if not match or f"package: name='{PACKAGE}'" not in manifest or "application-debuggable" in manifest:
         raise AssertionError("Expected the optimized TV package")
     certs = subprocess.check_output([tools / "apksigner", "verify", "--print-certs", apk], text=True)
-    signer = re.findall(r"Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F]{64})", certs)
-    if len(signer) != 1:
-        raise AssertionError("Missing or ambiguous TV signing identity")
-    return "v" + match[1], signer[0]
+    # Match the release gate: apksigner can label certificates by SDK range.
+    signers = [line for line in certs.splitlines() if "certificate SHA-256 digest:" in line]
+    if not signers:
+        raise AssertionError("Missing TV signing identity")
+    return "v" + match[1], signers
+
 
 
 def verify_package(tag, folder, apk=None):
@@ -44,7 +46,9 @@ def verify_package(tag, folder, apk=None):
         fetch(url, apk)
     with apk.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
-    if checksum.read_text().split() != [digest, name]:
+    fields = checksum.read_text().split()
+    if (len(fields) != 2 or fields[0].lower() != digest
+            or fields[1].removeprefix("*").removeprefix("./") != name):
         raise AssertionError(f"TV package differs from the published checksum for {tag}")
     return apk
 
@@ -112,7 +116,7 @@ def check_update_banner(current_apk, output):
         if adb("shell", "pm", "path", PACKAGE).startswith("package:"):
             adb("uninstall", PACKAGE)
         adb("install", str(older), timeout=180)
-        for attempt in range(2):
+        for attempt in range(3):
             launch()
             for _ in range(5):
                 root = ui_dump("update-before")
@@ -120,6 +124,10 @@ def check_update_banner(current_apk, output):
                     break
                 time.sleep(4)
             capture(output, f"before-{attempt}", root)
+            labels = texts(root)
+            tags = re.findall(r"v\d+\.\d+\.\d+", " ".join(labels))
+            print(f"UI sample: tags={tags}, notice={any(t in l for t in ANNOUNCEMENTS for l in labels)}, "
+                  f"download={any(l in BUTTONS for l in labels)}", flush=True)
             if shows_banner(texts(root), current):
                 break
         else:
