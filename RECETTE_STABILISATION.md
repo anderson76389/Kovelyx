@@ -1,8 +1,10 @@
 # Kovelyx — recette finale de stabilisation
 
-## Référence du 19 décembre 2026
+Pour installer Kovelyx, consultez les [téléchargements actuels](RELEASES.md).
 
-Les quatre applications de la [v1.1.1369](https://github.com/anderson76389/Kovelyx/releases/tag/v1.1.1369) proviennent du commit `f29da849528cc3fa89042822b8ff49d4c3722432`. Les preuves ci-dessous portent sur les essais automatisés.
+## Bilan historique du 19 décembre 2026
+
+Les quatre applications de la **v1.1.1369** proviennent du commit `f29da849528cc3fa89042822b8ff49d4c3722432`. Les preuves ci-dessous portent sur les essais automatisés.
 
 | Vérification | Résultat |
 | --- | --- |

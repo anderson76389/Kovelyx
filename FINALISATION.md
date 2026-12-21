@@ -1,8 +1,8 @@
 # Kovelyx — dossier de finalisation et de maintenance
 
-## Version publiée le 19 décembre 2026
+## Bilan historique du 19 décembre 2026
 
-La [v1.1.1369](https://github.com/anderson76389/Kovelyx/releases/tag/v1.1.1369) correspond au commit [f29da849](https://github.com/anderson76389/Kovelyx/commit/f29da849528cc3fa89042822b8ff49d4c3722432). Elle inclut le [correctif de reprise des fiches TV après une coupure](https://github.com/anderson76389/Kovelyx/pull/212). Les changements ultérieurs de texte du site ne nécessitent aucune réinstallation.
+La **v1.1.1369** correspond au commit [f29da849](https://github.com/anderson76389/Kovelyx/commit/f29da849528cc3fa89042822b8ff49d4c3722432). Elle inclut le [correctif de reprise des fiches TV après une coupure](https://github.com/anderson76389/Kovelyx/pull/212). Les changements ultérieurs de texte du site ne nécessitent aucune réinstallation.
 
 Chaque plateforme dispose d’un fichier directement installable et de son empreinte SHA-256. Le [guide de téléchargement](./RELEASES.md) détaille les formats. Pour une nouvelle installation, consulter la [dernière version](https://github.com/anderson76389/Kovelyx/releases/latest).
 
