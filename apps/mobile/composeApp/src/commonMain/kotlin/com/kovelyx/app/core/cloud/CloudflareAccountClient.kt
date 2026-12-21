@@ -1,6 +1,7 @@
 package com.kovelyx.app.core.cloud
 
 import com.kovelyx.maintenance.ui.checkProfilePage
+import com.kovelyx.maintenance.ui.checkDeltaPage
 import com.kovelyx.maintenance.ui.SyncRows
 import com.kovelyx.maintenance.ui.mergeSyncRows
 import com.kovelyx.maintenance.ui.sendSyncBatches
@@ -365,7 +366,13 @@ object CloudflareAccountClient {
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             guard()
             val page = json.parseToJsonElement(response.body).jsonObject
-            val rows = page["items"]?.jsonArray.orEmpty().map { it.jsonObject }
+            val values = checkNotNull(page["items"]) { "Page Cloudflare sans données" }.jsonArray
+            check(values.size <= 25) { "Page Cloudflare trop grande" }
+            val rows = values.map { it.jsonObject }
+            val partial = page["partial"]?.jsonPrimitive?.let {
+                check(!it.isString) { "Fin de page Cloudflare invalide" }
+                checkNotNull(it.booleanOrNull) { "Fin de page Cloudflare invalide" }
+            }
             if (delta && page["syncVersion"]?.jsonPrimitive?.intOrNull == 1) {
                 if (page["reset"]?.jsonPrimitive?.booleanOrNull == true) {
                     check(!resetOnce) { "Curseur Cloudflare invalide" }
@@ -385,10 +392,11 @@ object CloudflareAccountClient {
                 check(next == previous && rows.size <= 25 && changed.size + rows.size <= 100000) { "Pagination delta invalide" }
                 changed.addAll(rows)
                 cursor = next
-                if (page["partial"]?.jsonPrimitive?.booleanOrNull == true) {
-                    check(rows.isNotEmpty()) { "Delta Cloudflare incomplet" }
+                if (checkDeltaPage(rows.size, partial)) {
                     continue
                 }
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                guard()
                 check(session == active) { "Compte modifié" }
                 val prior = if (resetOnce) null else cached
                 if (changed.isEmpty() && prior != null) {
@@ -397,6 +405,9 @@ object CloudflareAccountClient {
                 }
                 fun key(row: JsonObject) = row.getValue("category").jsonPrimitive.content to row.getValue("itemKey").jsonPrimitive.content
                 val merged = mergeSyncRows(prior?.snapshot, changed, ::key)
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                guard()
+                check(session == active) { "Compte modifié" }
                 deltaSnapshot = if (merged.lengths != null)
                     DeltaSnapshot(active, profileId, cursor, merged, prior?.started ?: TimeSource.Monotonic.markNow()) else null
                 batchSession = active
@@ -413,8 +424,11 @@ object CloudflareAccountClient {
             val next = if (rawOffset is kotlinx.serialization.json.JsonNull) null else
                 checkNotNull(rawOffset.jsonPrimitive.intOrNull) { "Décalage Cloudflare invalide" }
             val cursorValue = page["nextCursor"]?.jsonPrimitive?.contentOrNull
-            profileCursor = checkProfilePage(offset, rows.size, next, profileCursor, cursorValue)
+            profileCursor = checkProfilePage(offset, rows.size, next, profileCursor, cursorValue, partial)
             all.addAll(rows)
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            guard()
+            check(session == active) { "Compte modifié" }
             if (next == null) return@withLock all
             offset = next
         }

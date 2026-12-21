@@ -1,6 +1,7 @@
 package com.kovelyx.tv.core.auth
 
 import com.kovelyx.maintenance.ui.checkProfilePage
+import com.kovelyx.maintenance.ui.checkDeltaPage
 import com.kovelyx.maintenance.ui.SyncRows
 import com.kovelyx.maintenance.ui.mergeSyncRows
 import com.kovelyx.maintenance.ui.sendSyncBatches
@@ -325,7 +326,11 @@ internal object CloudflareTvAccountClient {
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 guard()
                 val values = page.getJSONArray("items")
+                check(values.length() <= 25) { "Page Cloudflare trop grande" }
                 val rows = List(values.length()) { values.getJSONObject(it) }
+                val partial = if (page.has("partial")) {
+                    checkNotNull(page.opt("partial") as? Boolean) { "Fin de page Cloudflare invalide" }
+                } else null
                 if (delta && page.optInt("syncVersion") == 1) {
                     if (page.optBoolean("reset")) {
                         check(!resetOnce) { "Curseur Cloudflare invalide" }
@@ -345,10 +350,11 @@ internal object CloudflareTvAccountClient {
                     check(next == previous && rows.size <= 25 && changed.size + rows.size <= 100000) { "Pagination delta invalide" }
                     changed.addAll(rows)
                     cursor = next
-                    if (page.optBoolean("partial")) {
-                        check(rows.isNotEmpty()) { "Delta Cloudflare incomplet" }
+                    if (checkDeltaPage(rows.size, partial)) {
                         continue
                     }
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    guard()
                     check(account == active) { "Compte modifié" }
                     val prior = if (resetOnce) null else cached
                     if (changed.isEmpty() && prior != null) {
@@ -357,6 +363,9 @@ internal object CloudflareTvAccountClient {
                     }
                     fun key(row: JSONObject) = row.getString("category") to row.getString("itemKey")
                     val merged = mergeSyncRows(prior?.snapshot, changed, ::key)
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    guard()
+                    check(account == active) { "Compte modifié" }
                     deltaSnapshot = if (merged.lengths != null)
                         DeltaSnapshot(active, profileId, cursor, merged, prior?.startedAt ?: SystemClock.elapsedRealtime()) else null
                     batchAccount = active
@@ -372,8 +381,11 @@ internal object CloudflareTvAccountClient {
                 check(page.has("nextOffset")) { "Fin de page Cloudflare indéterminée" }
                 val next = if (page.isNull("nextOffset")) null else page.getInt("nextOffset")
                 val cursorValue = if (page.isNull("nextCursor")) null else page.getString("nextCursor")
-                profileCursor = checkProfilePage(offset, rows.size, next, profileCursor, cursorValue)
+                profileCursor = checkProfilePage(offset, rows.size, next, profileCursor, cursorValue, partial)
                 all.addAll(rows)
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                guard()
+                check(account == active) { "Compte modifié" }
                 if (next == null) return@withLock all
                 offset = next
             }

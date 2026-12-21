@@ -122,6 +122,7 @@ import com.kovelyx.tv.ui.components.rememberPlaceholderShimmerOffsetState
 import com.kovelyx.tv.LocalSidebarExpanded
 import kotlin.math.abs
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
 import com.kovelyx.tv.ui.util.recompositionHighlighter
 import com.kovelyx.tv.ui.util.StableMap
@@ -785,12 +786,16 @@ internal fun ModernRowSection(
                 (portraitCatalogCardHeight * (16f / 9f)).roundToPx()
             }
         }
-        LaunchedEffect(row.key, effectiveExpandEnabled, rowItemCount) {
+        LaunchedEffect(row.key, effectiveExpandEnabled, rowItemCount, expandedCardWidthPx, rowListState) {
             if (!effectiveExpandEnabled) return@LaunchedEffect
-            snapshotFlow { expandedCatalogFocusKey.value }
-                .collect { expandedKey ->
-                    if (expandedKey == null) return@collect
+            snapshotFlow {
+                if (!isActiveRow() || fastNavigation.value || isVerticalRowsScrollingState.value) null
+                else expandedCatalogFocusKey.value
+            }
+                .collectLatest { expandedKey ->
+                    if (expandedKey == null) return@collectLatest
                     delay(50)
+                    snapshotFlow { rowListState.isScrollInProgress }.first { !it }
                     val layoutInfo = rowListState.layoutInfo
                     val items = currentRowState.value.items.list
                     val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { visible ->
@@ -799,7 +804,7 @@ internal fun ModernRowSection(
                             is ModernPayload.CollectionFolder -> payload.focusKey == expandedKey
                             else -> false
                         }
-                    } ?: return@collect
+                    } ?: return@collectLatest
                     val viewportEnd = layoutInfo.viewportEndOffset
                     val itemEndExpanded = itemInfo.offset + expandedCardWidthPx
                     if (itemEndExpanded > viewportEnd) {
@@ -807,8 +812,11 @@ internal fun ModernRowSection(
                         // Flag prevents isBackdropExpandedLambda from collapsing during this scroll.
                         val overshoot = itemEndExpanded - viewportEnd + with(density) { 15.dp.roundToPx() }
                         isExpansionScrollActive = true
-                        rowListState.animateScrollBy(overshoot.toFloat())
-                        isExpansionScrollActive = false
+                        try {
+                            rowListState.animateScrollBy(overshoot.toFloat())
+                        } finally {
+                            isExpansionScrollActive = false
+                        }
                     }
                 }
         }

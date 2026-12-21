@@ -72,4 +72,16 @@ class SyncTransferTest {
         assertFailsWith<IllegalStateException> { checkProfilePage(25, 8, null, "2-41", "2-42") }
         assertFailsWith<IllegalStateException> { checkProfilePage(0, 26, null, "", null) }
     }
+
+    @Test fun deltaAndLegacyPageBoundariesMustBeUnambiguous() {
+        assertTrue(checkDeltaPage(25, true))
+        assertFalse(checkDeltaPage(0, false))
+        assertFalse(checkDeltaPage(25, false))
+        assertFailsWith<IllegalStateException> { checkDeltaPage(25, null) }
+        assertFailsWith<IllegalStateException> { checkDeltaPage(24, true) }
+        assertFailsWith<IllegalStateException> { checkDeltaPage(26, false) }
+        assertFailsWith<IllegalStateException> { checkProfilePage(0, 25, null, "start", null, true) }
+        assertFailsWith<IllegalStateException> { checkProfilePage(0, 25, 25, "start", "2-41", false) }
+        assertEquals("", checkProfilePage(25, 0, null, "", null, false))
+    }
 }

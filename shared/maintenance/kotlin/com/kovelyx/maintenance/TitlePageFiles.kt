@@ -16,16 +16,17 @@ internal class TitlePageFiles(private val cache: () -> File) : TitleStorage {
 
     override suspend fun read(slot: Int): String? = withContext(Dispatchers.IO) {
         val target = file(slot)
-        if (!target.isFile || target.length() !in 1L..65536L) return@withContext null
-        target.inputStream().buffered().use { input ->
-            val bytes = ByteArray(65537)
+        val length = target.length()
+        if (length !in 1L..65536L || !target.isFile) return@withContext null
+        target.inputStream().use { input ->
+            val bytes = ByteArray(length.toInt() + 1)
             var count = 0
             while (count < bytes.size) {
                 val n = input.read(bytes, count, bytes.size - count)
                 if (n < 0) break
                 count += n
             }
-            if (count < bytes.size) bytes.decodeToString(0, count, throwOnInvalidSequence = true) else null
+            if (count == bytes.size - 1) bytes.decodeToString(0, count, throwOnInvalidSequence = true) else null
         }
     }
 
