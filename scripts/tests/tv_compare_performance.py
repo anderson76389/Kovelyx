@@ -6,6 +6,7 @@ This guest-navigation workload does not measure 4K playback or network addons.
 """
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import statistics
@@ -114,6 +115,9 @@ def main():
     if adb('shell', 'getprop', 'ro.kernel.qemu') != '1':
         raise AssertionError('Benchmark may run only on a disposable emulator')
     args.output.mkdir(parents=True, exist_ok=True)
+    if os.getenv("GITHUB_ACTIONS") == "true":
+        from tv_update_banner import check_update_banner
+        check_update_banner(args.baseline, args.output)
     samples = []
     report = dict(environment='One Google TV API 34 emulator, 2 GiB RAM',
                   workload='Clean guest mode, cold launch, idle, 32 DPAD events',
