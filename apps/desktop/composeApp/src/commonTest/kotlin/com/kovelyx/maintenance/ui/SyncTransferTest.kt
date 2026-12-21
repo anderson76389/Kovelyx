@@ -59,4 +59,17 @@ class SyncTransferTest {
         sendSyncBatches((1..51).toList(), {}) { sizes.add(it.size) }
         assertEquals(listOf(25, 25, 1), sizes)
     }
+
+    @Test fun cursorPagesMustAdvanceUntilACompleteTail() {
+        assertEquals("2-41", checkProfilePage(0, 25, 25, "start", "2-41"))
+        assertEquals("2-4101", checkProfilePage(25, 25, 50, "2-41", "2-4101"))
+        assertEquals("", checkProfilePage(50, 2, null, "2-4101", null))
+        assertEquals("", checkProfilePage(0, 25, 25, "start", null))
+        assertEquals("", checkProfilePage(25, 25, 50, "", null))
+        for (cursor in listOf("2-41", "1-ff", "2-4", null)) {
+            assertFailsWith<IllegalStateException> { checkProfilePage(25, 25, 50, "2-41", cursor) }
+        }
+        assertFailsWith<IllegalStateException> { checkProfilePage(25, 8, null, "2-41", "2-42") }
+        assertFailsWith<IllegalStateException> { checkProfilePage(0, 26, null, "", null) }
+    }
 }

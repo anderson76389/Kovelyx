@@ -97,6 +97,8 @@ fun main(args: Array<String>) {
     }) return
     Runtime.getRuntime().addShutdownHook(Thread { instance.close() })
     com.kovelyx.app.features.settings.DesktopMaintenance.startup()
+    com.kovelyx.cloud.catalogues.PublicTitlePages.storage.value =
+        com.kovelyx.maintenance.TitlePageFiles { DesktopStorage.cacheDir.toFile() }
     DesktopCollectionImportBridge.start()
     DesktopCollectionImportBridge.registerWindowsProtocol()
 

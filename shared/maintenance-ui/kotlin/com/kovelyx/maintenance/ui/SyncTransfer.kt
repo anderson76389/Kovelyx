@@ -48,3 +48,28 @@ internal suspend fun <T> sendSyncBatches(
     currentCoroutineContext().ensureActive()
     guard()
 }
+
+private val profileCursorFormat = Regex("[0-7]-(?:[0-9a-f]{2}){1,800}")
+
+/** Legacy endpoints may omit cursors. Once a cursor is used it must advance. */
+internal fun checkProfilePage(
+    offset: Int, count: Int, next: Int?, currentCursor: String, nextCursor: String?
+): String {
+    check(count in 0..25 && offset in 0..100_000 && offset + count <= 100_000) {
+        "Taille de page Cloudflare invalide"
+    }
+    if (next == null) {
+        check(nextCursor == null) { "Dernière page Cloudflare incohérente" }
+        return ""
+    }
+    check(next == offset + 25 && count == 25 && next < 100_000) { "Pagination Cloudflare invalide" }
+    if (nextCursor == null) {
+        check(currentCursor.isEmpty() || currentCursor == "start") { "Curseur de profil manquant" }
+        return ""
+    }
+    check(profileCursorFormat.matches(nextCursor) &&
+        (currentCursor == "start" || currentCursor.isNotEmpty() && nextCursor > currentCursor)) {
+        "Curseur de profil invalide ou répété"
+    }
+    return nextCursor
+}

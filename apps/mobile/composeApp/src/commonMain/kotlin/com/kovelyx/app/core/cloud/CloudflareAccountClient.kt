@@ -1,5 +1,6 @@
 package com.kovelyx.app.core.cloud
 
+import com.kovelyx.maintenance.ui.checkProfilePage
 import com.kovelyx.maintenance.ui.SyncRows
 import com.kovelyx.maintenance.ui.mergeSyncRows
 import com.kovelyx.maintenance.ui.sendSyncBatches
@@ -408,12 +409,13 @@ object CloudflareAccountClient {
                 batchSession = null
                 changed.clear()
             }
+            val rawOffset = checkNotNull(page["nextOffset"]) { "Fin de page Cloudflare indéterminée" }
+            val next = if (rawOffset is kotlinx.serialization.json.JsonNull) null else
+                checkNotNull(rawOffset.jsonPrimitive.intOrNull) { "Décalage Cloudflare invalide" }
+            val cursorValue = page["nextCursor"]?.jsonPrimitive?.contentOrNull
+            profileCursor = checkProfilePage(offset, rows.size, next, profileCursor, cursorValue)
             all.addAll(rows)
-            val next = page["nextOffset"]?.jsonPrimitive?.intOrNull
             if (next == null) return@withLock all
-            check(next == offset + 25 && rows.size == 25 && all.size <= 100000) { "Kovelyx Cloud : pagination invalide" }
-            profileCursor = page["nextCursor"]?.jsonPrimitive?.contentOrNull.orEmpty()
-            check(profileCursor.isEmpty() || profileCursor.matches(Regex("[0-7]-(?:[0-9a-f]{2}){1,800}"))) { "Curseur de profil invalide" }
             offset = next
         }
         @Suppress("UNREACHABLE_CODE")

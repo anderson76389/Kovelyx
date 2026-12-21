@@ -1,5 +1,7 @@
 package com.kovelyx.app.features.collection
 
+import com.kovelyx.cloud.catalogues.PublicTitle
+import com.kovelyx.cloud.catalogues.PublicTitlePages
 import co.touchlab.kermit.Logger
 import com.kovelyx.app.features.addons.httpGetText
 import com.kovelyx.app.features.catalog.CatalogPage
@@ -221,7 +223,19 @@ object TmdbCollectionSourceResolver {
         if (body.items.isNullOrEmpty() && MaCollectionArchive.tryEmptyPage(id, page)) {
             resolveArchivedList(source, id, apiKey, language, page)?.let { return it }
         }
-        val publicList = MaCollectionArchive.offset(id, page) != null
+        val offset = MaCollectionArchive.offset(id, page)
+        val publicList = offset != null
+        if (offset != null && body.items.orEmpty().size in 1..20) {
+            val titles = body.items.orEmpty().map { item ->
+                PublicTitle(
+                    item.id, item.mediaType.orEmpty(),
+                    item.title?.takeIf { it.isNotBlank() } ?: item.name.orEmpty(),
+                    item.posterPath, item.backdropPath, item.releaseDate ?: item.firstAirDate,
+                    item.voteAverage, item.voteCount
+                )
+            }
+            PublicTitlePages.save(id, offset, language, titles)
+        }
         val items = body.items.orEmpty()
             .mapNotNull { item ->
                 val preview = item.toPreview() ?: return@mapNotNull null
@@ -247,8 +261,18 @@ object TmdbCollectionSourceResolver {
                     httpGetText("${MaCollectionArchive.BASE}/v1/tmdb/lists/$id?offset=$offset&limit=${MaCollectionArchive.PAGE_SIZE}")
                 )
             } ?: return@withTimeoutOrNull null
+            val saved = PublicTitlePages.read(id, offset, language)?.associateBy { it.type to it.id }
             val hydrated = MaCollectionArchive.hydrate(snapshot) { item ->
-                recentTitles.resolve(language, item.mediaType, item.mediaId) {
+                recentTitles.resolve(language, item.mediaType, item.mediaId) cached@{
+                    saved?.get(item.mediaType to item.mediaId)?.let { title ->
+                        TmdbListItem(
+                            id = title.id, mediaType = title.type, title = title.title,
+                            posterPath = title.poster, backdropPath = title.backdrop,
+                            releaseDate = title.date.takeIf { title.type == "movie" },
+                            firstAirDate = title.date.takeIf { title.type == "tv" },
+                            voteAverage = title.rating, voteCount = title.votes
+                        ).toPreview()
+                    }?.let { return@cached it }
                     fetch<TmdbListItem>("${item.mediaType}/${item.mediaId}", apiKey, mapOf("language" to language))
                         ?.takeIf { it.id == item.mediaId }
                         ?.copy(mediaType = item.mediaType)

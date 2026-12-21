@@ -650,6 +650,8 @@ internal fun ModernRowSection(
             imageLoader,
             continueWatchingCardStyle,
             useLandscapePosters,
+            alwaysShowLandscapeClearlogo,
+            effectiveExpandEnabled,
             portraitCatalogCardWidth,
             portraitCatalogCardHeight,
             landscapeCatalogCardWidth,
@@ -667,8 +669,9 @@ internal fun ModernRowSection(
                 val cacheKey: String
                 when (val payload = item.payload) {
                     is ModernPayload.Catalog, is ModernPayload.CollectionFolder -> {
-                        url = item.imageUrl ?: return
-                        val metrics = item.catalogCardMetrics(
+                        url = item.initialCardImage(useLandscapePosters, alwaysShowLandscapeClearlogo) ?: return
+                        val metrics = item.catalogCardRequestMetrics(
+                            expandEnabled = effectiveExpandEnabled,
                             useLandscapePosters = useLandscapePosters,
                             portraitCardWidth = portraitCatalogCardWidth,
                             portraitCardHeight = portraitCatalogCardHeight,
@@ -678,7 +681,7 @@ internal fun ModernRowSection(
                         widthPx = with(density) { metrics.width.roundToPx() }
                         heightPx = with(density) { metrics.height.roundToPx() }
                         blur = false
-                        cacheKey = "${url}_${widthPx}x${heightPx}"
+                        cacheKey = posterMemoryKey(url, widthPx, heightPx)
                     }
                     is ModernPayload.ContinueWatching -> {
                         val thumbs = continueWatchingUsesEpisodeThumbnails(continueWatchingCardStyle, useEpisodeThumbnails)
@@ -1074,23 +1077,10 @@ private fun ModernCarouselCard(
         } else {
             item.heroPreview.backdrop ?: item.imageUrl ?: item.heroPreview.poster
         }
-    } else if (useLandscapeOverlayTreatment && !isCollectionFolder) {
-        if (effectiveIgnoreLandscapePoster) {
-            effectiveBackdropUrl ?: item.heroPreview.poster
-        } else {
-            item.metaPreview?.landscapePoster ?: effectiveBackdropUrl ?: item.heroPreview.poster
-        }
-    } else if (isCollectionFolder && !payload?.coverEmoji.isNullOrBlank()) {
-        // Emoji cover folders: never fall back to backdrop for the card poster
-        item.imageUrl
     } else {
-        item.imageUrl ?: item.heroPreview.poster ?: item.heroPreview.backdrop
+        item.initialCardImage(useLandscapeOverlayTreatment, effectiveIgnoreLandscapePoster, effectiveBackdropUrl)
     }
-    val imageUrl = when {
-        payload == null -> baseImageUrl
-        !payload.focusGifEnabled -> baseImageUrl
-        else -> baseImageUrl
-    }
+    val imageUrl = baseImageUrl
     // GIF overlay: shown on top of the base image only when focused and loaded
     val focusGifUrl = when {
         payload == null -> null
@@ -1123,10 +1113,10 @@ private fun ModernCarouselCard(
             val builder = ImageRequest.Builder(context)
                 .data(it)
                 .crossfade(true)
-                .memoryCacheKey("${it}_${requestWidthPx}x${requestHeightPx}_v$revalidationKey")
+                .memoryCacheKey(posterMemoryKey(it, requestWidthPx, requestHeightPx, revalidationKey))
                 .size(width = requestWidthPx, height = requestHeightPx)
             if (revalidationKey > 0) {
-                builder.placeholderMemoryCacheKey("${it}_${requestWidthPx}x${requestHeightPx}_v${revalidationKey - 1}")
+                builder.placeholderMemoryCacheKey(posterMemoryKey(it, requestWidthPx, requestHeightPx, revalidationKey - 1))
             }
             val isLandscapeCustomPoster = useLandscapeOverlayTreatment && !effectiveIgnoreLandscapePoster && !item.metaPreview?.landscapePoster.isNullOrBlank()
             val fallbackUrl = if (isLandscapeCustomPoster) {
@@ -1491,3 +1481,22 @@ private fun isSelectKey(keyCode: Int): Boolean {
         keyCode == AndroidKeyEvent.KEYCODE_ENTER ||
         keyCode == AndroidKeyEvent.KEYCODE_NUMPAD_ENTER
 }
+
+
+// The prefetch and the collapsed card must select the same artwork.
+internal fun ModernCarouselItem.initialCardImage(
+    landscape: Boolean,
+    ignoreLandscapePoster: Boolean,
+    backdrop: String? = heroPreview.initialCardBackdrop()
+): String? {
+    val folder = payload as? ModernPayload.CollectionFolder
+    if (landscape && folder == null) {
+        val custom = if (ignoreLandscapePoster) null else metaPreview?.landscapePoster
+        return custom ?: backdrop ?: heroPreview.poster
+    }
+    if (!folder?.coverEmoji.isNullOrBlank()) return imageUrl
+    return imageUrl ?: heroPreview.poster ?: heroPreview.backdrop
+}
+
+private fun HeroPreview.initialCardBackdrop(): String? =
+    frozenBackdropUrl?.takeIf { !it.isPlaceholder() } ?: backdrop?.takeIf { !it.isPlaceholder() }
