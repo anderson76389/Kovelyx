@@ -43,3 +43,12 @@ bitwarden_export*.csv
 **/*.msi
 **/*.dmg
 **/*.app
+
+# Fichiers temporaires de compilation et d’édition
+*.class
+__pycache__/
+*.py[cod]
+*.orig
+*.rej
+*.swp
+*~
