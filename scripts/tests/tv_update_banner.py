@@ -35,7 +35,6 @@ def identity(tools, apk):
     return "v" + match[1], signers
 
 
-
 def verify_package(tag, folder, apk=None):
     name = f"Kovelyx-TV-{tag}-universal.apk"
     url = f"https://github.com/{REPO}/releases/download/{tag}/{name}"
@@ -92,6 +91,12 @@ def capture(output, stage, root):
     adb("pull", "/sdcard/update-banner.png", str(output / f"{stage}.png"))
 
 
+def assert_installed(tag):
+    package_info = adb("shell", "dumpsys", "package", PACKAGE)
+    if f"versionName={tag[1:]}" not in (line.strip() for line in package_info.splitlines()):
+        raise AssertionError(f"Expected TV install {tag}")
+
+
 def launch():
     adb("shell", "am", "force-stop", PACKAGE)
     adb("shell", "monkey", "-p", PACKAGE, "-c", "android.intent.category.LEANBACK_LAUNCHER", "1")
@@ -113,9 +118,13 @@ def check_update_banner(current_apk, output):
         if identity(tools, older) != (previous, signer):
             raise AssertionError("TV version or signer differs from expected release")
         print(f"Live TV banner: {previous} -> {current}, verified SHA-256 and signer", flush=True)
-        if adb("shell", "pm", "path", PACKAGE).startswith("package:"):
+        # On an empty emulator "pm path" exits 1. Listing packages succeeds
+        # even with zero matches, without masking an actual adb failure.
+        installed = adb("shell", "pm", "list", "packages", PACKAGE).splitlines()
+        if f"package:{PACKAGE}" in installed:
             adb("uninstall", PACKAGE)
         adb("install", str(older), timeout=180)
+        assert_installed(previous)
         for attempt in range(3):
             launch()
             for _ in range(5):
@@ -135,6 +144,7 @@ def check_update_banner(current_apk, output):
         print(f"PASS: TV banner shows {current}, update available and download action", flush=True)
         adb("shell", "am", "force-stop", PACKAGE)
         adb("install", "-r", str(current_apk), timeout=180)
+        assert_installed(current)
         launch()
         root = ui_dump("update-after")
         capture(output, "after-update", root)
