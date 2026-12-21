@@ -314,7 +314,7 @@ internal fun ModernHomeRowsList(
                     shouldHaltForward = {
                         val info = verticalRowListState.layoutInfo
                         val lastIdx = carouselRows.list.size - 1
-                        val lastVisible = info.visibleItemsInfo.lastOrNull { it.index == lastIdx }
+                        val lastVisible = info.visibleItemsInfo.lastOrNull()?.takeIf { it.index == lastIdx }
                         lastIdx >= 0 && lastVisible != null &&
                             lastVisible.offset + lastVisible.size <= info.viewportEndOffset
                     },
@@ -324,7 +324,7 @@ internal fun ModernHomeRowsList(
                         val lastIdx = carouselRows.list.size - 1
                         val viewportEnd = layoutInfo.viewportEndOffset
                         val lastRowAtBottom = lastIdx >= 0 &&
-                            visibleItems.lastOrNull { it.index == lastIdx }?.let {
+                            visibleItems.lastOrNull()?.takeIf { it.index == lastIdx }?.let {
                                 it.offset + it.size <= viewportEnd
                             } == true
                         val upwardTopRow: LazyListItemInfo? = if (sign < 0) {
@@ -345,7 +345,7 @@ internal fun ModernHomeRowsList(
                         else {
                             val savedIdx = (focusedItemByRowMap[targetRow.key] ?: 0)
                                 .coerceIn(0, (targetRow.items.list.size - 1).coerceAtLeast(0))
-                            latestOnActiveRowKeyChange.value(targetRow.key)
+                            if (activeRowKey.value != targetRow.key) latestOnActiveRowKeyChange.value(targetRow.key)
                             latestOnActiveItemIndexChange.value(savedIdx)
 
                             val targetItemKey = targetRow.items.list.getOrNull(savedIdx)?.key

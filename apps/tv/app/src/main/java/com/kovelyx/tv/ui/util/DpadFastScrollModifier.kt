@@ -1,10 +1,12 @@
 package com.kovelyx.tv.ui.util
 
+import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -13,10 +15,10 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -108,6 +110,10 @@ fun Modifier.dpadVerticalFastScroll(
     // Plain atomics instead of mutableState — nothing in the UI observes
     // these directly. The only observable piece of state is the
     // isFastScrolling flag, which we surface via [onFastScrollingChanged].
+    val latestLanding = rememberUpdatedState(resolveVerticalLanding)
+    val latestHalt = rememberUpdatedState(shouldHaltForward)
+    val latestActive = rememberUpdatedState(onFastScrollingChanged)
+    val lastRepeat = remember { AtomicLong() }
     val jobRef = remember { AtomicReference<Job?>(null) }
     val endTimerRef = remember { AtomicReference<Job?>(null) }
     val modeRef = remember { AtomicReference(FastScrollMode.None) }
@@ -118,6 +124,7 @@ fun Modifier.dpadVerticalFastScroll(
         onDispose {
             jobRef.getAndSet(null)?.cancel()
             endTimerRef.getAndSet(null)?.cancel()
+            if (isActiveRef.getAndSet(false)) latestActive.value(false)
         }
     }
 
@@ -131,7 +138,7 @@ fun Modifier.dpadVerticalFastScroll(
 
         fun setActive(value: Boolean) {
             if (isActiveRef.getAndSet(value) != value) {
-                onFastScrollingChanged(value)
+                latestActive.value(value)
             }
         }
 
@@ -144,39 +151,27 @@ fun Modifier.dpadVerticalFastScroll(
             if (mode == FastScrollMode.Vertical) {
                 // Landing now happens via state updates in resolveVerticalLanding,
                 // which should trigger self-claiming focus in the items.
-                resolveVerticalLanding(if (direction == 0) 1 else direction)
+                latestLanding.value(if (direction == 0) 1 else direction)
             }
         }
 
         if (!isHoriz && !isVert) return@onPreviewKeyEvent false
 
-        // Release: stop the drag (landing happens inside endFastScroll) and
-        // let default handling proceed so anything else watching ACTION_UP
-        // still sees it.
+        val sign = if (kc == KeyEvent.KEYCODE_DPAD_UP) -1 else 1
         if (native.action == KeyEvent.ACTION_UP) {
-            if (modeRef.get() != FastScrollMode.None) endFastScroll()
+            // A delayed release from the previous direction must not end the new drag.
+            if (isVert && directionRef.get() == sign) endFastScroll()
             return@onPreviewKeyEvent false
         }
-
         if (native.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
 
-        // First press (not a repeat) — always fall through so Compose's
-        // default focus navigation moves focus by exactly one cell. Fast
-        // scroll only engages past the system repeat threshold.
-        if (native.repeatCount == 0) return@onPreviewKeyEvent false
-
-        if (isHoriz) {
-            // Any in-flight vertical drag gets torn down first so the flag
-            // doesn't stay latched while the user starts navigating on
-            // another axis. The actual horizontal throttle + moveFocus is
-            // handled by the chained [dpadRepeatThrottle] below, so we fall
-            // through with `false`.
+        // Stop on the first change of axis, without waiting for a repeat.
+        if (isHoriz || native.repeatCount == 0) {
             if (modeRef.get() != FastScrollMode.None) endFastScroll()
             return@onPreviewKeyEvent false
         }
 
         // Vertical repeat: enter or extend fast-scroll drag mode.
-        val sign = if (kc == KeyEvent.KEYCODE_DPAD_UP) -1 else 1
         val needsStart = modeRef.get() != FastScrollMode.Vertical ||
             directionRef.get() != sign ||
             jobRef.get()?.isActive != true
@@ -192,7 +187,7 @@ fun Modifier.dpadVerticalFastScroll(
             // the focus chrome would flicker at the key-repeat rate.
             val atScrollEdge = (sign > 0 && !scrollableState.canScrollForward) ||
                 (sign < 0 && !scrollableState.canScrollBackward)
-            val halted = sign > 0 && shouldHaltForward()
+            val halted = sign > 0 && latestHalt.value()
             if (atScrollEdge || halted) {
                 if (modeRef.get() != FastScrollMode.None) endFastScroll()
                 return@onPreviewKeyEvent true
@@ -215,7 +210,7 @@ fun Modifier.dpadVerticalFastScroll(
                                     .coerceAtMost(maxFrameDtSec)
                                 lastFrame = now
 
-                                if (sign > 0 && shouldHaltForward()) break
+                                if (sign > 0 && latestHalt.value()) break
 
                                 val delta = sign * velocityPxPerSec * dtSec
                                 val consumed = scrollBy(delta)
@@ -234,16 +229,15 @@ fun Modifier.dpadVerticalFastScroll(
             )
         }
 
-        // (Re)arm the safety timer — if ACTION_UP is ever lost (system IME,
-        // foreground change) we still end the drag after a short idle so
-        // the list doesn't keep scrolling silently with no focus chrome.
-        endTimerRef.getAndSet(null)?.cancel()
-        endTimerRef.set(
-            scope.launch {
-                delay(endTimeoutMs)
+        // A held key uses a single watchdog. Repeat events only move its
+        // deadline, even when a remote emits dozens of events per second.
+        lastRepeat.set(SystemClock.uptimeMillis())
+        if (endTimerRef.get()?.isActive != true) {
+            endTimerRef.set(scope.launch {
+                awaitDpadIdle(endTimeoutMs) { SystemClock.uptimeMillis() - lastRepeat.get() }
                 endFastScroll()
-            }
-        )
+            })
+        }
 
         true
     }.let { verticalKeys ->

@@ -51,13 +51,21 @@ internal suspend fun <T> sendSyncBatches(
 
 private val profileCursorFormat = Regex("[0-7]-(?:[0-9a-f]{2}){1,800}")
 
+/** Delta v1 always carries an explicit end marker. Never commit a truncated snapshot. */
+internal fun checkDeltaPage(count: Int, partial: Boolean?): Boolean {
+    val more = checkNotNull(partial) { "Fin de delta Cloudflare indéterminée" }
+    check(count in 0..25 && (!more || count == 25)) { "Delta Cloudflare incomplet" }
+    return more
+}
+
 /** Legacy endpoints may omit cursors. Once a cursor is used it must advance. */
 internal fun checkProfilePage(
-    offset: Int, count: Int, next: Int?, currentCursor: String, nextCursor: String?
+    offset: Int, count: Int, next: Int?, currentCursor: String, nextCursor: String?, partial: Boolean? = null
 ): String {
     check(count in 0..25 && offset in 0..100_000 && offset + count <= 100_000) {
         "Taille de page Cloudflare invalide"
     }
+    check(partial == null || partial == (next != null)) { "Fin de page Cloudflare contradictoire" }
     if (next == null) {
         check(nextCursor == null) { "Dernière page Cloudflare incohérente" }
         return ""

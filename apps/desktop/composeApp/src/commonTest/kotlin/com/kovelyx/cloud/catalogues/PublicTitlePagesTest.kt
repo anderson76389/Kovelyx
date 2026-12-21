@@ -6,10 +6,11 @@ import kotlin.test.*
 
 class PublicTitlePagesTest {
     private class Storage(val files: MutableMap<Int, String> = mutableMapOf()) : TitleStorage {
+        var writes = 0
         var time = 10_000L
         override fun nowMs() = time
         override suspend fun read(slot: Int) = files[slot]
-        override suspend fun replace(slot: Int, json: String) { files[slot] = json }
+        override suspend fun replace(slot: Int, json: String) { writes++; files[slot] = json }
     }
 
     @Test fun onlyCompletePublicPagesSurviveRestartAndExpire() = runTest {
@@ -55,6 +56,36 @@ class PublicTitlePagesTest {
             assertFailsWith<CancellationException> { PublicTitlePages.read(8659010, 0, "fr") }
         } finally {
             PublicTitlePages.storage.value = old
+        }
+    }
+
+    @Test fun collidingListsSurviveRestartWithoutRewritingIdenticalPages() = runTest {
+        val previous = PublicTitlePages.storage.value
+        val disk = Storage()
+        try {
+            PublicTitlePages.storage.value = disk
+            val lists = listOf(8659010, 8659138, 8677442, 8679746).associateWith { listId ->
+                checkNotNull(bundledSlice(listId, 0, 20) { id, type ->
+                    PublicTitle(id, type, "Titre $id", null, null, null, null, null)
+                }).items
+            }
+            for ((id, titles) in lists) PublicTitlePages.save(id, 0, "fr", titles)
+            assertEquals(1, disk.files.size)
+            assertEquals(4, disk.writes)
+            assertTrue(disk.files.values.single().encodeToByteArray().size <= 65536)
+            for ((id, titles) in lists) PublicTitlePages.save(id, 0, "fr", titles)
+            assertEquals(4, disk.writes)
+            PublicTitlePages.storage.value = Storage(disk.files)
+            for ((id, titles) in lists) {
+                assertEquals(titles, PublicTitlePages.read(id, 0, "fr"))
+                assertNull(PublicTitlePages.read(id, 0, "en"))
+            }
+            val changed = lists.getValue(8659010).map { it.copy(title = "Nouveau") }
+            PublicTitlePages.save(8659010, 0, "fr", changed)
+            assertEquals(changed, PublicTitlePages.read(8659010, 0, "fr"))
+            assertEquals(lists[8659138], PublicTitlePages.read(8659138, 0, "fr"))
+        } finally {
+            PublicTitlePages.storage.value = previous
         }
     }
 }
