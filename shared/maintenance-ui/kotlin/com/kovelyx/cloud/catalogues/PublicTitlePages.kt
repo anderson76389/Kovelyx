@@ -41,11 +41,15 @@ internal object PublicTitlePages {
     private fun slot(id: Int, offset: Int, language: String) =
         ((id * 31 + offset / 20) * 31 + language.hashCode()) and 127
 
-    private fun valid(page: Page): Boolean {
+    data class OfflinePage(val titles: List<PublicTitle>, val hasMore: Boolean)
+
+    // Derive pagination from the same verified slice, never from untrusted disk fields.
+    private fun verified(page: Page): OfflinePage? {
         if (page.language.length !in 1..32 || page.offset < 0 || page.offset % 20 != 0 ||
-            page.titles.size !in 1..20) return false
-        val slice = bundledSlice(page.listId, page.offset, 20) { id, type -> id to type } ?: return false
-        return page.titles.size == slice.items.size && page.titles.withIndex().all { (i, title) ->
+            page.titles.size !in 1..20) return null
+        val slice = bundledSlice(page.listId, page.offset, 20) { id, type -> id to type } ?: return null
+        if (page.titles.size != slice.items.size) return null
+        val valid = page.titles.withIndex().all { (i, title) ->
             slice.items[i] == (title.id to title.type) &&
                 title.title.isNotBlank() && title.title.length <= 500 &&
                 (title.poster == null || image.matches(title.poster)) &&
@@ -54,13 +58,14 @@ internal object PublicTitlePages {
                 (title.rating == null || title.rating in 0.0..10.0) &&
                 (title.votes == null || title.votes >= 0)
         }
+        return if (valid) OfflinePage(page.titles, slice.next != null) else null
     }
 
     suspend fun save(id: Int, offset: Int, language: String, titles: List<PublicTitle>) {
         val disk = storage.value ?: return
         try {
             val page = Page(id, offset, language, disk.nowMs(), titles)
-            if (valid(page)) disk.replace(slot(id, offset, language), Json.encodeToString(page))
+            if (verified(page) != null) disk.replace(slot(id, offset, language), Json.encodeToString(page))
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -68,15 +73,17 @@ internal object PublicTitlePages {
         }
     }
 
-    suspend fun read(id: Int, offset: Int, language: String): List<PublicTitle>? {
+    suspend fun read(id: Int, offset: Int, language: String): List<PublicTitle>? =
+        readPage(id, offset, language)?.titles
+
+    suspend fun readPage(id: Int, offset: Int, language: String): OfflinePage? {
         val disk = storage.value ?: return null
         return try {
             val raw = disk.read(slot(id, offset, language)) ?: return null
             val page = Json.decodeFromString<Page>(raw)
-            page.titles.takeIf {
-                page.listId == id && page.offset == offset && page.language == language &&
-                    page.saved > 0 && disk.nowMs() - page.saved in 0 until TTL && valid(page)
-            }
+            if (page.listId != id || page.offset != offset || page.language != language ||
+                page.saved <= 0 || disk.nowMs() - page.saved !in 0 until TTL) return null
+            verified(page)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

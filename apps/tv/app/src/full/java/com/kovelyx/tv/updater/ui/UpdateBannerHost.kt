@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,6 +25,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import com.kovelyx.tv.updater.UpdateUiState
 
 @Composable
@@ -52,10 +55,24 @@ fun UpdateBannerHost(
         onFeedbackShown()
     }
 
+    // A TV can stay on the same screen across an entire release. Only
+    // schedule checks while visible. The ViewModel coalesces resume events.
+    val latestCheck by rememberUpdatedState(onForegroundCheck)
+    if (state.updateBannerEnabled && !state.showBanner && !state.showUnknownSourcesDialog) {
+        LaunchedEffect(lifecycleOwner) {
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) {
+                    delay(15 * 60_000L)
+                    latestCheck()
+                }
+            }
+        }
+    }
+
     DisposableEffect(lifecycleOwner, state.showUnknownSourcesDialog) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                if (state.showUnknownSourcesDialog) onInstall() else onForegroundCheck()
+                if (state.showUnknownSourcesDialog) onInstall() else latestCheck()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

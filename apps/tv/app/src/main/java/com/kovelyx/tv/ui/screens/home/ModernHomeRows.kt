@@ -133,7 +133,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.debounce
 
 private const val MODERN_HORIZONTAL_FOCUS_DEBOUNCE_MS = 140L
-private const val POSTER_PREFETCH_DISTANCE = 1
 private const val NESTED_PREFETCH_COUNT = 2
 
 internal val LocalVerticalRowsScrolling = compositionLocalOf<State<Boolean>> { mutableStateOf(false) }
@@ -641,7 +640,9 @@ internal fun ModernRowSection(
         val imageLoader = context.imageLoader
 
         val rowItemCount = row.items.list.size
+        val fastNavigation = LocalFastScrollActive.current
         LaunchedEffect(
+            fastNavigation,
             row.key,
             isActiveRow,
             isVerticalRowsScrollingState,
@@ -712,18 +713,24 @@ internal fun ModernRowSection(
                 )
             }
 
-            snapshotFlow { isActiveRow() && !isVerticalRowsScrollingState.value }
-                .collectLatest { settled ->
-                    if (settled) {
-                        delay(150)
-                        snapshotFlow {
-                            val last = rowListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
-                            last?.let { currentRowState.value.items.list.getOrNull(it + POSTER_PREFETCH_DISTANCE) }
-                        }.collectLatest { next ->
-                            if (next != null) prefetch(next)
-                        }
-                    }
+            // Drop the layoutInfo subscription during motion. A new scroll
+            // cancels both the settle delay and any speculative Coil decode.
+            snapshotFlow {
+                if (!isActiveRow() || fastNavigation.value || isVerticalRowsScrollingState.value ||
+                    rowListState.isScrollInProgress) return@snapshotFlow null
+                val visible = rowListState.layoutInfo.visibleItemsInfo
+                val items = currentRowState.value.items.list
+                val index = adjacentPosterIndex(
+                    visible.firstOrNull()?.index ?: -1, visible.lastOrNull()?.index ?: -1,
+                    items.size, rowListState.lastScrolledBackward
+                )
+                index?.let { items[it] }
+            }.collectLatest { next ->
+                if (next != null) {
+                    delay(90)
+                    prefetch(next)
                 }
+            }
         }
 
         val layoutDirection = LocalLayoutDirection.current
@@ -1081,11 +1088,15 @@ private fun ModernCarouselCard(
         item.initialCardImage(useLandscapeOverlayTreatment, effectiveIgnoreLandscapePoster, effectiveBackdropUrl)
     }
     val imageUrl = baseImageUrl
+    // Unfocused cards never display a focus effect. Avoid subscribing the
+    // entire grid to fast-scroll transitions or decoding off-focus glows.
+    val fastScroll = LocalFastScrollActive.current
+    val isFastScrolling = isFocused && fastScroll.value
     // GIF overlay: shown on top of the base image only when focused and loaded
     val focusGifUrl = when {
         payload == null -> null
         !payload.focusGifEnabled -> null
-        isFocused -> payload.focusGifUrl
+        isFocused && !isFastScrolling -> payload.focusGifUrl
         else -> null
     }
     val imageContentScale = when (item.payload) {
@@ -1183,8 +1194,6 @@ private fun ModernCarouselCard(
     // card the drag passes over would break that illusion. The chrome reappears the
     // moment the user releases the key, when requestFocus lands focus on whichever
     // card is visible at the leading edge.
-    val isFastScrollingState = LocalFastScrollActive.current
-    val isFastScrolling = isFastScrollingState.value
     val transparentFocusBorder = remember(cardShape) {
         Border(
             border = BorderStroke(KovelyxTheme.spacing.none, Color.Transparent),
@@ -1197,7 +1206,7 @@ private fun ModernCarouselCard(
         is ModernPayload.CollectionFolder -> rememberArtworkBackedCardGlow(
             imageUrl = imageUrl,
             fallbackSeed = "${item.title}:${payload.collectionTitle}",
-            enabled = payload.focusGlowEnabled
+            enabled = payload.focusGlowEnabled && isFocused && !isFastScrolling
         )
         else -> noFocusGlow
     }

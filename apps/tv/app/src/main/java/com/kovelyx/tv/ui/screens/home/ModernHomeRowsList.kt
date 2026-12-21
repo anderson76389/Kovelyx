@@ -160,6 +160,7 @@ internal fun ModernHomeRowsList(
 
     LaunchedEffect(
         verticalPrefetchImageLoader,
+        isFastScrolling,
         alwaysShowLandscapeClearlogo,
         isVerticalRowsScrollingState,
         verticalRowListState,
@@ -174,7 +175,7 @@ internal fun ModernHomeRowsList(
         // A scroll start cancels both the wait and any outstanding Coil request.
         // Observe the card itself so the first real poster replaces a placeholder.
         snapshotFlow {
-            if (verticalRowListState.isScrollInProgress || isVerticalRowsScrollingState.value) null
+            if (isFastScrolling.value || verticalRowListState.isScrollInProgress || isVerticalRowsScrollingState.value) null
             else verticalRowListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { last ->
                 latestCarouselRowsForImagePrefetch.value.list.getOrNull(last + 1)
                     ?.items?.list?.firstOrNull()
@@ -211,6 +212,7 @@ internal fun ModernHomeRowsList(
     LaunchedEffect(verticalRowListState) {
         val prefetchAheadForLazy = 2
         snapshotFlow {
+            if (isFastScrolling.value) return@snapshotFlow -1 to -1
             val info = verticalRowListState.layoutInfo
             val firstVisible = info.visibleItemsInfo.firstOrNull()?.index ?: -1
             val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1

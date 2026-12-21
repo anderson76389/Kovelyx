@@ -3,6 +3,7 @@ package com.kovelyx.tv.core.tmdb
 import com.kovelyx.cloud.catalogues.PublicTitle
 import com.kovelyx.cloud.catalogues.PublicTitlePages
 import android.content.Context
+import android.net.ConnectivityManager
 import com.kovelyx.tv.BuildConfig
 import com.kovelyx.tv.R
 import com.kovelyx.tv.core.network.NetworkResult
@@ -173,8 +174,31 @@ class TmdbCollectionSourceResolver @Inject constructor(
                 ?.toIntOrNull()
     }
 
+    private fun PublicTitle.preview(): MetaPreview? = TmdbListItem(
+        id = id, mediaType = type, title = title, posterPath = poster, backdropPath = backdrop,
+        releaseDate = date.takeIf { type == "movie" }, firstAirDate = date.takeIf { type == "tv" },
+        voteAverage = rating, voteCount = votes
+    ).toPreview()
+
+    private fun disconnected(): Boolean = try {
+        val manager = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        manager != null && manager.activeNetwork == null
+    } catch (_: SecurityException) {
+        false
+    }
+
     private suspend fun resolveList(source: TmdbCollectionSource, language: String, page: Int): CatalogRow {
         val id = source.tmdbId ?: error(string(R.string.tmdb_error_missing_list_id))
+        // Avoid DNS, request timeouts and the remote archive on a disconnected TV.
+        // Never treat a missing cache as an empty list or block a returning network.
+        if (MaCollectionArchive.offset(id, page) != null && disconnected()) {
+            MaCollectionArchive.offlinePage(id, page, language)?.let { saved ->
+                val items = saved.titles.mapNotNull { it.preview() }
+                if (items.size == saved.titles.size) {
+                    return row(source, page, saved.hasMore, items.sortedFor(source.sortBy))
+                }
+            }
+        }
         val body = try {
             tmdbApi.getListDetails(id, catalogueKey(), language, page).body()?.takeIf { it.items != null }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -226,13 +250,7 @@ class TmdbCollectionSourceResolver @Inject constructor(
                 val hydrated = MaCollectionArchive.hydrate(snapshot) { item ->
                     recentTitles.resolve(language, item.mediaType, item.mediaId) cached@{
                         saved?.get(item.mediaType to item.mediaId)?.let { title ->
-                            TmdbListItem(
-                                id = title.id, mediaType = title.type, title = title.title,
-                                posterPath = title.poster, backdropPath = title.backdrop,
-                                releaseDate = title.date.takeIf { title.type == "movie" },
-                                firstAirDate = title.date.takeIf { title.type == "tv" },
-                                voteAverage = title.rating, voteCount = title.votes
-                            ).toPreview()
+                            title.preview()
                         }?.let { return@cached it }
                         val response = if (item.mediaType == "movie") {
                             tmdbApi.getMovieDetails(item.mediaId, catalogueKey(), language)
