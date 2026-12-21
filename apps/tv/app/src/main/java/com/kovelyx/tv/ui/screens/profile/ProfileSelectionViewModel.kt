@@ -348,6 +348,17 @@ class ProfileSelectionViewModel @Inject constructor(
         }
     }
 
+    internal suspend fun refreshProfileImages() {
+        if (!CloudflareTvAccountClient.enabled || CloudflareTvAccountClient.account == null) return
+        try {
+            cloudProfileMedia.synchronize(reportFailure = true)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w("ProfileSelectionVM", "Images différées, profils locaux conservés", error)
+        }
+    }
+
     fun refreshProfilePinStates() {
         viewModelScope.launch {
             if (CloudflareTvAccountClient.enabled) {

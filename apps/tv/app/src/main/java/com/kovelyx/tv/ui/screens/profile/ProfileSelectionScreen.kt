@@ -1,5 +1,9 @@
 package com.kovelyx.tv.ui.screens.profile
 
+import com.kovelyx.maintenance.ui.RefreshProfileMedia
+import com.kovelyx.maintenance.ui.profileHex
+import com.kovelyx.maintenance.ui.androidProfileThumbnail
+import com.kovelyx.maintenance.ui.rememberProfileArtworkColor
 import kotlinx.coroutines.flow.collect
 
 import androidx.tv.material3.MaterialTheme
@@ -226,6 +230,7 @@ fun ProfileSelectionScreen(
         }
     }
     val profiles by viewModel.profiles.collectAsState()
+    RefreshProfileMedia { viewModel.refreshProfileImages() }
     val activeProfileId by viewModel.activeProfileId.collectAsState()
     val startupPreference by viewModel.startupPreference.collectAsState()
     val avatarCatalog by viewModel.avatarCatalog.collectAsState()
@@ -371,9 +376,16 @@ fun ProfileSelectionScreen(
             null -> null
         }
 
+        val artwork = when (profileBackground) {
+            is ProfileBackgroundArtwork.Custom -> profileBackground.url
+            is ProfileBackgroundArtwork.Catalog -> null
+            null -> backgroundProfile?.avatarUrl?.takeIf { it.isNotBlank() }
+                ?: backgroundProfile?.avatarId?.let(avatarImageUrlsById::get)
+        }
+        val artworkColor = rememberProfileArtworkColor(artwork, ::androidProfileThumbnail)
         // Keep splash background in sync with whichever profile is focused
         // so the splash matches after the user clicks.
-        LaunchedEffect(profileBackground, backgroundProfile) {
+        LaunchedEffect(profileBackground, backgroundProfile, artworkColor) {
             val bgUrl = when (profileBackground) {
                 is ProfileBackgroundArtwork.Custom -> profileBackground.url
                 is ProfileBackgroundArtwork.Catalog -> profileBackground.background.imageFile?.toURI()?.toString()
@@ -385,7 +397,7 @@ fun ProfileSelectionScreen(
                 null -> null
             }
             onProfileFocusChanged?.invoke(
-                backgroundProfile?.avatarColorHex,
+                artworkColor?.profileHex() ?: backgroundProfile?.avatarColorHex,
                 bgUrl,
                 cacheKey
             )
@@ -397,7 +409,7 @@ fun ProfileSelectionScreen(
         }
 
         ProfileSelectionBackground(
-            focusedAvatarColor = overlayProfileColor ?: focusedAvatarColor,
+            focusedAvatarColor = artworkColor ?: overlayProfileColor ?: focusedAvatarColor,
             profileBackground = profileBackground
         )
 
@@ -925,7 +937,7 @@ private fun ProfileSelectionBackground(
             is ProfileBackgroundArtwork.Custom -> CustomProfileBackgroundImage(
                 imageUrl = background.url,
                 contentDescription = null,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize().background(gradientTop)
             )
             null -> {
                 Box(
@@ -1857,6 +1869,7 @@ private fun EditProfileOverlay(
             ?: avatarUrlResolver(profile.avatarId)
         else -> null
     }
+    val previewTone = rememberProfileArtworkColor(previewAvatarImageUrl, ::androidProfileThumbnail)
     val nameFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(Unit) {
@@ -2134,7 +2147,7 @@ private fun EditProfileOverlay(
                                 customBackgroundUrl = selectedBackgroundUrl?.takeIf { it.isNotBlank() }
                                     ?: profile.profileBackgroundUrl,
                                 selectedBackgroundUrl = selectedBackgroundUrl,
-                                standardBackgroundColor = parseProfileColor(selectedColorHex),
+                                standardBackgroundColor = previewTone ?: parseProfileColor(selectedColorHex),
                                 onStandardBackgroundSelected = {
                                     selectedBackgroundId = null
                                     selectedBackgroundUrl = null

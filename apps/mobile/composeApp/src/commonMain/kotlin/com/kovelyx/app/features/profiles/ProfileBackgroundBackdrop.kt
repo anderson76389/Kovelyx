@@ -1,5 +1,6 @@
 package com.kovelyx.app.features.profiles
 
+import com.kovelyx.maintenance.ui.rememberProfileArtworkColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,7 +30,7 @@ fun ProfileBackgroundBackdrop(
         MemberAccessRepository.access
     }.collectAsStateWithLifecycle()
     val backgroundCatalog by ProfileBackgroundRepository.catalog.collectAsStateWithLifecycle()
-    val profileColor = remember(profile?.avatarColorHex) {
+    val fallbackColor = remember(profile?.avatarColorHex) {
         profile?.avatarColorHex?.let(::parseHexColor) ?: Color(0xFF1E88E5)
     }
     val backgroundSelection = remember(
@@ -39,6 +40,18 @@ fun ProfileBackgroundBackdrop(
     ) {
         profile?.let { resolveProfileBackground(it, memberAccess.entitlements) }
     }
+
+    val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
+    val artwork = remember(profile, avatars, backgroundSelection) {
+        when (backgroundSelection) {
+            is ProfileBackgroundSelection.Custom -> backgroundSelection.url
+            is ProfileBackgroundSelection.Catalog -> null
+            null -> profile?.let { current ->
+                profileAvatarImageUrl(current, avatars.firstOrNull { it.id == current.avatarId })
+            }
+        }
+    }
+    val profileColor = rememberProfileArtworkColor(artwork, ::profileThumbnail) ?: fallbackColor
 
     BoxWithConstraints(modifier = modifier) {
         val isPortrait = maxHeight > maxWidth

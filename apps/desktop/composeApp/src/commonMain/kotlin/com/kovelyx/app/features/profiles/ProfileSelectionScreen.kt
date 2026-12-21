@@ -1,5 +1,6 @@
 package com.kovelyx.app.features.profiles
 
+import com.kovelyx.maintenance.ui.RefreshProfileMedia
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -135,6 +136,10 @@ fun ProfileSelectionScreen(
         }
     }
 
+    if (profileState.isLoaded && profileState.profiles.isNotEmpty()) {
+        RefreshProfileMedia { ProfileRepository.syncCloudflareProfileImages() }
+    }
+
     LaunchedEffect(Unit) {
         AvatarRepository.refreshAvatars()
     }
@@ -147,17 +152,10 @@ fun ProfileSelectionScreen(
     }
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val backgroundProfile = profileState.activeProfile ?: profileState.profiles.firstOrNull()
-    val hoveredProfileColor = remember(profileState.profiles, hoveredProfileIndex) {
-        if (!isDesktop) {
-            null
-        } else {
-            profileState.profiles
-                .firstOrNull { it.profileIndex == hoveredProfileIndex }
-                ?.avatarColorHex
-                ?.let(::parseHexColor)
-        }
-    }
+    val hovered = if (isDesktop) profileState.profiles.firstOrNull {
+        it.profileIndex == hoveredProfileIndex
+    } else null
+    val backgroundProfile = hovered ?: profileState.activeProfile ?: profileState.profiles.firstOrNull()
 
     LaunchedEffect(profileState.profiles) {
         if (hoveredProfileIndex != null && profileState.profiles.none { it.profileIndex == hoveredProfileIndex }) {
@@ -180,7 +178,6 @@ fun ProfileSelectionScreen(
         val isTabletLayout = maxWidth >= 768.dp
         ProfileBackgroundBackdrop(
             profile = backgroundProfile,
-            colorOverride = hoveredProfileColor,
             modifier = Modifier.fillMaxSize(),
         )
 

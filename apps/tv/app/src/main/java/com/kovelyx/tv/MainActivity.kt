@@ -1,5 +1,8 @@
 package com.kovelyx.tv
 
+import com.kovelyx.maintenance.ui.profileHex
+import com.kovelyx.maintenance.ui.androidProfileThumbnail
+import com.kovelyx.maintenance.ui.rememberProfileArtworkColor
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -643,8 +646,14 @@ open class MainActivity : ComponentActivity() {
                     context.getSharedPreferences("startup_splash", android.content.Context.MODE_PRIVATE)
                 }
                 val splashPreferencesReady = mainUiPrefs.hasChosenLayout != null && mainUiPrefs.experienceModeLoaded
+                val splashArtwork = when (profileBgSelection) {
+                    is ProfileBackgroundSelection.Custom -> profileBgSelection.url
+                    is ProfileBackgroundSelection.Catalog -> null
+                    null -> activeProfileAvatarImageUrl
+                }
+                val artworkHex = rememberProfileArtworkColor(splashArtwork, ::androidProfileThumbnail)?.profileHex()
                 val splashBackground = remember(
-                    profileBgSelection, profileBgCatalog, activeProfile, activeProfileId,
+                    profileBgSelection, profileBgCatalog, activeProfile, activeProfileId, artworkHex,
                     focusedSplashColor, focusedSplashBgUrl, focusedSplashCacheKey,
                     focusedSplashTheme, splashPreferencesReady, mainUiPrefs.theme
                 ) {
@@ -656,7 +665,7 @@ open class MainActivity : ComponentActivity() {
                         }
                         else -> null
                     }
-                    val colorHex = activeProfile?.avatarColorHex
+                    val colorHex = artworkHex ?: activeProfile?.avatarColorHex
                     // Only overwrite bg_url when we have a real value or when
                     // we know the profile has no background at all.
                     if (splashPreferencesReady && colorHex != null) {

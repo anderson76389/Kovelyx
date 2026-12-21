@@ -1,5 +1,6 @@
 package com.kovelyx.app.features.profiles
 
+import com.kovelyx.maintenance.ui.rememberProfileArtworkColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -132,9 +133,11 @@ fun ProfileEditScreen(
         selectedAvatarId?.let { id -> avatars.find { it.id == id } }
     }
     val visibleAvatarItem = if (customAvatarUrl == null) selectedAvatarItem else null
-    val previewAccent = remember(visibleAvatarItem, fallbackColorHex) {
-        parseHexColor(visibleAvatarItem?.bgColor ?: fallbackColorHex)
-    }
+    val previewArtwork = customAvatarUrl ?: visibleAvatarItem?.let(::avatarImageUrl)
+    val previewAccent = rememberProfileArtworkColor(previewArtwork, ::profileThumbnail)
+        ?: remember(visibleAvatarItem, fallbackColorHex) {
+            parseHexColor(visibleAvatarItem?.bgColor ?: fallbackColorHex)
+        }
 
     val editingCrop = cropTarget
     if (editingCrop != null && cropper != null) {

@@ -1,5 +1,6 @@
 package com.kovelyx.app.features.profiles
 
+import com.kovelyx.maintenance.ui.RefreshProfileMedia
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -127,6 +128,10 @@ fun ProfileSelectionScreen(
                 },
             )
         }
+    }
+
+    if (profileState.isLoaded && profileState.profiles.isNotEmpty()) {
+        RefreshProfileMedia { ProfileRepository.syncCloudflareProfileImages() }
     }
 
     LaunchedEffect(Unit) {
