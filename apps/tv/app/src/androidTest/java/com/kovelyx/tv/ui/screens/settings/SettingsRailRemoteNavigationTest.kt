@@ -21,6 +21,9 @@ import org.junit.runner.RunWith
 class SettingsRailRemoteNavigationTest {
     @get:Rule val composeRule = createComposeRule()
 
+    @Test fun modernHomeFollowsRemoteAcrossCardsAndRows() =
+        com.kovelyx.tv.ui.screens.home.verifyModernHomeRemote(composeRule)
+
     @Test fun accountAndProfilesCanBeNavigated() = checkPair("Compte", "Profils")
     @Test fun appearanceAndLayoutCanBeNavigated() = checkPair("Apparence", "Disposition")
     @Test fun discoveryAndPlaybackCanBeNavigated() = checkPair("Contenu", "Lecture")

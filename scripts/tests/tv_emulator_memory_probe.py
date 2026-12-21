@@ -7,6 +7,7 @@ or an estimate of RAM on a physical TV. No account or user data is sent.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -65,3 +66,10 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+    # Only the post-publication workflow stages a verified, permanently signed build.
+    # Never reset the PR emulator used by the subsequent long-session probe.
+    if (os.getenv("GITHUB_EVENT_NAME") == "workflow_run"
+            and Path("/tmp/kovelyx-tv-build-proof.json").is_file()):
+        from tv_update_banner import check_update_banner
+        apk, = Path("/tmp/kovelyx-tv-apk").rglob("*universal*.apk")
+        check_update_banner(apk, OUTPUT)
