@@ -173,17 +173,13 @@ private fun ModernContinueWatchingRowItem(
     var isCardFocused by remember { mutableStateOf(false) }
     val latestOnFocused by rememberUpdatedState(onFocused)
 
-    LaunchedEffect(focusEventId, isCardFocused) {
-        if (focusEventId == 0 || !isCardFocused) return@LaunchedEffect
-        
-        // Update global focus state immediately so "self-claiming" logic in other items
-        // knows this item is now the one in charge.
-        latestOnFocused()
+    if (isCardFocused && focusEventId != 0) {
+        LaunchedEffect(focusEventId) { latestOnFocused() }
     }
 
-    LaunchedEffect(isTargetItem) {
-        if (isTargetItem && !isCardFocused) {
-            runCatching { requester.requestFocus() }
+    if (isTargetItem) {
+        LaunchedEffect(requester) {
+            if (!isCardFocused) runCatching { requester.requestFocus() }
         }
     }
 
@@ -267,34 +263,33 @@ private fun ModernCatalogRowItem(
     val latestOnPreloadAdjacentItem by rememberUpdatedState(onPreloadAdjacentItem)
     val latestOnCatalogSelectionFocused by rememberUpdatedState(onCatalogSelectionFocused)
 
-    // Bump focusEventId to re-trigger selection reporting.
-    //LaunchedEffect(focusKey, isTargetItem) {
-    //    if (isTargetItem && isCardFocused) {
-    //        focusEventId++
-    //    }
-    //}
+    if (isCardFocused && focusEventId != 0) {
+        LaunchedEffect(focusEventId, focusKey) {
+            // Update global focus state immediately so "self-claiming" logic in other items
+            // knows this item is now the one in charge.
+            latestOnFocused()
 
-    LaunchedEffect(focusEventId, isCardFocused, focusKey) {
-        if (focusEventId == 0 || !isCardFocused) {
-            return@LaunchedEffect
-        }
+            val targetEventId = focusEventId
+            delay(MODERN_HORIZONTAL_FOCUS_DEBOUNCE_MS)
+            if (!isCardFocused || focusEventId != targetEventId) {
+                return@LaunchedEffect
+            }
 
-        // Update global focus state immediately so "self-claiming" logic in other items
-        // knows this item is now the one in charge.
-        latestOnFocused()
-
-        val targetEventId = focusEventId
-        delay(MODERN_HORIZONTAL_FOCUS_DEBOUNCE_MS)
-        if (!isCardFocused || focusEventId != targetEventId) {
-            return@LaunchedEffect
-        }
-
-        // Heavy "settled" work (trailers, enrichment) remains debounced.
-        item.metaPreview?.let { latestOnItemFocus(it) }
-        latestOnPreloadAdjacentItem()
-        when (payload) {
-            is ModernPayload.Catalog -> {
-                if (!payload.itemId.startsWith("__placeholder_")) {
+            // Heavy "settled" work (trailers, enrichment) remains debounced.
+            item.metaPreview?.let { latestOnItemFocus(it) }
+            latestOnPreloadAdjacentItem()
+            when (payload) {
+                is ModernPayload.Catalog -> {
+                    if (!payload.itemId.startsWith("__placeholder_")) {
+                        latestOnCatalogSelectionFocused(
+                            FocusedCatalogSelection(
+                                focusKey = focusKey,
+                                payload = payload
+                            )
+                        )
+                    }
+                }
+                is ModernPayload.CollectionFolder -> {
                     latestOnCatalogSelectionFocused(
                         FocusedCatalogSelection(
                             focusKey = focusKey,
@@ -302,22 +297,14 @@ private fun ModernCatalogRowItem(
                         )
                     )
                 }
+                is ModernPayload.ContinueWatching -> Unit
             }
-            is ModernPayload.CollectionFolder -> {
-                latestOnCatalogSelectionFocused(
-                    FocusedCatalogSelection(
-                        focusKey = focusKey,
-                        payload = payload
-                    )
-                )
-            }
-            is ModernPayload.ContinueWatching -> Unit
         }
     }
 
-    LaunchedEffect(isTargetItem) {
-        if (isTargetItem && !isCardFocused) {
-            runCatching { requester.requestFocus() }
+    if (isTargetItem) {
+        LaunchedEffect(requester) {
+            if (!isCardFocused) runCatching { requester.requestFocus() }
         }
     }
 
@@ -340,8 +327,7 @@ private fun ModernCatalogRowItem(
             isCardFocused &&
             trailerPlaybackTarget == FocusedPosterTrailerPlaybackTarget.EXPANDED_CARD &&
             effectiveBackdropExpanded
-    val trailerUrl = expandedTrailerPreviewUrl()
-    val trailerPreviewUrl = if (playTrailerInExpandedCard) trailerUrl else null
+    val trailerPreviewUrl = if (playTrailerInExpandedCard) expandedTrailerPreviewUrl() else null
     val trailerPreviewAudioUrl = if (playTrailerInExpandedCard) {
         expandedTrailerPreviewAudioUrl()
     } else {

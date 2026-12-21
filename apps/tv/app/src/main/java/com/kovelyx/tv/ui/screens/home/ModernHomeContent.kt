@@ -90,6 +90,7 @@ import com.kovelyx.tv.ui.util.recompositionHighlighter
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -215,21 +216,23 @@ fun ModernHomeContent(
     val rowListStates = remember { mutableStateMapOf<String, LazyListState>() }
     val loadMoreRequestedTotals = remember { mutableStateMapOf<String, Int>() }
 
-    val focusedItemByRow = remember { mutableStateMapOf<String, Int>() }
+    // Seed saved positions once, without subscribing the whole screen to each focus move.
+    val focusedItemByRow = remember {
+        val positions = mutableStateMapOf<String, Int>()
+        if (focusState.hasSavedFocus) {
+            focusState.focusedItemKeyByRow.forEach { (rowKey, savedItemKey) ->
+                if (savedItemKey.isBlank()) return@forEach
+                val row = rowByKey[rowKey] ?: return@forEach
+                val index = row.items.list.indexOfFirst { it.key == savedItemKey }
+                if (index >= 0) positions[rowKey] = index
+            }
+        }
+        positions
+    }
     val itemIdentitySnapshot = remember { ItemIdentitySnapshot() }
     val stableFocusedItemByRow = remember { StableRef<MutableMap<String, Int>>(focusedItemByRow) }
     val stableRowListStates = remember { StableRef<MutableMap<String, LazyListState>>(rowListStates) }
     val stableLoadMoreRequestedTotals = remember { StableRef<MutableMap<String, Int>>(loadMoreRequestedTotals) }
-    if (focusedItemByRow.isEmpty() && focusState.hasSavedFocus) {
-        // Every row is saved, so restore every row, not only the one that held focus.
-        val rowsByKey = carouselRows.list.associateBy { it.key }
-        focusState.focusedItemKeyByRow.forEach { (rowKey, savedItemKey) ->
-            if (savedItemKey.isBlank()) return@forEach
-            val row = rowsByKey[rowKey] ?: return@forEach
-            val itemIndex = row.items.list.indexOfFirst { it.key == savedItemKey }
-            if (itemIndex >= 0) focusedItemByRow[rowKey] = itemIndex
-        }
-    }
 
     val focusHolder = remember {
         object {
@@ -244,10 +247,6 @@ fun ModernHomeContent(
     val pendingRowFocusIndex = remember { mutableStateOf<Int?>(null) }
     val pendingRowFocusNonce = remember { mutableIntStateOf(0) }
     val restoredFromSavedState = remember { mutableStateOf(false) }
-    val heroItem = remember {
-        val initialHero = carouselRows.list.firstOrNull()?.items?.list?.firstOrNull()?.heroPreview
-        mutableStateOf<HeroPreview?>(initialHero)
-    }
     val optionsItem = remember { mutableStateOf<ContinueWatchingItem?>(null) }
     val lastFocusedContinueWatchingIndex = remember { mutableIntStateOf(-1) }
     val lastHeroNavigationAtMs = remember { mutableLongStateOf(0L) }
@@ -459,8 +458,6 @@ fun ModernHomeContent(
                 activeRowKey.value = resolvedRow.key
                 activeItemIndex.intValue = resolvedIndex
                 focusedItemByRow[resolvedRow.key] = resolvedIndex
-                heroItem.value = resolvedRow.items.getOrNull(resolvedIndex)?.heroPreview
-                    ?: resolvedRow.items.firstOrNull()?.heroPreview
                 pendingRowFocusKey.value = resolvedRow.key
                 pendingRowFocusIndex.value = resolvedIndex
                 pendingRowFocusNonce.intValue++
@@ -488,8 +485,6 @@ fun ModernHomeContent(
             activeRowKey.value = resolvedActive.key
             activeItemIndex.intValue = resolvedIndex
             focusedItemByRow[resolvedActive.key] = resolvedIndex
-            heroItem.value = resolvedActive.items.getOrNull(resolvedIndex)?.heroPreview
-                ?: resolvedActive.items.firstOrNull()?.heroPreview
 
             if (!focusState.hasSavedFocus && !hadActiveRow) {
                 initialAutoSelectedKey = resolvedActive.key
@@ -524,13 +519,6 @@ fun ModernHomeContent(
             else rowByKey[activeKey]
         }
     }
-    val clampedActiveItemIndex by remember(activeRow) {
-        derivedStateOf {
-            activeRow?.let { row ->
-                activeItemIndex.intValue.coerceIn(0, (row.items.size - 1).coerceAtLeast(0))
-            } ?: 0
-        }
-    }
 
     LaunchedEffect(activeRow?.key, activeRow?.items?.size) {
         val row = activeRow ?: return@LaunchedEffect
@@ -543,37 +531,23 @@ fun ModernHomeContent(
         focusedItemByRow[row.key] = clampedIndex
     }
 
-    val activeHeroItemKey by remember(activeRow, clampedActiveItemIndex) {
-        derivedStateOf {
-            val row = activeRow ?: return@derivedStateOf null
-            row.items.getOrNull(clampedActiveItemIndex)?.key ?: row.items.firstOrNull()?.key
-        }
-    }
-
-    val latestHeroRow by rememberUpdatedState(activeRow)
-    val latestHeroIndex by rememberUpdatedState(clampedActiveItemIndex)
-    // Restart at scroll end even if focus stayed on the same item. A cancelled
-    // settle must not leave the previous backdrop or rapid-navigation flag stuck.
-    LaunchedEffect(activeRowKey.value, activeHeroItemKey, verticalRowListState.isScrollInProgress, lastHeroNavigationAtMs.longValue) {
-        if (verticalRowListState.isScrollInProgress || activeHeroItemKey == null) {
-            isRapidHorizontalNav.value = false
-            return@LaunchedEffect
-        }
-        val targetHeroKey = activeHeroItemKey
-        delay(heroFocusSettleDelayMs.longValue)
-        isRapidHorizontalNav.value = false
-        if (verticalRowListState.isScrollInProgress) return@LaunchedEffect
-        val row = latestHeroRow ?: return@LaunchedEffect
-        val latestKey = row.items.getOrNull(latestHeroIndex)?.key ?: row.items.firstOrNull()?.key
-        if (latestKey != targetHeroKey) return@LaunchedEffect
-        val latestHero =
-            row.items.getOrNull(latestHeroIndex)?.heroPreview ?: row.items.firstOrNull()?.heroPreview
-        if (latestHero != null && heroItem.value != latestHero) {
-            heroItem.value = latestHero
-        }
-    }
-
     val latestActiveRow by rememberUpdatedState(activeRow)
+    // The scene already resolves the latest card on demand. Only the end of a
+    // horizontal burst needs a timer, without recomposing the screen on each key.
+    LaunchedEffect(verticalRowListState) {
+        snapshotFlow {
+            if (isRapidHorizontalNav.value && !verticalRowListState.isScrollInProgress) {
+                lastHeroNavigationAtMs.longValue
+            } else null
+        }.collectLatest { navigationTime ->
+            if (navigationTime == null) return@collectLatest
+            delay(heroFocusSettleDelayMs.longValue)
+            if (lastHeroNavigationAtMs.longValue == navigationTime && !verticalRowListState.isScrollInProgress) {
+                isRapidHorizontalNav.value = false
+            }
+        }
+    }
+
     val latestCarouselRows by rememberUpdatedState(carouselRows)
     val latestVerticalRowListState by rememberUpdatedState(verticalRowListState)
     val latestRowIndexByKey = rememberUpdatedState(rowIndexByKey)
@@ -679,7 +653,7 @@ fun ModernHomeContent(
                 }
             }
 
-            val resolvedHeroState = remember(activeCarouselItemState, enrichedPreviews, enrichingItemId, heroItem, uiState.heroEnrichmentEnabled, uiState.homeImdbRatingsVisibility, failedEnrichmentIds) {
+            val resolvedHeroState = remember(activeCarouselItemState, enrichedPreviews, enrichingItemId, uiState.heroEnrichmentEnabled, uiState.homeImdbRatingsVisibility, failedEnrichmentIds) {
                 derivedStateOf {
                     val activeCarouselItem = activeCarouselItemState.value
                     val activeItemId = activeCarouselItem?.metaPreview?.id
@@ -731,12 +705,10 @@ fun ModernHomeContent(
                     val effectiveEnrichmentActive = activeCarouselItem == null || enrichmentActive ||
                         (enrichedHero == null && activeItemId != null && heroEnrichmentEnabled && !enrichmentFailed)
                     
-                    val activeRowKeyVal = activeRowKey.value
-                    val activeRow = activeRowKeyVal?.let { rowByKey[it] }
-                    val activeRowFallbackBackdrop = activeRow?.items?.list?.firstNotNullOfOrNull { item ->
-                        item.heroPreview.backdrop?.takeIf { it.isNotBlank() }
+                    val activeRowFallbackBackdrop = activeRowKey.value?.let {
+                        carouselLookups.fallbackBackdropByRow[it]
                     }
-                    
+
                     val heroBackdrop = firstNonBlank(
                         resolvedHero?.backdrop,
                         resolvedHero?.imageUrl,
@@ -913,9 +885,7 @@ fun ModernHomeContent(
                 }
             }
 
-            val isFullScreenState = remember {
-                derivedStateOf { latestScene.value.fullScreenBackdrop }
-            }
+            val isFullScreenState = rememberUpdatedState(fullScreenBackdrop)
             val isFullScreenLambda = remember {
                 { isFullScreenState.value }
             }
