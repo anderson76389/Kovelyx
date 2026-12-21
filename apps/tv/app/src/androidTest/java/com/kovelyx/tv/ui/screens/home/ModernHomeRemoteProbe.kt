@@ -2,6 +2,7 @@ package com.kovelyx.tv.ui.screens.home
 
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
@@ -32,7 +33,14 @@ internal fun verifyModernHomeRemote(rule: ComposeContentTestRule) {
     rule.setContent {
         KovelyxTheme {
             ModernHomeContent(
-                uiState = HomeUiState(isLoading = false),
+                uiState = HomeUiState(
+                    isLoading = false,
+                    focusedPosterBackdropExpandDelaySeconds = 2,
+                    modernLandscapePostersEnabled = true,
+                    focusedPosterBackdropTrailerEnabled = true,
+                    focusedPosterBackdropTrailerPlaybackTarget =
+                        com.kovelyx.tv.domain.model.FocusedPosterTrailerPlaybackTarget.EXPANDED_CARD
+                ),
                 modernPresentation = presentation,
                 focusState = HomeScreenFocusState(),
                 onNavigateToDetail = { _, _, _ -> },
@@ -52,6 +60,11 @@ internal fun verifyModernHomeRemote(rule: ComposeContentTestRule) {
     }
     rule.waitForIdle()
     assertEquals("row-0" to 0, focus.get())
+    fun focusedBounds() = rule.onNode(isFocused()).fetchSemanticsNode().boundsInRoot
+    val beforeIdle = focusedBounds()
+    rule.mainClock.advanceTimeBy(3500L)
+    rule.waitForIdle()
+    assertEquals("Card must stay in place after the trailer delay", beforeIdle, focusedBounds())
     repeat(10) { move(Key.DirectionRight) }
     assertEquals("row-0" to 10, focus.get())
     repeat(3) { move(Key.DirectionLeft) }

@@ -11,6 +11,8 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kovelyx.tv.ui.theme.KovelyxTheme
+import com.kovelyx.maintenance.ui.androidProfileThumbnail
+import com.kovelyx.maintenance.ui.profilePaletteArgb
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -20,6 +22,26 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class SettingsRailRemoteNavigationTest {
     @get:Rule val composeRule = createComposeRule()
+
+    @Test fun profileGifUsesFirstFrameInsteadOfDefaultBlue() {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val file = java.io.File.createTempFile("palette", ".gif", context.cacheDir)
+        try {
+            // Same red/blue two-frame fixture as Desktop ProfileGifFramesTest.
+            file.writeBytes(android.util.Base64.decode(
+                "R0lGODlhAgACAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwAAAAAAgACAAAIBgABCAQQEAAh+QQBFAABACwAAAAAAgACAIEAAP8AAAAAAAAAAAAIBgABCAQQEAA7",
+                android.util.Base64.DEFAULT
+            ))
+            val image = kotlinx.coroutines.runBlocking {
+                requireNotNull(androidProfileThumbnail(context, file.toURI().toString()))
+            }
+            val pixels = IntArray(image.width * image.height)
+            image.readPixels(pixels)
+            assertEquals(0xffdc0000.toInt(), profilePaletteArgb(pixels))
+        } finally {
+            file.delete()
+        }
+    }
 
     @Test fun modernHomeFollowsRemoteAcrossCardsAndRows() =
         com.kovelyx.tv.ui.screens.home.verifyModernHomeRemote(composeRule)
