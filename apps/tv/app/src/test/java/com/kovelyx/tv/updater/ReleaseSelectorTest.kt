@@ -1,5 +1,6 @@
 package com.kovelyx.tv.updater
 
+import com.kovelyx.tv.data.remote.dto.GitHubAssetDto
 import com.kovelyx.tv.data.remote.dto.GitHubReleaseDto
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -75,14 +76,45 @@ class ReleaseSelectorTest {
     }
 
     @Test
-    fun tvDebugAndSignedReleasesNeverCrossInstall() {
-        assertEquals(true, tvReleaseMatchesInstalledVariant("v1.1.573-alpha", true))
-        assertEquals(false, tvReleaseMatchesInstalledVariant("tv-v1.1.573-alpha", true))
-        assertEquals(false, tvReleaseMatchesInstalledVariant("v1.1.573-alpha", false))
-        assertEquals(true, tvReleaseMatchesInstalledVariant("tv-v1.1.573-alpha", false))
-        assertEquals(false, tvReleaseMatchesInstalledVariant("android-v1.1.573-alpha", false))
-        assertEquals(false, tvReleaseMatchesInstalledVariant(null, false))
+    fun optimizedDistributionFindsTvAssetAndOffersOnlyTheNewerRelease() {
+        val tag = "v1.1.1378"
+        val tv = "Kovelyx-TV-$tag-universal.apk"
+        val versions = listOf(
+            withAssets("tv-v8.0.0", "Kovelyx-TV-tv-v8.0.0-universal.apk"),
+            withAssets("v3.0.0", "Kovelyx-Android-v3.0.0.apk"),
+            withAssets("v2.0.0-beta.1", "Kovelyx-TV-v2.0.0-beta.1-universal.apk"),
+            withAssets(tag, "Kovelyx-Android-$tag.apk", "$tv.sha256", tv),
+            withAssets("v1.1.1377", "Kovelyx-TV-v1.1.1377-universal.apk")
+        )
+        val selected = checkNotNull(selectTvRelease(versions, UpdateChannel.STABLE, "com.kovelyx.tv.debug"))
+        if (com.kovelyx.tv.BuildConfig.APPLICATION_ID == "com.kovelyx.tv.debug") {
+            assertEquals(selected, selectTvRelease(versions, UpdateChannel.STABLE))
+        }
+        assertEquals(tv, selected.second.name)
+        assertEquals(tag, selected.first.tagName)
+        fun banner(local: String) = UpdateBannerPolicy.shouldShow(
+            VersionUtils.isRemoteNewer(selected.first.tagName, local), false, true, "v1.1.1377", tag
+        )
+        assertEquals(true, banner("1.1.1377"))
+        assertEquals(false, banner("1.1.1378"))
+        assertEquals(false, banner("1.1.1379"))
+        assertEquals("tv-v8.0.0", selectTvRelease(versions, UpdateChannel.STABLE, "com.kovelyx.tv")?.first?.tagName)
+        assertEquals(null, selectTvRelease(versions, UpdateChannel.BETA, "com.kovelyx.tv.playstore"))
     }
+
+    @Test
+    fun packageFamiliesAndPlatformBundlesStayIsolated() {
+        val combined = listOf(withAssets("v1.1.1168", "Kovelyx-TV-v1.1.1168.zip"))
+        val signed = listOf(withAssets("tv-v2.0.0", "Kovelyx-TV-tv-v2.0.0-universal.apk"))
+        assertEquals(null, selectTvRelease(combined, UpdateChannel.BETA, "com.kovelyx.tv"))
+        assertEquals(null, selectTvRelease(signed, UpdateChannel.BETA, "com.kovelyx.tv.debug"))
+        assertEquals("Kovelyx-TV-v1.1.1168.zip",
+            selectTvRelease(combined, UpdateChannel.STABLE, "com.kovelyx.tv.debug")?.second?.name)
+    }
+
+    private fun withAssets(tag: String, vararg names: String) = release(tag).copy(
+        assets = names.map { GitHubAssetDto(it, "https://example.invalid/$it") }
+    )
 
     private fun release(
         tag: String,

@@ -1,5 +1,6 @@
 package com.kovelyx.tv.core.tmdb
 
+import com.kovelyx.cloud.catalogues.PublicTitlePages
 import com.kovelyx.cloud.catalogues.bundledSlice
 import com.kovelyx.cloud.catalogues.bundledTmdbRow
 import com.kovelyx.cloud.catalogues.hydrateInOrder
@@ -15,6 +16,11 @@ internal object MaCollectionArchive {
     const val BASE = "https://ma-collection.mailpromahe.workers.dev"
     const val PAGE_SIZE = 20
     private val digestPattern = Regex("[0-9a-f]{64}")
+
+    suspend fun offlinePage(id: Int, page: Int, language: String): PublicTitlePages.OfflinePage? {
+        val start = offset(id, page) ?: return null
+        return PublicTitlePages.readPage(id, start, language)
+    }
 
     suspend fun snapshot(
         id: Int, offset: Int, remote: suspend () -> MaCollectionArchivePage?,

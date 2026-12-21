@@ -1,6 +1,7 @@
 package com.kovelyx.tv.updater
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kovelyx.tv.BuildConfig
@@ -46,7 +47,8 @@ class UpdateViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(UpdateUiState())
     val uiState: StateFlow<UpdateUiState> = _uiState.asStateFlow()
     private var updateCheckJob: Job? = null
-    private var lastUpdateCheckAtMs = 0L
+    private var lastUpdateCheckAtMs: Long? = null
+    private var preferencesReady = false
 
     init {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -61,23 +63,24 @@ class UpdateViewModel @Inject constructor(
                     updateChannel = channel
                 )
             }
+            preferencesReady = true
             if (enabled) {
-                checkForUpdates(force = false, showNoUpdateFeedback = false)
+                requestForegroundCheck()
             }
         }
     }
 
     fun requestForegroundCheck() {
         val state = _uiState.value
-        if (!state.updateBannerEnabled || state.isChecking || state.isDownloading || state.showBanner) return
-        if (System.currentTimeMillis() - lastUpdateCheckAtMs < 15 * 60_000L) return
+        if (!preferencesReady || !state.updateBannerEnabled || state.isChecking || state.isDownloading || state.showBanner) return
+        if (lastUpdateCheckAtMs?.let { SystemClock.elapsedRealtime() - it < 15 * 60_000L } == true) return
         checkForUpdates(force = false, showNoUpdateFeedback = false)
     }
 
     fun checkForUpdates(force: Boolean, showNoUpdateFeedback: Boolean) {
         if (!force && !_uiState.value.updateBannerEnabled) return
 
-        lastUpdateCheckAtMs = System.currentTimeMillis()
+        lastUpdateCheckAtMs = SystemClock.elapsedRealtime()
         updateCheckJob?.cancel()
         updateCheckJob = viewModelScope.launch {
             val channel = _uiState.value.updateChannel

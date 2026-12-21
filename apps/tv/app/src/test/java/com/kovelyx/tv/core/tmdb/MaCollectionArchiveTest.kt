@@ -1,10 +1,45 @@
 package com.kovelyx.tv.core.tmdb
 
+import com.kovelyx.cloud.catalogues.PublicTitle
+import com.kovelyx.cloud.catalogues.PublicTitlePages
+import com.kovelyx.cloud.catalogues.TitleStorage
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.Assert.*
 
 class MaCollectionArchiveTest {
+    @Test fun disconnectedPagesPreserveOrderLanguageExpiryAndLastPage() = runTest {
+        val previous = PublicTitlePages.storage.value
+        var now = 100L
+        val files = mutableMapOf<Int, String>()
+        PublicTitlePages.storage.value = object : TitleStorage {
+            override fun nowMs() = now
+            override suspend fun read(slot: Int) = files[slot]
+            override suspend fun replace(slot: Int, json: String) { files[slot] = json }
+        }
+        try {
+            val id = 8659010
+            for (page in 1..3) {
+                val start = (page - 1) * 20
+                val snapshot = checkNotNull(MaCollectionArchive.snapshot(id, start) { null })
+                val titles = snapshot.items.map {
+                    PublicTitle(it.mediaId, it.mediaType, "Titre ${it.mediaId}", null, null, null, null, null)
+                }
+                PublicTitlePages.save(id, start, "fr-FR", titles)
+                val saved = checkNotNull(MaCollectionArchive.offlinePage(id, page, "fr-FR"))
+                assertEquals(titles, saved.titles)
+                assertEquals(page < 3, saved.hasMore)
+                assertNull(MaCollectionArchive.offlinePage(id, page, "en-US"))
+            }
+            assertNull(MaCollectionArchive.offlinePage(id, 4, "fr-FR"))
+            assertNull(MaCollectionArchive.offlinePage(44, 1, "fr-FR"))
+            now += 48 * 60 * 60 * 1000L
+            assertNull(MaCollectionArchive.offlinePage(id, 1, "fr-FR"))
+        } finally {
+            PublicTitlePages.storage.value = previous
+        }
+    }
+
     @Test fun archivedIdsAndPagination() {
         assertEquals(0, MaCollectionArchive.offset(8659010, 1))
         assertEquals(20, MaCollectionArchive.offset(8659010, 2))
