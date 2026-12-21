@@ -153,12 +153,17 @@ fun ModernHomeContent(
     val useLandscapePosters = uiState.modernLandscapePostersEnabled
     val alwaysShowLandscapeClearlogo = uiState.alwaysShowLandscapeClearlogo
     val fullScreenBackdrop = uiState.modernHeroFullScreenBackdropEnabled
-    val trailerPlaybackTarget = uiState.focusedPosterBackdropTrailerPlaybackTarget
+    // A landscape trailer used to force a wider card even with expansion disabled.
+    val trailerPlaybackTarget = if (uiState.focusedPosterBackdropExpandEnabled) {
+        uiState.focusedPosterBackdropTrailerPlaybackTarget
+    } else {
+        FocusedPosterTrailerPlaybackTarget.HERO_MEDIA
+    }
     val effectiveAutoplayEnabled =
         uiState.focusedPosterBackdropTrailerEnabled &&
             (useLandscapePosters || uiState.focusedPosterBackdropExpandEnabled)
     val landscapeExpandedCardMode =
-        useLandscapePosters &&
+        uiState.focusedPosterBackdropExpandEnabled && useLandscapePosters &&
             effectiveAutoplayEnabled &&
             trailerPlaybackTarget == FocusedPosterTrailerPlaybackTarget.EXPANDED_CARD
     val effectiveExpandEnabled =

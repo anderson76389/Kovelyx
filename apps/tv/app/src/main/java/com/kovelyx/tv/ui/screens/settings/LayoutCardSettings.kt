@@ -178,7 +178,7 @@ internal fun LayoutFocusedPosterSection(
     val showAutoplayRow = AppFeaturePolicy.inAppTrailerPlaybackEnabled &&
         (uiState.focusedPosterBackdropExpandEnabled || isModernLandscape)
 
-    if (!isModernLandscape) {
+    if (!isModernLandscape || AppFeaturePolicy.inAppTrailerPlaybackEnabled) {
         SettingsToggleRow(
             title = stringResource(R.string.layout_expand_poster),
             subtitle = stringResource(R.string.layout_expand_poster_sub),
@@ -227,7 +227,7 @@ internal fun LayoutFocusedPosterSection(
                     onEvent(LayoutSettingsEvent.SetFocusedPosterBackdropTrailerMuted(!uiState.focusedPosterBackdropTrailerMuted))
                 }
             )
-            if (isModern) {
+            if (isModern && uiState.focusedPosterBackdropExpandEnabled) {
                 ModernTrailerPlaybackTargetRow(
                     selectedTarget = uiState.focusedPosterBackdropTrailerPlaybackTarget,
                     onTargetSelected = { target ->

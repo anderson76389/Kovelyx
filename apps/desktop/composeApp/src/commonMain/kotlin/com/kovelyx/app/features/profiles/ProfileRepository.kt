@@ -259,7 +259,13 @@ object ProfileRepository {
         if (!CloudflareAccountClient.enabled) return true
         val owner = (AuthRepository.state.value as? AuthState.Authenticated)?.userId ?: return true
         try {
-            val captured = _state.value.profiles
+            // Never merge by an empty or ambiguous cloud ID during profile setup.
+            val snapshot = _state.value.profiles
+            val captured = snapshot.filter { profile ->
+                profile.userId == owner && profile.id.isNotBlank() &&
+                    snapshot.count { it.id == profile.id } == 1
+            }
+            if (captured.isEmpty()) return true
             var mediaFailure: Exception? = null
             val images = CloudflareProfileMediaSync.synchronize(captured, onFailure = { mediaFailure = it })
             val beforeById = captured.associateBy { it.id }
@@ -268,7 +274,8 @@ object ProfileRepository {
             val merged = _state.value.profiles.map { current ->
                 val image = byId[current.id]
                 val before = beforeById[current.id]
-                if (image == null || before == null) current else current.copy(
+                if (image == null || before == null || current.userId != owner ||
+                    current.profileIndex != before.profileIndex) current else current.copy(
                     avatarUrl = if (current.avatarUrl == before.avatarUrl) image.avatarUrl else current.avatarUrl,
                     profileBackgroundUrl = if (current.profileBackgroundUrl == before.profileBackgroundUrl) image.profileBackgroundUrl else current.profileBackgroundUrl)
             }
