@@ -1,30 +1,15 @@
 # 🖥️ Guide PC — Kovelyx Desktop
 
-Ce guide concerne **uniquement Windows et Linux**. Les anciennes sources Android et TV sont conservées dans Git pour ne pas perdre l'historique, mais elles ne font pas partie de la priorité actuelle.
+## Choisir le téléchargement
 
-## Quel fichier choisir ?
+| Plateforme | Installation courante |
+| --- | --- |
+| Windows 10 ou 11 x64 | Ouvrez l’installateur `Kovelyx-Windows-Setup-….exe`. Il installe le runtime Java et les composants fournis. |
+| Linux x86_64 | Rendez l’[AppImage exécutable](./LINUX.md) puis lancez-la. Certaines bibliothèques système restent nécessaires. |
 
-| Situation | Fichier conseillé | Avantage |
-|---|---|---|
-| Installer facilement sur Windows 10/11 x64 | `Kovelyx-Windows-Setup-….exe` | **Un fichier** à lancer pour installer Kovelyx |
-| Installation MSI traditionnelle | `Kovelyx-Windows-….msi` | Paquet standard Windows |
-| Garder une copie sans installation classique | `Kovelyx-Windows-Portable-….zip` | Dossier portable, mais il contient **de nombreux fichiers nécessaires** |
-| Utiliser Linux x86-64 sans installation | `Kovelyx-Linux-x86_64-….AppImage` | **Un seul fichier exécutable** ; lancement sans installateur classique |
-| Installer sur Debian / Ubuntu x86-64 | `Kovelyx-Linux-amd64-….deb` | Paquet système et dépendances déclarées |
-| Installer sur Fedora x86-64 | `Kovelyx-Linux-x86_64-….rpm` | Paquet système et dépendances déclarées |
+Utilisez la [dernière version publiée](https://github.com/anderson76389/Kovelyx/releases/latest). Si vous disposez déjà d’une installation MSI, portable, DEB ou RPM, consultez le [guide des formats et mises à jour](RELEASES.md) avant de changer de format.
 
-**Un seul fichier téléchargé ne veut pas dire un seul fichier utilisé en mémoire** : le runtime Java, les extensions natives et les bibliothèques restent nécessaires. Le `Setup.exe` les installe automatiquement. Une AppImage les rassemble autant que possible mais peut encore dépendre de bibliothèques Linux du système.
-
-## Où récupérer les fichiers ?
-
-- [Build Windows validé (EXE, MSI, portable)](https://github.com/anderson76389/Kovelyx/actions/runs/38509512148/artifacts/11869860908)
-- [Compilations Windows](https://github.com/anderson76389/Kovelyx/actions/workflows/windows.yml)
-- [Build Linux validé (AppImage x86-64)](https://github.com/anderson76389/Kovelyx/actions/runs/38510728469/artifacts/11869259804)
-- [Compilations Linux : AppImage + job DEB/RPM](https://github.com/anderson76389/Kovelyx/actions/workflows/linux.yml) — les paquets natifs ne sont disponibles qu'après réussite du nouveau job
-- [Releases](https://github.com/anderson76389/Kovelyx/releases) — uniquement les versions effectivement publiées
-- [Site Kovelyx](https://anderson76389.github.io/Kovelyx/)
-
-Les artefacts Actions ne sont pas des Releases publiques et **peuvent expirer**. Le paquet de test doit provenir d'une compilation verte. Les fichiers ZIP téléchargés depuis l'interface Actions sont des **conteneurs de téléchargement** : il faut d'abord les ouvrir pour obtenir l'EXE ou l'AppImage.
+Les [compilations Windows](https://github.com/anderson76389/Kovelyx/actions/workflows/windows.yml) et [Linux](https://github.com/anderson76389/Kovelyx/actions/workflows/linux.yml) contiennent aussi des paquets de test temporaires. Vérifiez le résultat du workflow et le commit avant d’utiliser une archive.
 
 ## Première ouverture sur Windows
 

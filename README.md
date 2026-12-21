@@ -70,7 +70,7 @@ Les profils TV reçoivent les noms, photos et fonds du compte ; leur modificatio
 
 <div align="center">
 
-**À partir de v1.1.1169 : 4 fichiers directement installables** — APK téléphone, APK TV, EXE Windows et AppImage Linux. Les petits fichiers `.sha256` à côté servent uniquement aux contrôles de mise à jour ; **ne les téléchargez pas pour installer Kovelyx**. [Détails et compatibilité des anciennes versions](./docs/TROIS_PACKS_RELEASES.md).
+**Un fichier à installer par appareil.** Les quatre fichiers `.sha256` servent à vérifier les mises à jour. [Choisir le bon installateur](./docs/RELEASES.md).
 
 **[🌐 Accéder au site des applications](https://anderson76389.github.io/Kovelyx/) · [📦 Voir toutes les Releases](https://github.com/anderson76389/Kovelyx/releases)**
 
@@ -88,33 +88,20 @@ Les profils TV reçoivent les noms, photos et fonds du compte ; leur modificatio
 <td width="50%" valign="top"><h3>▶️ Lire à sa façon</h3><p>Lecteur intégré, sélection de sources, gestion des pistes audio et sous-titres, reprise de lecture et réglages selon la plateforme.</p></td>
 </tr>
 <tr>
-<td valign="top"><h3>🎨 Une interface personnelle</h3><p>Thèmes, profils, avatars et arrière-plans personnalisés. L'importation de photos, GIF et vidéos fait l'objet d'une nouvelle version en cours de validation.</p></td>
+<td valign="top"><h3>🎨 Une interface personnelle</h3><p>Le fond par défaut reprend les couleurs de votre avatar ou de votre GIF. Vous pouvez aussi choisir votre propre arrière-plan.</p></td>
 <td valign="top"><h3>🧩 Des connexions modulaires</h3><p>Extensions, catalogues, Trakt, MDBList et services tiers configurables selon les fonctionnalités disponibles et les identifiants requis.</p></td>
 </tr>
 </table>
 
 **Aucun catalogue de contenu protégé ni flux vidéo n'est fourni avec Kovelyx.** Les disponibilités dépendent des sources et fournisseurs configurés par l'utilisateur, ainsi que des droits applicables.
 
-## ☁️ Votre compte Kovelyx — état vérifié au 8 novembre 2026
+## ☁️ Profils et synchronisation
 
-L'infrastructure de comptes Kovelyx repose sur **Cloudflare Workers, D1 et Better Auth**, sans connexion nécessaire aux anciens fournisseurs de comptes.
+Retrouvez votre bibliothèque, votre historique et votre progression sur les quatre plateformes avec le même compte et le même profil. Les photos et les fonds modifiés sur mobile ou ordinateur se synchronisent sur la TV.
 
-| Vérification | État vérifié |
-|:---|:---|
-| Comptes, profils et PIN Cloudflare | Migration D1 `0005_profile_pins.sql` appliquée en production après sauvegarde chiffrée et restauration contrôlée ; [workflow réussi](https://github.com/anderson76389/Kovelyx/actions/runs/42438155964). |
-| Médias de profil et catalogues | Endpoint de production `/ready` contrôlé après migration : D1 `0004`, `profilePinSchema: 1`, `catalogueSnapshotSchema: 1`. |
-| Ma Collection → Kovelyx | Publication du JSON français et fusion de dossiers testées sur **Worker + D1 locaux jetables** avec trois sessions indépendantes simulant Windows, Android et TV ([PR nº 95](https://github.com/anderson76389/Kovelyx/pull/95)). |
-| Bibliothèque, œuvres vues et progression | Tests de synchronisation intersessions sur Cloudflare/D1 local. |
-| Partage entre profils | Copie **manuelle** et sélective des extensions et catalogues vers d'autres profils du **même compte**, sans recopier PIN, historique, bibliothèque ou progression ([PR nº 96](https://github.com/anderson76389/Kovelyx/pull/96)). |
-| Applications Windows, Android et TV | Packages communs publiés en [préversion v1.1.1068](https://github.com/anderson76389/Kovelyx/releases/tag/v1.1.1068) ; tests automatisés et émulateurs réalisés. |
-
-**Limites importantes :** ces validations ne certifient pas la synchronisation sur trois appareils physiques, tous les réseaux et tous les comptes existants. La présence d'un APK récent ne met pas à jour automatiquement le Worker. Kaptain Stream utilise nativement l'intégration Nuvio : pour Kovelyx, utiliser l'export/import compatible Ma Collection plutôt que supposer qu'un push Kaptain arrive directement sur le compte Kovelyx.
-
-**[Documentation Cloudflare](./services/kovelyx-cloudflare/README.md) · [Contrôle de disponibilité en lecture seule](./.github/workflows/cloudflare-readiness.yml) · [Tests GitHub Actions](https://github.com/anderson76389/Kovelyx/actions)**
-
----
-
-> **Autonomie du service de comptes :** un [mode de reprise hors Cloudflare avec Node.js et SQLite](./docs/PORTABILITE_BACKEND.md) est disponible pour les reconstructions privées. Son fonctionnement sur de vrais comptes et la bascule des trois applications nécessitent encore une validation de bout en bout.
+- [Compte, profils et synchronisation](./docs/COMPTE_UNIQUE.md)
+- [Catalogues et Ma Collection](./docs/CATALOGUE_SYNC.md) · [Extensions](./docs/ADDON_SYNC.md)
+- [Service de comptes](./services/kovelyx-cloudflare/README.md) · [Contrôles de disponibilité](./.github/workflows/cloudflare-readiness.yml) · [Portabilité](./docs/PORTABILITE_BACKEND.md)
 
 ## 🛠️ Code, tests et état technique
 
@@ -128,7 +115,9 @@ Le projet rassemble les sources de ses quatre versions, l'infrastructure de comp
 | [services/kovelyx-cloudflare](./services/kovelyx-cloudflare/) | Worker de comptes, base D1 et synchronisation |
 | [vendor/engine](./vendor/engine/) | Sources du moteur conservées dans le dépôt |
 | [assets/brand](./assets/brand/) | Logo, bannière et visuels de présentation |
-| [docs](./docs/) | Site, guides, audits et documentation |
+| [docs](./docs/README.md) | Sommaire des guides, tests et procédures de maintenance |
+| [shared](./shared/) | Composants communs aux applications |
+| [scripts](./scripts/) | Compilation, vérifications et publication |
 
 **Contrôles automatiques**
 
@@ -152,7 +141,7 @@ Le code peut être compilé avec les anciens domaines Nuvio bloqués dans les sc
 - [ ] Achever la synchronisation des profils, bibliothèques, historiques et préférences, y compris la TV.
 - [ ] Valider partout les photos, GIF animés et vidéos des profils ; activer R2 uniquement si souhaité.
 - [ ] Confirmer sur appareils physiques Android TV le lecteur, les sources, l'audio, les sous-titres et les mises à jour malgré les tests automatisés réussis.
-- [x] Vérifier la continuité des certificats des APK mobile et TV entre les versions 1.1.1368 et 1.1.1369.
+- [x] Vérifier la continuité des certificats Android mobile et TV avant chaque publication.
 - [ ] Confirmer la conservation des données après mise à jour sur téléphone et téléviseur physiques.
 - [ ] Finaliser les audits de reproductibilité des composants natifs et d'indépendance réseau.
 

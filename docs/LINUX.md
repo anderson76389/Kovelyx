@@ -7,15 +7,7 @@ les sources du moteur sont conservées dans le dépôt.
 
 ## Formats de téléchargement
 
-Sur [Releases](https://github.com/anderson76389/Kovelyx/releases/latest), chaque nouvelle
-version intégrant Linux contient trois fichiers **Linux x86_64**, avec un
-fichier SHA-256 distinct pour chacun :
-
-| Fichier | Distribution |
-|---|---|
-| Kovelyx-Linux-x86_64-vVERSION.AppImage | Linux x86_64 compatible avec AppImage |
-| Kovelyx-Linux-amd64-vVERSION.deb | Debian/Ubuntu et dérivées compatibles (amd64) |
-| Kovelyx-Linux-x86_64-vVERSION.rpm | Fedora et dérivées compatibles (x86_64) |
+La [dernière publication](https://github.com/anderson76389/Kovelyx/releases/latest) propose l’**AppImage x86_64** et son empreinte SHA-256. Les paquets DEB et RPM restent testés dans les [compilations Linux](../.github/workflows/linux.yml).
 
 Les paquets sont prévus pour **x86_64 (Intel/AMD 64 bits)**. Ce ne sont pas
 des binaires ARM64/aarch64 : Raspberry Pi et certains PC ARM nécessitent un
@@ -29,25 +21,26 @@ un AppImage n'est pas forcément totalement autonome pour l'audio/vidéo.
 
 ## Installation
 
-Vérifier l'empreinte SHA-256 du fichier téléchargé :
+Pour vérifier le fichier, téléchargez aussi son fichier `.sha256` et remplacez `VERSION` par le numéro de version dans les commandes suivantes.
 
     sha256sum -c Kovelyx-Linux-x86_64-vVERSION.AppImage.sha256
 
-AppImage :
+Pour lancer l’AppImage, rendez-la exécutable.
 
     chmod +x Kovelyx-Linux-x86_64-vVERSION.AppImage
     ./Kovelyx-Linux-x86_64-vVERSION.AppImage
 
-Debian/Ubuntu :
+### Paquets de test DEB et RPM
+
+Si vous disposez du paquet correspondant, choisissez uniquement le format adapté à votre système.
+
+Sur Debian ou Ubuntu, utilisez la commande suivante.
 
     sudo apt install ./Kovelyx-Linux-amd64-vVERSION.deb
 
-Fedora :
+Sur Fedora, utilisez la commande suivante.
 
     sudo dnf install ./Kovelyx-Linux-x86_64-vVERSION.rpm
-
-Remplacer VERSION par le numéro réel de la Release. Ne pas installer DEB
-et RPM simultanément : choisir le format adapté au système.
 
 ## Compilation depuis les sources (Linux x86_64)
 
@@ -76,10 +69,7 @@ vérifié lié au commit. Le script
 attend désormais les quatre preuves du **même commit** : Windows, Linux,
 Android et Android TV, plus les contrôles fonctionnels.
 
-Une nouvelle Release doit donc contenir les quatre plateformes ou être
-bloquée. Les anciennes Releases ne sont pas modifiées par ce changement.
-Les paquets installés n'ont pas encore de mise à jour automatique Linux
-éprouvée ; consulter les Releases pour les remplacer.
+Consultez le [guide des publications](RELEASES.md) pour le choix des fichiers et la conservation des anciennes versions.
 
 ## Tests manuels avant version stable
 
