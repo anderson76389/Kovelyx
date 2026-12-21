@@ -127,6 +127,9 @@ open class MainActivity : AppCompatActivity() {
         P2pStreamingEngine.initialize(applicationContext)
         ExternalPlayerPlatform.initialize(applicationContext)
         SubtitleFileCache.initialize(applicationContext)
+        val publicCacheContext = applicationContext
+        com.kovelyx.cloud.catalogues.PublicTitlePages.storage.value =
+            com.kovelyx.maintenance.TitlePageFiles { publicCacheContext.cacheDir }
         com.kovelyx.app.core.cloud.CloudflareProfileMediaPlatform.initialize(applicationContext)
         ProfileStorage.initialize(applicationContext)
         AvatarStorage.initialize(applicationContext)

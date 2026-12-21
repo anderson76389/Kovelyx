@@ -1,5 +1,6 @@
 package com.kovelyx.tv.core.auth
 
+import com.kovelyx.maintenance.ui.checkProfilePage
 import com.kovelyx.maintenance.ui.SyncRows
 import com.kovelyx.maintenance.ui.mergeSyncRows
 import com.kovelyx.maintenance.ui.sendSyncBatches
@@ -368,12 +369,12 @@ internal object CloudflareTvAccountClient {
                     batchAccount = null
                     changed.clear()
                 }
+                check(page.has("nextOffset")) { "Fin de page Cloudflare indéterminée" }
+                val next = if (page.isNull("nextOffset")) null else page.getInt("nextOffset")
+                val cursorValue = if (page.isNull("nextCursor")) null else page.getString("nextCursor")
+                profileCursor = checkProfilePage(offset, rows.size, next, profileCursor, cursorValue)
                 all.addAll(rows)
-                val next = if (page.isNull("nextOffset")) -1 else page.getInt("nextOffset")
-                if (next == -1) return@withLock all
-                check(next == offset + 25 && rows.size == 25 && all.size <= 100000) { "Pagination Cloudflare invalide" }
-                profileCursor = page.optString("nextCursor", "")
-                check(profileCursor.isEmpty() || profileCursor.matches(Regex("[0-7]-(?:[0-9a-f]{2}){1,800}"))) { "Curseur de profil invalide" }
+                if (next == null) return@withLock all
                 offset = next
             }
             @Suppress("UNREACHABLE_CODE")
