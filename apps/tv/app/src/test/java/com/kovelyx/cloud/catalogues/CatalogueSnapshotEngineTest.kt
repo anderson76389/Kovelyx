@@ -311,6 +311,38 @@ class CatalogueSnapshotEngineTest {
         assertEquals(2, merged[0].jsonObject["folders"]!!.jsonArray[0].jsonObject["sources"]!!.jsonArray.size)
     }
 
+    @Test fun missingManifestAfterSyncDoesNotRecreateOrOverwriteRemoteData() = runBlocking {
+        val remote = Remote()
+        val pc = Device(remote, one)
+        assertTrue(pc.sync())
+        val saved = remote.head
+        val writes = remote.writes
+        remote.head = null
+        pc.edit(two)
+        assertFalse(pc.sync())
+        assertNull(remote.head)
+        assertEquals(writes, remote.writes)
+        assertEquals(two, pc.text)
+        remote.head = saved
+        assertTrue(pc.sync())
+        assertEquals(2, remote.head?.revision)
+    }
+
+    @Test fun validDigestDoesNotAllowNestedCredentialsFromCloud() = runBlocking {
+        val remote = Remote()
+        val pc = Device(remote, one)
+        assertTrue(pc.sync())
+        val bad = """[{"id":"one","folders":[{"id":"f","access_token":"private"}]}]"""
+        val bytes = bad.encodeToByteArray()
+        val hash = digest(bytes)
+        remote.pieces[hash] = splitCatalogue(bad).toMutableList()
+        remote.head = CatalogueHead(hash, 1, bytes.size, 2)
+        assertFailsWith<IllegalArgumentException> { pc.sync() }
+        assertEquals(one, pc.text)
+        assertEquals(0, pc.applies)
+        assertEquals(1, remote.writes)
+    }
+
     @Test fun oversizedOrCredentialPayloadNeverUploads() = runBlocking {
         for (payload in listOf("""[{"api_key":"private"}]""", """[{"id":"c","tmdbKey":"private"}]""",
             """[{"id":"c","trakt_client_id":"private"}]""", "[\"" + "x".repeat(CATALOGUE_MAX_BYTES) + "\"]")) {

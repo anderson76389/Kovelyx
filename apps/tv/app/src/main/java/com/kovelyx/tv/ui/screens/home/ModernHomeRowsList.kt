@@ -81,6 +81,7 @@ internal fun ModernHomeRowsList(
     activeRowKey: State<String?>,
     activeItemIndex: State<Int>,
     isFastScrolling: State<Boolean>,
+    isRapidHorizontalNav: State<Boolean>,
     onFastScrollingChanged: (Boolean) -> Unit,
     contentFocusRequester: FocusRequester,
     rowsViewportHeight: Dp,
@@ -155,12 +156,17 @@ internal fun ModernHomeRowsList(
     val density = LocalDensity.current
     val context = LocalContext.current
     val layoutDirection = LocalLayoutDirection.current
+    // Horizontal key repeat still moves real focus. Pause speculative work,
+    // but keep its border and the focused item's navigation callbacks live.
+    val deferArtwork = remember(isFastScrolling, isRapidHorizontalNav) {
+        derivedStateOf { isFastScrolling.value || isRapidHorizontalNav.value }
+    }
     val verticalPrefetchImageLoader = context.imageLoader
     val latestCarouselRowsForImagePrefetch = rememberUpdatedState(carouselRows)
 
     LaunchedEffect(
         verticalPrefetchImageLoader,
-        isFastScrolling,
+        deferArtwork,
         alwaysShowLandscapeClearlogo,
         isVerticalRowsScrollingState,
         verticalRowListState,
@@ -175,7 +181,7 @@ internal fun ModernHomeRowsList(
         // A scroll start cancels both the wait and any outstanding Coil request.
         // Observe the card itself so the first real poster replaces a placeholder.
         snapshotFlow {
-            if (isFastScrolling.value || verticalRowListState.isScrollInProgress || isVerticalRowsScrollingState.value) null
+            if (deferArtwork.value || verticalRowListState.isScrollInProgress || isVerticalRowsScrollingState.value) null
             else verticalRowListState.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { last ->
                 latestCarouselRowsForImagePrefetch.value.list.getOrNull(last + 1)
                     ?.items?.list?.firstOrNull()
@@ -269,6 +275,7 @@ internal fun ModernHomeRowsList(
     CompositionLocalProvider(
         LocalBringIntoViewSpec provides verticalRowBringIntoViewSpec,
         LocalFastScrollActive provides isFastScrolling,
+        LocalDeferArtwork provides deferArtwork,
         LocalVerticalRowsScrolling provides isVerticalRowsScrollingState
     ) {
         LazyColumn(

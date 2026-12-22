@@ -1074,6 +1074,7 @@ fun ModernHomeContent(
                 activeRowKey = activeRowKey,
                 activeItemIndex = activeItemIndex,
                 isFastScrolling = isFastScrolling,
+                isRapidHorizontalNav = isRapidHorizontalNav,
                 onFastScrollingChanged = onFastScrollingChangedLambda,
                 contentFocusRequester = contentFocusRequester,
                 rowsViewportHeight = rowsViewportHeight,
