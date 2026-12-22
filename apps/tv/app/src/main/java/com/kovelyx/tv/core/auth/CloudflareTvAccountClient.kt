@@ -382,6 +382,12 @@ internal object CloudflareTvAccountClient {
                 val next = if (page.isNull("nextOffset")) null else page.getInt("nextOffset")
                 val cursorValue = if (page.isNull("nextCursor")) null else page.getString("nextCursor")
                 profileCursor = checkProfilePage(offset, rows.size, next, profileCursor, cursorValue, partial)
+                if (snapshotKind != null) {
+                    val limit = com.kovelyx.cloud.catalogues.CATALOGUE_MAX_PARTS
+                    check(offset + rows.size <= limit && (next == null || next < limit)) {
+                        "Trop de blocs pour le catalogue distant"
+                    }
+                }
                 all.addAll(rows)
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 guard()

@@ -90,7 +90,17 @@ class CloudflareTvCatalogueSync @Inject constructor(
         fun current() = CloudflareTvAccountClient.account?.id == owner && profiles.activeProfileId.value == profileId &&
             profiles.profiles.value.firstOrNull { it.id == profileId }?.cloudProfileId == linkedUuid
         if (!current()) return false
-        val rows = (knownRows ?: CloudflareTvAccountClient.syncRows(linkedUuid)).map { json.parseToJsonElement(it.toString()).jsonObject }
+        // The account snapshot also contains history and playback positions.
+        // Only these two manifest rows need a second JSON representation.
+        val rows = (knownRows ?: CloudflareTvAccountClient.syncRows(linkedUuid)).asSequence()
+            .filter { row ->
+                row.optString("category") == "preferences" && when (row.optString("itemKey")) {
+                    "catalogue_collections", "catalogue_layout" -> true
+                    else -> false
+                }
+            }
+            .map { json.parseToJsonElement(it.toString()).jsonObject }
+            .toList()
         var ready = true
         for (kind in listOf("collections", "layout")) {
             var capturedLayout = LocalHomeCatalogSettingsState()

@@ -155,6 +155,7 @@ class CatalogueSnapshotEngine(
         current: suspend () -> String, apply: suspend (expected: String, next: String) -> Boolean, isCurrent: () -> Boolean,
     ): Boolean = mutex.withLock {
         require(kind in setOf("collections", "layout"))
+        require(head == null || head.revision > 0) { "Révision de catalogue invalide" }
         fun valid() = check(isCurrent()) { "Compte ou profil modifié pendant la synchronisation" }
         valid()
         val key = key(owner, localProfile, kind)
@@ -166,6 +167,9 @@ class CatalogueSnapshotEngine(
         val state = entry.state
         // A TV background poll may have captured its head before a foreground publish.
         if (head != null && head.revision < state.revision) return@withLock false
+        // Never recreate a remote catalogue from a stale or truncated profile
+        // page. A legitimate empty catalogue still has a manifest for [].
+        if (head == null && state.revision > 0) return@withLock false
         val changes = if (kind == "collections") CatalogueChanges(digest) else null
         val layout = if (kind == "layout") LayoutChanges(digest) else null
         val initialized = state.initialized || (head != null && state.pendingHash == head.sha256)
@@ -180,7 +184,20 @@ class CatalogueSnapshotEngine(
             return@withLock true
         }
 
-        suspend fun receive(remoteHead: CatalogueHead): String {
+        fun validate(value: JsonElement, depth: Int = 0) {
+            require(depth <= 64) { "Structure de catalogue trop profonde" }
+            when (value) {
+                is JsonObject -> value.forEach { (name, child) ->
+                    require(!name.matches(credentialKeyPattern)) {
+                        "Un identifiant privé ne peut pas être synchronisé dans un catalogue"
+                    }
+                    validate(child, depth + 1)
+                }
+                is JsonArray -> value.forEach { validate(it, depth + 1) }
+                else -> Unit
+            }
+        }
+        suspend fun receive(remoteHead: CatalogueHead): Pair<String, JsonElement> {
             require(remoteHead.sha256.matches(Regex("[a-f0-9]{64}")) && remoteHead.parts in 1..CATALOGUE_MAX_PARTS &&
                 remoteHead.utf8Bytes in 1..CATALOGUE_MAX_BYTES)
             val parts = remote.readChunks(profileUuid, kind, remoteHead.sha256).sortedBy { it.index }
@@ -188,14 +205,17 @@ class CatalogueSnapshotEngine(
             val text = parts.joinToString("") { it.text }
             val bytes = text.encodeToByteArray()
             require(bytes.size == remoteHead.utf8Bytes && digest(bytes) == remoteHead.sha256) { "Catalogue incomplet ; données locales conservées" }
-            // All consumers parse before applying or publishing.
-            return text
+            // The digest protects the bytes, not the contents. Check even a
+            // previously published document before merging it into local data.
+            val document = Json.parseToJsonElement(text)
+            validate(document)
+            return text to document
         }
 
         val concurrent = (changes != null || state.layoutBase != null) && state.initialized && state.dirty && head != null &&
             head.sha256 != state.remoteHash && head.sha256 != state.pendingHash
         if (head != null && (!initialized || !state.dirty || concurrent)) {
-            val received = receive(head)
+            val (received, document) = receive(head)
             valid()
             if (store.load(key) != entry.raw || current() != local) return@withLock false
             valid()
@@ -206,8 +226,8 @@ class CatalogueSnapshotEngine(
                 else -> received
             }
             require(merged.encodeToByteArray().size <= CATALOGUE_MAX_BYTES) { "Ensemble des catalogues supérieur à 4 Mo ; données locales conservées" }
-            val mergedJson = Json.parseToJsonElement(merged)
-            val pending = merged != received && mergedJson != Json.parseToJsonElement(received)
+            val mergedJson = if (merged == received) document else Json.parseToJsonElement(merged)
+            val pending = merged != received && mergedJson != document
             val needsApply = merged != local && mergedJson != Json.parseToJsonElement(local)
             valid()
             if (needsApply && !apply(local, merged)) return@withLock false
@@ -223,7 +243,7 @@ class CatalogueSnapshotEngine(
 
         var publication = local
         if (kind == "layout" && head != null && state.dirty) {
-            val previous = receive(head)
+            val previous = receive(head).first
             valid()
             if (store.load(key) != entry.raw || current() != local) return@withLock false
             valid()
@@ -231,19 +251,6 @@ class CatalogueSnapshotEngine(
         }
         val bytes = publication.encodeToByteArray()
         require(bytes.size in 1..CATALOGUE_MAX_BYTES) { "Catalogue supérieur à 4 Mo ; synchronisation différée pour limiter le cloud." }
-        fun validate(value: JsonElement, depth: Int = 0) {
-            require(depth <= 64) { "Structure de catalogue trop profonde" }
-            when (value) {
-                is JsonObject -> value.forEach { (name, child) ->
-                    require(!name.matches(credentialKeyPattern)) {
-                        "Un identifiant privé ne peut pas être synchronisé dans un catalogue"
-                    }
-                    validate(child, depth + 1)
-                }
-                is JsonArray -> value.forEach { validate(it, depth + 1) }
-                else -> Unit
-            }
-        }
         validate(Json.parseToJsonElement(publication))
         val hash = digest(bytes)
         val base = changes?.checkpoint(local)
@@ -279,7 +286,11 @@ class CatalogueSnapshotEngine(
             if (save(key, latest, latest.state.copy(profileUuid = profileUuid, initialized = true,
                 remoteHash = hash, pendingHash = null, dirty = !unchanged,
                 collectionBase = base, layoutBase = layoutBase, revision = publishedRevision,
-                localHash = if (unchanged) digest(local.encodeToByteArray()) else latest.state.localHash))) return@withLock unchanged
+                localHash = when {
+                    !unchanged -> latest.state.localHash
+                    publication == local -> hash
+                    else -> digest(local.encodeToByteArray())
+                }))) return@withLock unchanged
         }
         @Suppress("UNREACHABLE_CODE")
         false

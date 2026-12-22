@@ -425,6 +425,12 @@ object CloudflareAccountClient {
                 checkNotNull(rawOffset.jsonPrimitive.intOrNull) { "Décalage Cloudflare invalide" }
             val cursorValue = page["nextCursor"]?.jsonPrimitive?.contentOrNull
             profileCursor = checkProfilePage(offset, rows.size, next, profileCursor, cursorValue, partial)
+            if (snapshotKind != null) {
+                val limit = com.kovelyx.cloud.catalogues.CATALOGUE_MAX_PARTS
+                check(offset + rows.size <= limit && (next == null || next < limit)) {
+                    "Trop de blocs pour le catalogue distant"
+                }
+            }
             all.addAll(rows)
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             guard()

@@ -148,6 +148,7 @@ internal val LocalVerticalRowsScrolling = compositionLocalOf<State<Boolean>> { m
  * home row keeps its normal focus visuals.
  */
 internal val LocalFastScrollActive = compositionLocalOf<State<Boolean>> { mutableStateOf(false) }
+internal val LocalDeferArtwork = compositionLocalOf<State<Boolean>> { mutableStateOf(false) }
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -259,6 +260,7 @@ private fun ModernCatalogRowItem(
     var focusEventId by remember { mutableIntStateOf(0) }
     var isCardFocused by remember { mutableStateOf(false) }
     val latestOnFocused by rememberUpdatedState(onFocused)
+    val deferArtwork = LocalDeferArtwork.current
     val latestOnItemFocus by rememberUpdatedState(onItemFocus)
     val latestOnPreloadAdjacentItem by rememberUpdatedState(onPreloadAdjacentItem)
     val latestOnCatalogSelectionFocused by rememberUpdatedState(onCatalogSelectionFocused)
@@ -271,6 +273,9 @@ private fun ModernCatalogRowItem(
 
             val targetEventId = focusEventId
             delay(MODERN_HORIZONTAL_FOCUS_DEBOUNCE_MS)
+            // A repeat may be slower than the debounce on small TV boxes.
+            // Focus loss cancels this effect, so only the final item resumes.
+            if (deferArtwork.value) snapshotFlow { deferArtwork.value }.first { !it }
             if (!isCardFocused || focusEventId != targetEventId) {
                 return@LaunchedEffect
             }
@@ -627,7 +632,7 @@ internal fun ModernRowSection(
         val imageLoader = context.imageLoader
 
         val rowItemCount = row.items.list.size
-        val fastNavigation = LocalFastScrollActive.current
+        val fastNavigation = LocalDeferArtwork.current
         LaunchedEffect(
             fastNavigation,
             row.key,
@@ -1086,11 +1091,23 @@ private fun ModernCarouselCard(
     // entire grid to fast-scroll transitions or decoding off-focus glows.
     val fastScroll = LocalFastScrollActive.current
     val isFastScrolling = isFocused && fastScroll.value
+    val deferArtwork = LocalDeferArtwork.current
+    // A folder may be focused for just one frame before the row detects
+    // repeat. Do not start an animated decoder or glow for that frame.
+    val showEffects = if (isFocused && payload != null && (payload.focusGlowEnabled || payload.focusGifEnabled)) {
+        var effectsReady by remember(item.key) { mutableStateOf(false) }
+        LaunchedEffect(item.key, deferArtwork) {
+            delay(MODERN_HORIZONTAL_FOCUS_DEBOUNCE_MS)
+            if (deferArtwork.value) snapshotFlow { deferArtwork.value }.first { !it }
+            effectsReady = true
+        }
+        effectsReady && !deferArtwork.value
+    } else false
     // GIF overlay: shown on top of the base image only when focused and loaded
     val focusGifUrl = when {
         payload == null -> null
         !payload.focusGifEnabled -> null
-        isFocused && !isFastScrolling -> payload.focusGifUrl
+        showEffects -> payload.focusGifUrl
         else -> null
     }
     val imageContentScale = when (item.payload) {
@@ -1113,11 +1130,17 @@ private fun ModernCarouselCard(
 
     val revalidationKey = com.kovelyx.tv.core.image.rememberImageRevalidationKey(imageUrl)
     var customPosterLoadFailed by remember(imageUrl) { mutableStateOf(false) }
+    // Choose once per new request. Ending a burst must not rebuild requests
+    // for the whole viewport or restart a decode already in progress.
+    val verticalMotion = LocalVerticalRowsScrolling.current
+    fun allowFade() = androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation {
+        !deferArtwork.value && !verticalMotion.value
+    }
     val imageModel = remember(context, imageUrl, requestWidthPx, requestHeightPx, revalidationKey) {
         imageUrl?.let {
             val builder = ImageRequest.Builder(context)
                 .data(it)
-                .crossfade(true)
+                .crossfade(allowFade())
                 .memoryCacheKey(posterMemoryKey(it, requestWidthPx, requestHeightPx, revalidationKey))
                 .size(width = requestWidthPx, height = requestHeightPx)
             if (revalidationKey > 0) {
@@ -1150,7 +1173,7 @@ private fun ModernCarouselCard(
         effectiveLogoUrl?.let {
             ImageRequest.Builder(context)
                 .data(it)
-                .crossfade(true)
+                .crossfade(allowFade())
                 .memoryCacheKey("${it}_${maxLogoWidthPx}x${logoHeightPx}")
                 .size(width = maxLogoWidthPx, height = logoHeightPx)
                 .build()
@@ -1200,7 +1223,7 @@ private fun ModernCarouselCard(
         is ModernPayload.CollectionFolder -> rememberArtworkBackedCardGlow(
             imageUrl = imageUrl,
             fallbackSeed = "${item.title}:${payload.collectionTitle}",
-            enabled = payload.focusGlowEnabled && isFocused && !isFastScrolling
+            enabled = payload.focusGlowEnabled && showEffects
         )
         else -> noFocusGlow
     }

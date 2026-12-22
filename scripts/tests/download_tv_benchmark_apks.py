@@ -13,14 +13,35 @@ def api(path):
     return json.loads(subprocess.check_output(['gh', 'api', f'repos/{REPO}/{path}'], text=True))
 
 
+def baseline_run(base_sha, branch):
+    # Documentation-only merges have no APK. Never skip a source change,
+    # even if a more recent, unrelated build happens to be available.
+    history = subprocess.check_output(
+        ['git', 'rev-list', '--first-parent', '--max-count=12', base_sha], text=True
+    ).splitlines()
+    for sha in history:
+        if sha != base_sha:
+            paths = subprocess.check_output(
+                ['git', 'diff', '--no-renames', '--name-only', '-z', sha, base_sha]
+            ).split(b'\0')
+            if any(path and path not in (b'.gitignore', b'README.md') and
+                   not (path.startswith(b'docs/') and path.endswith(b'.md')) for path in paths):
+                break
+        runs = api(f'actions/workflows/build.yml/runs?head_sha={sha}&event=push&status=success')['workflow_runs']
+        for run in runs:
+            if run['head_branch'] == branch and run['head_sha'] == sha:
+                print(f'Base {base_sha}, verified build {sha}', flush=True)
+                return run
+    raise RuntimeError('No successful build with identical application sources for the base')
+
+
 def main():
     event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
     pr = event['pull_request']
     assert pr['head']['repo']['full_name'] == REPO
     expected = pr['head']['sha']
     base_sha = pr['base']['sha']
-    base_runs = api(f'actions/workflows/build.yml/runs?head_sha={base_sha}&event=push&status=success')['workflow_runs']
-    baseline = next(r for r in base_runs if r['head_branch'] == pr['base']['ref'] and r['head_sha'] == base_sha)
+    baseline = baseline_run(base_sha, pr['base']['ref'])
     proofs = {}
     for label in ('baseline', 'candidate'):
         ready = None
