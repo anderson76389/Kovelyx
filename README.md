@@ -8,7 +8,7 @@
 
 [**Télécharger la dernière version**](https://github.com/anderson76389/Kovelyx/releases/latest) · [Guide d’installation](docs/RELEASES.md) · [Toutes les versions](https://github.com/anderson76389/Kovelyx/releases)
 
-<img src="docs/images/interface-pc.jpg" width="820" alt="Écran de connexion de Kovelyx en français sur Linux">
+<img src="docs/images/interface-pc.jpg" width="820" alt="Accueil de Kovelyx sur PC avec Interstellar à la une et deux rangées de films et de séries dans un catalogue de démonstration">
 
 </div>
 
