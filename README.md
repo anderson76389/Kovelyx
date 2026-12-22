@@ -17,13 +17,17 @@ Commence un épisode sur ton PC et reprends-le sur ta TV avec le même compte et
 <details>
 <summary><strong>Installer Kovelyx et retrouver tes profils</strong></summary>
 
-- Sur le [site officiel](https://anderson76389.github.io/Kovelyx/#plateformes), choisis ton appareil. Les versions pour téléphone Android et Android TV ont chacune leur propre fichier APK.
+Choisis le téléchargement qui correspond à ton appareil.
+
+[Windows](https://anderson76389.github.io/Kovelyx/?plateforme=desktop#plateformes) · [Linux](https://anderson76389.github.io/Kovelyx/?plateforme=linux#plateformes) · [Android mobile](https://anderson76389.github.io/Kovelyx/?plateforme=android#plateformes) · [Android TV](https://anderson76389.github.io/Kovelyx/?plateforme=tv#plateformes)
+
+- Sur Android, choisis l’APK pour téléphone et tablette ou celui pour la TV selon ton appareil.
 - Pour mettre à jour l’application, installe la nouvelle version sans désinstaller l’ancienne. Pense à sauvegarder tes données avant un changement important.
 - Modifie le nom, la photo ou le fond de ton profil sur mobile ou sur ordinateur. La TV récupère les changements. Les téléchargements restent sur l’appareil qui les a enregistrés.
 
 Kovelyx ne fournit aucun flux vidéo ni catalogue de contenus protégés. Les titres disponibles dépendent des sources que tu configures et de tes droits d’accès.
 
-[Compte et synchronisation](docs/COMPTE_UNIQUE.md) · [Signaler un problème](https://github.com/anderson76389/Kovelyx/issues)
+[Illustration des quatre plateformes](assets/brand/kovelyx-platforms.svg) · [Compte et synchronisation](docs/COMPTE_UNIQUE.md) · [Signaler un problème](https://github.com/anderson76389/Kovelyx/issues)
 
 </details>
 
