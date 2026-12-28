@@ -527,6 +527,20 @@ bool unifiedMemoryGpu() {
     return unified;
 }
 
+// About 8 GB of RAM or less, at most four hardware threads, or no usable D3D11 hardware
+// device. Keep the RAM/thread limits in step with DesktopPerformance.kt.
+bool lowPowerPc() {
+    static const bool low = []() {
+        MEMORYSTATUSEX memory = {};
+        memory.dwLength = sizeof(memory);
+        if (GlobalMemoryStatusEx(&memory) && memory.ullTotalPhys <= 9ULL * 1024 * 1024 * 1024) return true;
+        if (std::thread::hardware_concurrency() <= 4) return true;
+        ComPtr<ID3D11Device> device;
+        return FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &device, nullptr, nullptr));
+    }();
+    return low;
+}
+
 std::string nvidiaRtxAdapter() {
     HMODULE dxgi = LoadLibraryExW(L"dxgi.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!dxgi) return {};
@@ -1796,7 +1810,8 @@ private:
         const bool rtxRequested = nvidiaRtxSuperResolutionEnabled;
         const std::string rtxAdapter = rtxRequested ? nvidiaRtxAdapter() : std::string();
         nvidiaRtxSuperResolutionEnabled = rtxRequested && !rtxAdapter.empty();
-        bool fastProfile = !nvidiaRtxSuperResolutionEnabled && unifiedMemoryGpu();
+        const bool lowPower = !nvidiaRtxSuperResolutionEnabled && lowPowerPc();
+        const bool fastProfile = !nvidiaRtxSuperResolutionEnabled && (lowPower || unifiedMemoryGpu());
         {
             std::lock_guard<std::mutex> lock(mpvMutex);
             mpv = api.create();
@@ -1849,7 +1864,7 @@ private:
                 setMpvOptionStringLocked("scale", "spline36");
                 setMpvOptionStringLocked("cscale", "spline36");
             }
-            setMpvOptionStringLocked("demuxer-max-bytes", "150MiB");
+            setMpvOptionStringLocked("demuxer-max-bytes", lowPower ? "96MiB" : "150MiB");
             // Keep the full forward buffer for slow networks. Only shrink
             // history, which mpv can refill on a longer backward seek.
             setMpvOptionStringLocked("demuxer-max-back-bytes", "16MiB");
@@ -1860,7 +1875,9 @@ private:
             );
             // Pace presentation against the actual display instead of the audio clock.
             // mpv falls back to audio timing for unsupported/variable frame-rate streams.
-            setMpvOptionStringLocked("video-sync", "display-resample");
+            // On a modest PC, display-resample presents at every refresh and drops frames when
+            // the GPU misses one. Audio timing only presents the frames the video contains.
+            setMpvOptionStringLocked("video-sync", lowPower ? "audio" : "display-resample");
             setMpvOptionStringLocked("interpolation", "no");
             setMpvOptionStringLocked("hr-seek", "no");
             std::string shaderCacheDirectory = mpvShaderCacheDirectory();
