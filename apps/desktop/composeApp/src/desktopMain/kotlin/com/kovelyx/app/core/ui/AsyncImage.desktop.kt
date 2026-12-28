@@ -39,19 +39,27 @@ import kotlin.math.roundToInt
 import com.kovelyx.app.core.storage.DesktopStorage
 import java.net.URI
 import java.nio.file.Path
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val MinCustomDownscaleRatio = 1.08f
-private const val MaxDesktopSourceSizePx = 1536
 private const val MaxScaledBitmapPixels = 1_250_000L
 
 private val IsWindowsDesktop: Boolean =
     System.getProperty("os.name")
         ?.startsWith("Windows", ignoreCase = true)
         ?: false
+
+// Resizing a poster takes 10 ms or more, too long for the UI thread. Two workers leave the
+// other cores to rendering and playback.
+private val posterScalingScope =
+    CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(2))
 
 @Composable
 internal actual fun KovelyxAsyncImage(
@@ -119,10 +127,11 @@ internal actual fun KovelyxAsyncImage(
         if (IsWindowsDesktop) desktopImageScaling else KovelyxDesktopImageScaling.Disabled
     }
     val requestModel = remember(context, model, effectiveDesktopImageScaling) {
+        val source = if (DesktopPerformance.lowPower && model is String) lowPowerBackdropUrl(model) else model
         if (effectiveDesktopImageScaling == KovelyxDesktopImageScaling.Disabled) {
-            model
+            source
         } else {
-            model.withDesktopHighQualitySize(context)
+            source.withDesktopHighQualitySize(context)
         }
     }
     val transform: (AsyncImagePainter.State) -> AsyncImagePainter.State = remember(
@@ -188,12 +197,12 @@ private fun Any?.withDesktopHighQualitySize(context: PlatformContext): Any? {
 
     return if (this is ImageRequest) {
         newBuilder()
-            .size(MaxDesktopSourceSizePx)
+            .size(DesktopPerformance.imageSourceSizePx)
             .build()
     } else {
         ImageRequest.Builder(context)
             .data(this)
-            .size(MaxDesktopSourceSizePx)
+            .size(DesktopPerformance.imageSourceSizePx)
             .build()
     }
 }
@@ -207,11 +216,18 @@ private fun Image.toScaledBitmapPainter(desktopImageScaling: KovelyxDesktopImage
         ?.let { imageBitmap -> ScaledBitmapPainter(imageBitmap) }
 }
 
-private class ScaledBitmapPainter(
+internal class ScaledBitmapPainter(
     private val image: ImageBitmap,
+    private val scope: CoroutineScope = posterScalingScope,
+    private val publishOn: CoroutineContext = Dispatchers.Main,
 ) : Painter() {
-    private var cachedSize: IntSize? = null
-    private var cachedBitmap: ImageBitmap? = null
+    private class Scaled(val size: IntSize, val bitmap: ImageBitmap)
+
+    // Read while drawing, so publishing a new size redraws the image by itself.
+    private var scaled by mutableStateOf<Scaled?>(null)
+    // Only touched from the UI thread.
+    private var pendingSize: IntSize? = null
+    private var failedSize: IntSize? = null
     private var alpha: Float = DefaultAlpha
     private var colorFilter: ColorFilter? = null
 
@@ -234,17 +250,23 @@ private class ScaledBitmapPainter(
             return
         }
 
-        val bitmap = scaledBitmap(cacheSize)
+        val current = scaled
+        if (current?.size != cacheSize) requestScaledBitmap(cacheSize)
+        if (current == null) {
+            // Until the resized copy is ready, let the GPU reduce the source with mipmaps.
+            drawSource(drawSize, FilterQuality.Medium)
+            return
+        }
 
         drawImage(
-            image = bitmap,
+            image = current.bitmap,
             srcOffset = IntOffset.Zero,
-            srcSize = cacheSize,
+            srcSize = current.size,
             dstOffset = IntOffset.Zero,
             dstSize = drawSize,
             alpha = alpha,
             colorFilter = colorFilter,
-            filterQuality = if (cacheSize == drawSize) FilterQuality.None else FilterQuality.Medium,
+            filterQuality = if (current.size == drawSize) FilterQuality.None else FilterQuality.Medium,
         )
     }
 
@@ -258,17 +280,20 @@ private class ScaledBitmapPainter(
         return true
     }
 
-    private fun scaledBitmap(size: IntSize): ImageBitmap {
-        cachedBitmap?.let { bitmap ->
-            if (cachedSize == size) return bitmap
-        }
-        return image.scale(size.width, size.height).also { bitmap ->
-            cachedSize = size
-            cachedBitmap = bitmap
+    /** One resize at a time: during a size animation, only the latest size is requested next. */
+    private fun requestScaledBitmap(size: IntSize) {
+        if (pendingSize != null || failedSize == size) return
+        pendingSize = size
+        scope.launch {
+            val result = runCatching { image.scale(size.width, size.height) }.getOrNull()
+            withContext(publishOn) {
+                pendingSize = null
+                if (result != null) scaled = Scaled(size, result) else failedSize = size
+            }
         }
     }
 
-    private fun DrawScope.drawSource(drawSize: IntSize) {
+    private fun DrawScope.drawSource(drawSize: IntSize, quality: FilterQuality = FilterQuality.High) {
         drawImage(
             image = image,
             srcOffset = IntOffset.Zero,
@@ -277,7 +302,7 @@ private class ScaledBitmapPainter(
             dstSize = drawSize,
             alpha = alpha,
             colorFilter = colorFilter,
-            filterQuality = FilterQuality.High,
+            filterQuality = quality,
         )
     }
 

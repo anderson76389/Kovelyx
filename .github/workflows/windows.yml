@@ -396,6 +396,17 @@ jobs:
           if ($baselineExe.Count -ne 1 -or $candidateExe.Count -ne 1) { throw 'Ambiguïté des vrais exécutables Windows.' }
           & ./scripts/tests/windows-memory-compare.ps1 -BaselineRoot $baselineExe[0].Directory.FullName -CandidateRoot $candidateExe[0].Directory.FullName
           "Version baseline : $tag / candidat : $env:KOVELYX_BUILD_VERSION" >> $env:GITHUB_STEP_SUMMARY
+          # Même vidéo et même harnais que le candidat : le coût processeur du lecteur devient comparable.
+          $work = Join-Path $env:RUNNER_TEMP 'kovelyx-native-playback'
+          $java = Join-Path $env:JAVA_HOME 'bin/java.exe'
+          $cost = @(& $java '--add-opens=java.desktop/java.awt=ALL-UNNAMED' '--add-opens=java.desktop/sun.awt.windows=ALL-UNNAMED' '-cp' "$work;$(Join-Path $baselineExe[0].Directory.FullName 'app/*')" WindowsNativePlaybackSmoke ([Uri](Join-Path $work 'video.mp4')).AbsoluteUri (Join-Path $work 'baseline.png') 2>&1 |
+            ForEach-Object { "$_" } | Where-Object { $_ -like 'PLAYER_COST*' })
+          $global:LASTEXITCODE = 0
+          $candidateCost = @(Get-Content (Join-Path $work 'playback.log') | Where-Object { $_ -like 'PLAYER_COST*' })
+          Write-Host "Lecteur, version précédente : $cost"
+          Write-Host "Lecteur, candidat : $candidateCost"
+          "Lecteur, version précédente : $cost" >> $env:GITHUB_STEP_SUMMARY
+          "Lecteur, candidat : $candidateCost" >> $env:GITHUB_STEP_SUMMARY
 
       - name: Archiver les mesures Windows de mémoire
         if: always()

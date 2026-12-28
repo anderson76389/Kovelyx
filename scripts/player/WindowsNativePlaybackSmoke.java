@@ -11,6 +11,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Exercises the bridge and DLLs from the shipped application, without provider credentials. */
 public final class WindowsNativePlaybackSmoke {
+    private static long cpuMillis() {
+        return ProcessHandle.current().info().totalCpuDuration().map(java.time.Duration::toMillis).orElse(-1L);
+    }
+
     public static void main(String[] args) throws Exception {
         Frame frame = new Frame("Kovelyx native playback verification");
         Canvas canvas = new Canvas();
@@ -64,6 +68,9 @@ public final class WindowsNativePlaybackSmoke {
             }
             Method updateControls = type.getMethod("updateControls", long.class, String.class);
             Method positionMs = type.getMethod("positionMs", long.class);
+            Method playbackStats = type.getMethod("windowsPlaybackStats", long.class);
+            long cpuStart = cpuMillis();
+            long wallStart = System.nanoTime();
             for (boolean visible : new boolean[]{true, false}) {
                 updateControls.invoke(bridge, handle, "{\"controlsVisible\":" + visible + "}");
                 long start = ((Number) positionMs.invoke(bridge, handle)).longValue();
@@ -85,6 +92,9 @@ public final class WindowsNativePlaybackSmoke {
                 if (previous - start < 2500) throw new AssertionError("Insufficient 1080p progression");
                 System.out.println("1080p: controlsVisible=" + visible + ", advanced " + (previous - start) + " ms");
             }
+            // Comparable between two builds on the same runner; not a physical-device benchmark.
+            System.out.println("PLAYER_COST cpuMs=" + (cpuMillis() - cpuStart) + " wallMs="
+                + (System.nanoTime() - wallStart) / 1_000_000L + " stats=" + playbackStats.invoke(bridge, handle));
             ImageIO.write(new Robot().createScreenCapture(frame.getBounds()), "png", new File(args[1]));
             System.out.println("PASS: native MP4 playback, position=" + position + ", duration=" + duration);
             type.getMethod("dispose", long.class).invoke(bridge, handle);

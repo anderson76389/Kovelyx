@@ -1262,6 +1262,9 @@ compose.desktop {
         // initial commitment as a fraction of all installed system RAM.
         if (isWindowsHost) jvmArgs += listOf(
             "-Xms16m",
+            // A poster often exceeds half of the 1 MiB regions chosen on an 8 GB PC, which
+            // G1 then handles as a costly "humongous" object. 4 MiB regions avoid most of them.
+            "-XX:G1HeapRegionSize=4m",
             "-XX:MinHeapFreeRatio=20",
             "-XX:MaxHeapFreeRatio=40",
         )
