@@ -215,13 +215,14 @@ internal fun AppLoadingContent(
             contentDescription = stringResource(Res.string.app_brand_name),
             modifier = Modifier
                 .align(Alignment.Center)
-                .fillMaxWidth(0.48f)
-                .height(44.dp),
+                .fillMaxWidth(0.68f)
+                .height(64.dp),
+            animated = true,
         )
         KovelyxLoadingIndicator(
             modifier = Modifier
                 .align(Alignment.Center)
-                .offset(y = 72.dp),
+                .offset(y = 84.dp),
         )
     }
 }

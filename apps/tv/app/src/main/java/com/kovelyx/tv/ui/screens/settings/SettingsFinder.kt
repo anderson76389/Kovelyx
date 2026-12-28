@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.kovelyx.tv.R
 
 internal fun matchesSetting(text: String, query: String): Boolean {
@@ -52,15 +53,15 @@ private fun SettingsCategory.topics() = when (this) {
 internal fun SettingsFinderButton(open: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Row(
-        Modifier.padding(bottom = 6.dp)
+        Modifier.padding(bottom = 10.dp).fillMaxWidth().heightIn(min = 52.dp)
             .background(if (focused) Color.White else Color(0xFF29243F), RoundedCornerShape(24.dp))
             .onFocusChanged { focused = it.isFocused }.clickable(onClick = open)
-            .padding(horizontal = 16.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = 22.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         val ink = if (focused) Color(0xFF201538) else Color.White
-        Icon(Icons.Default.Search, null, Modifier.size(19.dp), tint = ink)
-        Text(stringResource(R.string.settings_search_toggle), color = ink, fontSize = 15.sp)
+        Icon(Icons.Default.Search, null, Modifier.size(24.dp), tint = ink)
+        Text(stringResource(R.string.settings_search_toggle), color = ink, fontSize = 18.sp)
     }
 }
 
@@ -72,8 +73,8 @@ internal fun SettingsFinder(
 ) {
     var query by remember { mutableStateOf("") }
     val field = remember { FocusRequester() }
-    Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.widthIn(max = 540.dp).fillMaxHeight(.85f)
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(.8f).fillMaxHeight(.85f)
             .background(Color(0xFF171426), RoundedCornerShape(22.dp)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedTextField(

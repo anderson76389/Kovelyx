@@ -4,6 +4,7 @@ import com.kovelyx.maintenance.ui.RefreshProfileMedia
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -182,7 +183,7 @@ fun ProfileSelectionScreen(
                 Spacer(modifier = Modifier.height(if (isTabletLayout) 0.dp else 60.dp))
 
                 MemberBrandWordmark(
-                    height = if (isTabletLayout) 42.dp else 34.dp,
+                    height = if (isTabletLayout) 56.dp else 42.dp,
                     modifier = Modifier.graphicsLayer {
                         alpha = titleAlpha.value
                         translationY = titleOffset.value
@@ -395,7 +396,11 @@ private fun ProfileAvatarCard(
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val pressScale = if (isPressed) 0.95f else 1f
+    val selectionScale = animateFloatAsState(
+        targetValue = if (isPressed) 1.08f else 1f,
+        animationSpec = tween(180, easing = FastOutSlowInEasing),
+        label = "profileSelectionScale",
+    )
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -403,8 +408,8 @@ private fun ProfileAvatarCard(
             .width(150.dp)
             .graphicsLayer {
                 alpha = animAlpha.value
-                scaleX = animScale.value * pressScale
-                scaleY = animScale.value * pressScale
+                scaleX = animScale.value * selectionScale.value
+                scaleY = animScale.value * selectionScale.value
                 translationY = animOffset.value
             }
             .clip(RoundedCornerShape(20.dp))

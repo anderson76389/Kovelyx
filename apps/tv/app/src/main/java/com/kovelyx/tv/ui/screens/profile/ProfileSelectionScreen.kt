@@ -142,7 +142,7 @@ import kotlinx.coroutines.delay
 private object ProfileSelectionSpacing {
     val ScreenPaddingHorizontal = KovelyxTheme.spacing.huge
     val ScreenPaddingVertical = KovelyxTheme.spacing.xxxl
-    val LogoHeight = 44.dp
+    val LogoHeight = 56.dp
     val LogoToHeading = 28.dp
     val HeadingToSubheading = KovelyxTheme.spacing.md
     val GridItemGap = 28.dp
@@ -1173,7 +1173,7 @@ private fun ProfileCard(
             createFocusRingStyle(ThemeColors.getColorPalette(it))
         }
     }
-    val itemScale = 1f + (0.04f * focusProgress)
+    val itemScale = 1f + (0.10f * focusProgress)
     val avatarSize = androidx.compose.ui.unit.lerp(
         if (compact) ProfileSelectionSpacing.CompactAvatarSize else 96.dp,
         if (compact) ProfileSelectionSpacing.CompactFocusedAvatarSize else 102.dp,
@@ -1361,7 +1361,7 @@ private fun AddProfileCard(
         animationSpec = tween(durationMillis = 210, easing = ProfileCardFocusEasing),
         label = "addFocusProgress"
     )
-    val itemScale = 1f + (0.04f * focusProgress)
+    val itemScale = 1f + (0.10f * focusProgress)
     val outerAvatarSize = androidx.compose.ui.unit.lerp(
         if (compact) ProfileSelectionSpacing.CompactOuterAvatarSize else 114.dp,
         if (compact) ProfileSelectionSpacing.CompactFocusedOuterAvatarSize else 122.dp,

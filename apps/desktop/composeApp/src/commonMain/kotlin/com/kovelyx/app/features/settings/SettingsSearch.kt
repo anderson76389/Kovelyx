@@ -2,18 +2,12 @@ package com.kovelyx.app.features.settings
 
 import com.kovelyx.maintenance.ui.foldSettingText
 import com.kovelyx.maintenance.ui.settingAliases
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Sync
@@ -44,12 +38,10 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.kovelyx.app.core.ui.KovelyxTokens
 import com.kovelyx.app.core.ui.nuvio
 import com.kovelyx.app.isDesktop
 import com.kovelyx.app.isIos
@@ -1167,34 +1159,14 @@ internal fun LazyListScope.settingsSearchRootContent(
     query: String,
     entries: @Composable () -> List<SettingsSearchEntry>,
     isTablet: Boolean,
-    showSearchField: Boolean,
-    onSearchTab: (Boolean) -> Unit,
-    animateSearchField: Boolean,
     onQueryChange: (String) -> Unit,
     onTargetClick: (SettingsSearchTarget) -> Unit,
 ) {
-    val searching = showSearchField || query.isNotBlank()
-    item(key = "settings-search-toggle") {
-        FilterChip(
-            selected = searching,
-            onClick = { onSearchTab(!searching) },
-            label = { Text(stringResource(Res.string.settings_search_toggle)) },
-            leadingIcon = {
-                Icon(if (searching) Icons.Rounded.Close else Icons.Rounded.Search, contentDescription = null)
-            },
-            modifier = Modifier.heightIn(min = 48.dp),
-            shape = RoundedCornerShape(24.dp),
+    item(key = "settings-search-field") {
+        SettingsSearchField(
+            query = query,
+            onQueryChange = onQueryChange,
         )
-    }
-    if (searching) {
-        item(key = "settings-search-field") {
-            SettingsSearchRevealItem(animate = animateSearchField) {
-                SettingsSearchField(
-                    query = query,
-                    onQueryChange = onQueryChange,
-                )
-            }
-        }
     }
 
     if (query.isBlank()) return
@@ -1231,37 +1203,6 @@ internal fun LazyListScope.settingsSearchRootContent(
 }
 
 @Composable
-private fun SettingsSearchRevealItem(
-    animate: Boolean,
-    content: @Composable () -> Unit,
-) {
-    if (!animate) {
-        content()
-        return
-    }
-
-    val visibleState = remember {
-        MutableTransitionState(false).apply {
-            targetState = true
-        }
-    }
-    AnimatedVisibility(
-        visibleState = visibleState,
-        enter = expandVertically(
-            animationSpec = tween(durationMillis = KovelyxTokens.Motion.normalMillis),
-            expandFrom = Alignment.Top,
-        ) + fadeIn(
-            animationSpec = tween(durationMillis = KovelyxTokens.Motion.fastMillis),
-        ) + slideInVertically(
-            animationSpec = tween(durationMillis = KovelyxTokens.Motion.normalMillis),
-            initialOffsetY = { -it / 4 },
-        ),
-    ) {
-        content()
-    }
-}
-
-@Composable
 private fun SettingsSearchField(
     query: String,
     onQueryChange: (String) -> Unit,
@@ -1270,13 +1211,14 @@ private fun SettingsSearchField(
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp),
         singleLine = true,
-        shape = tokens.shapes.compactCard,
+        shape = RoundedCornerShape(24.dp),
         leadingIcon = {
             Icon(
                 imageVector = Icons.Rounded.Search,
                 contentDescription = null,
+                modifier = Modifier.size(28.dp),
                 tint = tokens.colors.textMuted,
             )
         },
@@ -1297,10 +1239,10 @@ private fun SettingsSearchField(
             Text(
                 text = stringResource(Res.string.settings_search_placeholder),
                 color = tokens.colors.textMuted,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleMedium,
             )
         },
-        textStyle = MaterialTheme.typography.bodyLarge.copy(color = tokens.colors.textPrimary),
+        textStyle = MaterialTheme.typography.titleMedium.copy(color = tokens.colors.textPrimary),
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = tokens.colors.borderFocus,
             unfocusedBorderColor = tokens.colors.borderDefault,
