@@ -96,14 +96,15 @@ fun StartupSplashScreen(
         // Le logo est centré sur l'écran lui-même. L'ancien Column centrait
         // logo + espacement + indicateur, déplaçant visuellement le logo vers le haut.
         BrandWordmark(
-            modifier = Modifier.align(Alignment.Center).height(48.dp),
+            modifier = Modifier.align(Alignment.Center).height(70.dp),
             contentDescription = stringResource(R.string.cd_nuvio_logo),
-            drawableOverride = brandWordmarkRes
+            drawableOverride = brandWordmarkRes,
+            animated = true
         )
         LoadingIndicator(
             modifier = Modifier
                 .align(Alignment.Center)
-                .offset(y = 76.dp)
+                .offset(y = 90.dp)
                 .size(KovelyxTheme.spacing.xxxl)
         )
     }
