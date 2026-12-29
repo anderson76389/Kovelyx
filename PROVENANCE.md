@@ -38,5 +38,6 @@ Les liens vers les dépôts d'origine dans le tableau ci-dessus servent uniqueme
 ## Marques et licences
 
 - NuvioTV, NuvioMobile et NuvioDesktop : **GPL-3.0** ; les sources dérivées distribuées doivent respecter les obligations GPL et notices.
+- Animation de lancement (`AnimatedWordmark.kt`) : enchaînement et rythme repris de `app/src/main/res/raw/splash.json` de NuvioTV (GPL-3.0), avec les formes et le dessin de Kovelyx.
 - MPVKit : conserver et respecter sa licence présente dans les sources.
 - Revoir séparément les licences de bibliothèques, codecs, images, icônes, contenus et marques avant distribution publique.
