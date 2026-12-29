@@ -1,6 +1,7 @@
 package com.kovelyx.app.features.profiles
 
 import com.kovelyx.maintenance.ui.RefreshProfileMedia
+import com.kovelyx.maintenance.ui.profileGridColumns
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -24,11 +25,11 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,6 +70,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
+
+private val ProfileScreenMargin = 16.dp
+private val ProfileCardWidth = 150.dp
+private val ProfileCardGap = 20.dp
 
 @Composable
 fun ProfileSelectionScreen(
@@ -154,6 +159,10 @@ fun ProfileSelectionScreen(
             .fillMaxSize(),
     ) {
         val isTabletLayout = maxWidth >= 768.dp
+        // The same margin above and below keeps the group in the exact centre of the screen.
+        val verticalMargin = maxOf(statusBarTop, nuvioSafeBottomPadding()) + 24.dp
+        val screenHeight = maxHeight
+        val gridWidth = maxWidth - ProfileScreenMargin * 2
         ProfileBackgroundBackdrop(
             profile = backgroundProfile,
             modifier = Modifier.fillMaxSize(),
@@ -168,20 +177,12 @@ fun ProfileSelectionScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = statusBarTop)
-                    .then(
-                        if (isTabletLayout) {
-                            Modifier
-                        } else {
-                            Modifier.verticalScroll(rememberScrollState())
-                        },
-                    )
-                    .padding(horizontal = 24.dp),
-                verticalArrangement = if (isTabletLayout) Arrangement.Center else Arrangement.Top,
+                    .verticalScroll(rememberScrollState())
+                    .heightIn(min = screenHeight)
+                    .padding(horizontal = ProfileScreenMargin, vertical = verticalMargin),
+                verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Spacer(modifier = Modifier.height(if (isTabletLayout) 0.dp else 60.dp))
-
                 Text(
                     text = stringResource(Res.string.profile_who_is_watching),
                     style = MaterialTheme.typography.headlineLarge.copy(
@@ -201,77 +202,33 @@ fun ProfileSelectionScreen(
                 val profiles = profileState.profiles
                 val items = profiles.size + if (isEditMode && profiles.size < MAX_PROFILES) 1 else 0
 
-                if (isTabletLayout) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(20.dp),
-                        ) {
-                            for (currentIndex in 0 until items) {
-                                if (currentIndex < profiles.size) {
-                                    val profile = profiles[currentIndex]
-                                    ProfileAvatarCard(
-                                        profile = profile,
-                                        isEditMode = isEditMode,
-                                        animDelay = currentIndex * 80,
-                                        enabled = interactionEnabled,
-                                        onClick = {
-                                            onProfileClick(profile)
-                                        },
-                                    )
-                                } else {
-                                    AddProfileCard(
-                                        animDelay = currentIndex * 80,
-                                        enabled = interactionEnabled,
-                                        onClick = onAddProfile,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        var index = 0
-                        while (index < items) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                for (col in 0..1) {
-                                    if (index < items) {
-                                        val currentIndex = index
-                                        if (currentIndex < profiles.size) {
-                                            val profile = profiles[currentIndex]
-                                            ProfileAvatarCard(
-                                                profile = profile,
-                                                isEditMode = isEditMode,
-                                                animDelay = currentIndex * 80,
-                                                enabled = interactionEnabled,
-                                                onClick = {
-                                                    onProfileClick(profile)
-                                                },
-                                            )
-                                        } else {
-                                            AddProfileCard(
-                                                animDelay = currentIndex * 80,
-                                                enabled = interactionEnabled,
-                                                onClick = onAddProfile,
-                                            )
-                                        }
-                                        index++
+                val columns = profileGridColumns(items, gridWidth.value, ProfileCardWidth.value, ProfileCardGap.value)
+                // On a narrow phone every card gives up the same width, so the row stays centred.
+                val cardWidth = minOf(ProfileCardWidth, (gridWidth - ProfileCardGap * (columns - 1)) / columns)
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(ProfileCardGap),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    (0 until items).chunked(columns).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(ProfileCardGap)) {
+                            row.forEach { currentIndex ->
+                                Box(modifier = Modifier.width(cardWidth), contentAlignment = Alignment.TopCenter) {
+                                    if (currentIndex < profiles.size) {
+                                        val profile = profiles[currentIndex]
+                                        ProfileAvatarCard(
+                                            profile = profile,
+                                            isEditMode = isEditMode,
+                                            animDelay = currentIndex * 80,
+                                            enabled = interactionEnabled,
+                                            onClick = { onProfileClick(profile) },
+                                        )
                                     } else {
-                                        if (profiles.isNotEmpty()) {
-                                            Spacer(modifier = Modifier.width(150.dp))
-                                        }
+                                        AddProfileCard(
+                                            animDelay = currentIndex * 80,
+                                            enabled = interactionEnabled,
+                                            onClick = onAddProfile,
+                                        )
                                     }
                                 }
                             }
@@ -310,8 +267,6 @@ fun ProfileSelectionScreen(
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
-
-                Spacer(modifier = Modifier.height(if (isTabletLayout) 0.dp else nuvioSafeBottomPadding(32.dp)))
             }
         }
 
@@ -395,7 +350,7 @@ private fun ProfileAvatarCard(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .width(150.dp)
+            .width(ProfileCardWidth)
             .graphicsLayer {
                 alpha = animAlpha.value
                 scaleX = animScale.value * selectionScale.value
@@ -548,7 +503,7 @@ private fun AddProfileCard(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .width(150.dp)
+            .width(ProfileCardWidth)
             .graphicsLayer {
                 alpha = animAlpha.value
                 scaleX = animScale.value * pressScale

@@ -1273,7 +1273,7 @@
   <string name="compose_settings_page_debrid">Servizi connessi</string>
   <string name="compose_settings_page_licenses_attributions">Licenze e attribuzione</string>
   <string name="settings_search_empty">Nessuna impostazione trovata.</string>
-  <string name="settings_search_placeholder">Cerca impostazioni...</string>
+  <string name="settings_search_placeholder">Cerca impostazioni</string>
   <string name="settings_search_results_section">Risultati</string>
   <string name="settings_advanced_section_startup">Avvio</string>
   <string name="settings_advanced_remember_last_profile">Ricorda Ultimo Profilo</string>

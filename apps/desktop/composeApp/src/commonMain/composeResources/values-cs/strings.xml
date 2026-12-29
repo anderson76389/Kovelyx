@@ -459,7 +459,7 @@
     <string name="compose_settings_root_switch_profile_title">Přepnout profil</string>
     <string name="compose_settings_root_trakt_description">Otevřít obrazovku připojení Trakt</string>
     <string name="settings_search_empty">Nebylo nalezeno žádné nastavení.</string>
-    <string name="settings_search_placeholder">Hledat v nastavení...</string>
+    <string name="settings_search_placeholder">Hledat v nastavení</string>
     <string name="settings_search_results_section">Výsledky</string>
     <string name="settings_advanced_section_startup">Spuštění</string>
     <string name="settings_advanced_section_cache">Mezipaměť (cache)</string>

@@ -478,7 +478,7 @@
     <string name="compose_settings_root_trakt_description">الانتقال إلى صفحة ربط Trakt</string>
     <string name="compose_settings_root_tracking_description">اربط خدمات التتبع واختر الخدمة التي تعتمد عليها المكتبة وقسم متابعة المشاهدة.</string>
     <string name="settings_search_empty">لم يتم العثور على إعدادات.</string>
-    <string name="settings_search_placeholder">البحث في الإعدادات...</string>
+    <string name="settings_search_placeholder">البحث في الإعدادات</string>
     <string name="settings_search_results_section">النتائج</string>
     <string name="settings_advanced_section_startup">بدء التشغيل</string>
     <string name="settings_advanced_section_diagnostics">التشخيصات</string>

@@ -459,7 +459,7 @@
     <string name="compose_settings_root_switch_profile_title">Schimbă profilul</string>
     <string name="compose_settings_root_trakt_description">Deschide ecranul de conectare Trakt</string>
     <string name="settings_search_empty">Nu s-au găsit setări.</string>
-    <string name="settings_search_placeholder">Caută în setări...</string>
+    <string name="settings_search_placeholder">Caută în setări</string>
     <string name="settings_search_results_section">Rezultate</string>
     <string name="settings_advanced_section_startup">Pornire</string>
     <string name="settings_advanced_section_diagnostics">Diagnostic</string>

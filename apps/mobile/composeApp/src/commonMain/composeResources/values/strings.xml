@@ -546,7 +546,7 @@
     <string name="compose_settings_root_trakt_description">Open Trakt connection screen</string>
     <string name="compose_settings_root_tracking_description">Connect tracking providers and choose which one powers your Library and Continue Watching.</string>
     <string name="settings_search_empty">No settings found.</string>
-    <string name="settings_search_placeholder">Search settings...</string>
+    <string name="settings_search_placeholder">Search settings</string>
     <string name="settings_search_results_section">Results</string>
     <string name="settings_advanced_section_startup">Startup</string>
     <string name="settings_advanced_section_diagnostics">Diagnostics</string>

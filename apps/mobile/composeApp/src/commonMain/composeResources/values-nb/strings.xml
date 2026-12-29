@@ -1945,7 +1945,7 @@ Du bruker denne funksjonen helt på eget ansvar. P2P kan deaktiveres når som he
     <string name="settings_poster_width_large">Stor</string>
     <string name="settings_poster_width_standard">Standard</string>
     <string name="settings_search_empty">Ingen innstillinger funnet.</string>
-    <string name="settings_search_placeholder">Søk i innstillinger…</string>
+    <string name="settings_search_placeholder">Søk i innstillinger</string>
     <string name="settings_search_results_section">Resultater</string>
     <string name="settings_show_secret">Vis verdi</string>
     <string name="settings_simkl_authorization_expired">Simkl-koden er utløpt. Start på nytt.</string>

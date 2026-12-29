@@ -540,7 +540,7 @@
     <string name="compose_settings_root_trakt_description">Conecta Trakt, sincroniza listas y guarda títulos directamente en Trakt.</string>
     <string name="compose_settings_root_tracking_description">Conecta proveedores de seguimiento y elige cuál gestiona tu Biblioteca y Seguir viendo.</string>
     <string name="settings_search_empty">No se encontraron configuraciones.</string>
-    <string name="settings_search_placeholder">Configuración de búsqueda...</string>
+    <string name="settings_search_placeholder">Configuración de búsqueda</string>
     <string name="settings_search_results_section">Resultados</string>
     <string name="settings_advanced_section_startup">Puesta en marcha</string>
     <string name="settings_advanced_section_diagnostics">Diagnóstico</string>
