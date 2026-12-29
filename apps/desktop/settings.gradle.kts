@@ -24,6 +24,10 @@ enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 dependencyResolutionManagement {
     repositories {
+        // Copie locale de Media3 (ExoPlayer) ; voir scripts/vendor-media3.py.
+        maven(rootDir.resolve("../../third_party/maven")) {
+            content { includeGroup("androidx.media3") }
+        }
         google {
             mavenContent {
                 includeGroupAndSubgroups("androidx")

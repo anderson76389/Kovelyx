@@ -1,0 +1,203 @@
+name: Conserver toutes les bibliothèques de compilation
+# Produit une archive durable (Release build-vault-vN) avec tout ce que Gradle
+# télécharge pour compiler Kovelyx, et prouve qu'on peut recompiler sans réseau.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-library-vault.yml'
+      - 'scripts/build-dependency-vault.py'
+      - 'scripts/publish-build-vault.sh'
+      - 'scripts/tests/offline-all-builds.sh'
+      - 'scripts/vendor-media3.py'
+      - 'third_party/**'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-library-vault.yml'
+      - 'scripts/publish-build-vault.sh'
+      - 'apps/*/gradle/libs.versions.toml'
+      - 'apps/*/gradle/wrapper/gradle-wrapper.properties'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kovelyx-build-library-vault-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  VAULT_JVM: '-Xmx5g -XX:MaxMetaspaceSize=1g'
+jobs:
+  linux:
+    name: Android mobile, Android TV et Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Vérifier la copie locale de Media3 (ExoPlayer)
+        run: |
+          python3 scripts/vendor-media3.py --check
+          python3 -m unittest discover -s scripts/tests -p 'test_vendor_media3.py'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Libérer de la place
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL
+          df -h /
+      - name: Outils Linux
+        run: |
+          bash apps/desktop/scripts/linux/install-desktop-build-dependencies.sh \
+            rpm fakeroot libwebkit2gtk-4.1-0 libmpv2 libxcomposite1 libxext6 \
+            gstreamer1.0-plugins-good gstreamer1.0-libav glib-networking desktop-file-utils
+      - name: Compiler les trois applications en téléchargeant leurs bibliothèques
+        shell: bash
+        run: |
+          set -euo pipefail
+          export GRADLE_USER_HOME="$RUNNER_TEMP/gradle-home"
+          export JAVA_TOOL_OPTIONS="-Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2"
+          python3 scripts/prefetch-robolectric.py
+          bash scripts/tests/offline-all-builds.sh "$PWD" online
+      - name: Télécharger les outils et les sources à conserver
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tools"
+          cd "$RUNNER_TEMP/tools"
+          get() { curl --fail --silent --show-error --location --retry 3 --max-time 600 --output "$1" "$2"; }
+          get jdk17-linux-x64.tar.gz https://api.adoptium.net/v3/binary/latest/17/ga/linux/x64/jdk/hotspot/normal/eclipse
+          get jdk21-linux-x64.tar.gz https://api.adoptium.net/v3/binary/latest/21/ga/linux/x64/jdk/hotspot/normal/eclipse
+          get media3-1.8.0-sources.tar.gz https://github.com/androidx/media/archive/refs/tags/1.8.0.tar.gz
+          get cloudstream-4.7.0-sources.tar.gz https://github.com/recloudstream/cloudstream/archive/refs/tags/v4.7.0.tar.gz
+          get nicehttp-0.4.16-sources.tar.gz https://github.com/Blatzar/NiceHttp/archive/refs/tags/0.4.16.tar.gz
+          ls -l
+      - name: Archiver, vérifier puis restaurer dans un dossier vide
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/tools"
+          args=()
+          for file in "$tools"/*; do args+=(--toolchain-file "$(basename "$file" .tar.gz)=$file"); done
+          python3 scripts/build-dependency-vault.py capture "$RUNNER_TEMP/vault" --gradle-home "$RUNNER_TEMP/gradle-home" "${args[@]}"
+          rm -rf "$RUNNER_TEMP/gradle-home" "$tools"
+          python3 scripts/build-dependency-vault.py restore "$RUNNER_TEMP/vault" "$RUNNER_TEMP/restored"
+          git worktree add --detach "$RUNNER_TEMP/clean-source" HEAD
+          git clean -ffdxq apps vendor
+          df -h /
+      - name: Recompiler les trois applications sans aucun réseau
+        shell: bash
+        run: |
+          set -euo pipefail
+          export GRADLE_USER_HOME="$RUNNER_TEMP/restored/gradle-home"
+          export JAVA_TOOL_OPTIONS="-Drobolectric.offline=true -Drobolectric.dependency.dir=$RUNNER_TEMP/restored/robolectric-jars"
+          export CLEAN_SOURCE="$RUNNER_TEMP/clean-source" KOVELYX_JAVA="$JAVA_HOME"
+          sudo --preserve-env unshare --net -- bash -c '
+            set -euo pipefail
+            ip link set lo up
+            test -z "$(ip route show default)"
+            exec runuser -u "$SUDO_USER" --preserve-environment -- \
+              env JAVA_HOME="$KOVELYX_JAVA" PATH="$KOVELYX_JAVA/bin:$PATH" HOME="$1" \
+              bash "$CLEAN_SOURCE/scripts/tests/offline-all-builds.sh" "$CLEAN_SOURCE" offline
+          ' bash "$HOME"
+          echo '### Android mobile, Android TV et Linux recompilés sans réseau' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Le SDK Android du serveur GitHub était déjà installé : il n’est pas dans l’archive.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Publier l'archive durable
+        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish-build-vault.sh linux "$RUNNER_TEMP/vault"
+
+  windows:
+    name: Windows
+    runs-on: windows-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restaurer la DLL MPV depuis Kovelyx
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/restore-windows-mpv.ps1
+      - name: Télécharger les outils Windows à conserver
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          $tools = Join-Path $env:RUNNER_TEMP 'tools'
+          New-Item -ItemType Directory -Force $tools | Out-Null
+          $files = [ordered]@{
+            'webview2.nupkg' = 'https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.2739.15'
+            'wix311-binaries.zip' = 'https://github.com/wixtoolset/wix3/releases/download/wix3112rtm/wix311-binaries.zip'
+            'jdk21-windows-x64.zip' = 'https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jdk/hotspot/normal/eclipse'
+          }
+          foreach ($name in $files.Keys) { Invoke-WebRequest -Uri $files[$name] -OutFile (Join-Path $tools $name) }
+          $sdk = Join-Path $env:RUNNER_TEMP 'webview2'
+          Copy-Item (Join-Path $tools 'webview2.nupkg') "$sdk.zip"
+          Expand-Archive "$sdk.zip" $sdk -Force
+          "WEBVIEW_DIR=$sdk" >> $env:GITHUB_ENV
+          Get-ChildItem $tools
+      - name: Compiler l'installateur en téléchargeant ses bibliothèques
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:GRADLE_USER_HOME = Join-Path $env:RUNNER_TEMP 'gradle-home'
+          & apps/desktop/gradlew.bat -p vendor/engine/platform/jvm jar --no-daemon
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $vs = & 'C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe' -latest -products '*' -property installationPath
+          $vsdev = Join-Path $vs 'Common7/Tools/VsDevCmd.bat'
+          $batch = Join-Path $env:RUNNER_TEMP 'kovelyx-vault.bat'
+          @(
+            '@echo off',
+            "call `"$vsdev`" -arch=x64 -host_arch=x64",
+            'if errorlevel 1 exit /b 1',
+            "call .\gradlew.bat %* --no-daemon --max-workers=2 --stacktrace `"-Pnuvio.webview2.dir=$env:WEBVIEW_DIR`" `"-Dorg.gradle.jvmargs=$env:VAULT_JVM`"",
+            'exit /b %errorlevel%'
+          ) | Set-Content -Path $batch -Encoding ASCII
+          "VAULT_BATCH=$batch" >> $env:GITHUB_ENV
+          Set-Location apps/desktop
+          & $batch :composeApp:desktopTest :composeApp:packageReleaseMsi :composeApp:packageReleaseExe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Archiver, vérifier puis restaurer dans un dossier vide
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $temp = $env:RUNNER_TEMP
+          $arguments = @('scripts/build-dependency-vault.py', 'capture', "$temp\vault", '--gradle-home', "$temp\gradle-home")
+          foreach ($file in Get-ChildItem "$temp\tools" -File) { $arguments += @('--toolchain-file', "$($file.BaseName)=$($file.FullName)") }
+          & python @arguments
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & python scripts/build-dependency-vault.py restore "$temp\vault" "$temp\restored"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Recompiler l'application Windows avec les seules bibliothèques restaurées
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:GRADLE_USER_HOME = Join-Path $env:RUNNER_TEMP 'restored\gradle-home'
+          Set-Location apps/desktop
+          & $env:VAULT_BATCH :composeApp:createReleaseDistributable --offline --rerun-tasks --no-build-cache --no-configuration-cache
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          '### Application Windows recompilée avec Gradle hors ligne' >> $env:GITHUB_STEP_SUMMARY
+      - name: Publier l'archive durable
+        if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish-build-vault.sh windows "$(cygpath -u "$RUNNER_TEMP")/vault"
