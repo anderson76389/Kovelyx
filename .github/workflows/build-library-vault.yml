@@ -200,8 +200,12 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $env:GRADLE_USER_HOME = Join-Path $env:RUNNER_TEMP 'restored\gradle-home'
+          # Avec WIX_PATH, le module Compose prend cet outil au lieu de le télécharger.
+          $env:WIX_PATH = Join-Path $env:RUNNER_TEMP 'wix'
+          $wix = Get-ChildItem (Join-Path $env:RUNNER_TEMP 'restored\toolchains\wix311-binaries') -Filter '*.zip'
+          Expand-Archive $wix.FullName $env:WIX_PATH
           Set-Location apps/desktop
-          & $env:VAULT_BATCH :composeApp:createReleaseDistributable --offline --rerun-tasks --no-build-cache --no-configuration-cache
+          & $env:VAULT_BATCH :composeApp:packageReleaseMsi --offline --rerun-tasks --no-build-cache --no-configuration-cache
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           '### Application Windows recompilée avec Gradle hors ligne' >> $env:GITHUB_STEP_SUMMARY
       - name: Publier l'archive durable

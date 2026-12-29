@@ -55,6 +55,8 @@ Restauration sous Linux (remplacer `linux` par `windows` et utiliser Git Bash so
 
 `GITHUB_ACTIONS=true` est nécessaire : Gradle retrouve ses bibliothèques seulement si les mêmes dépôts sont déclarés. Sous Linux, ajouter `-I scripts/tests/offline-maven-mirror.init.gradle` et `--offline` ; les commandes exactes sont dans `scripts/tests/offline-all-builds.sh`.
 
+Sous Windows, extraire `toolchains/wix311-binaries` et donner son dossier dans la variable `WIX_PATH`, et `toolchains/webview2` dans l’option `-Pnuvio.webview2.dir`. Le moteur MPV vient de l’archive `native-vault-v1`.
+
 **Absents de l’archive :** le SDK Android de Google, dont la licence ne permet pas la redistribution, Visual Studio et les paquets système Linux. Garder une copie privée du dossier du SDK Android. Les clés de signature ne sont jamais incluses.
 
 ## Media3 (ExoPlayer)
