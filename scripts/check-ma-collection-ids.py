@@ -54,12 +54,15 @@ def trakt_states(lists):
 
 def main():
     users = collections.defaultdict(set)
+    titles = collections.defaultdict(set)
     for collection in json.loads(get(EXPORT)[2]):
         for folder in collection["folders"]:
             for source in folder.get("sources", []):
                 place = f"{collection['title']} › {folder['title']}"
                 if source.get("tmdbSourceType") in ("COLLECTION", "COMPANY"):
-                    users[source["tmdbSourceType"], source["tmdbId"]].add(place)
+                    key = source["tmdbSourceType"], source["tmdbId"]
+                    users[key].add(place)
+                    titles[key].add((source.get("title") or folder["title"]).strip())
                 elif source.get("provider") == "trakt":
                     users["TRAKT", source["traktListId"]].add(place)
     missing = []
@@ -69,6 +72,11 @@ def main():
         absent = [key for key in wanted if key[1] not in known]
         print(f"{kind}: {len(wanted) - len(absent)}/{len(wanted)} présents chez TMDB", flush=True)
         missing += absent
+        for key in absent:
+            # Un remplaçant porte souvent le même nom sous un autre identifiant.
+            names = {source_name.casefold() for source_name in titles[key]}
+            print("Même nom :", key[1], [(i, n) for i, n in known.items()
+                                         if any(name in n.casefold() for name in names)][:10])
     lists = [key for key in users if key[0] == "TRAKT"]
     states = trakt_states(lists)
     print("TRAKT:", dict(collections.Counter(states.values())), f"sur {len(lists)} listes")
