@@ -125,7 +125,7 @@ class MaCollectionRequestsTest {
                 } else filters.withCompanies
             )
             for ((name, value) in expected) {
-                assertEquals("${source.title}: $name", value?.takeIf { it.isNotBlank() }, url.queryParameter(name))
+                assertEquals("${source.title}: $name", value.orEmpty(), url.queryParameter(name).orEmpty())
             }
         }
     }

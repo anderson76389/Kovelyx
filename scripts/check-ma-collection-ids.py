@@ -6,7 +6,6 @@ import datetime
 import gzip
 import json
 import sys
-import time
 import urllib.error
 import urllib.request
 
@@ -14,9 +13,9 @@ EXPORT = ("https://raw.githubusercontent.com/anderson76389/Ma-Collection/main/"
           "export/nuvio-collection-fr.json")
 
 
-def get(url):
+def get(url, timeout=30):
     request = urllib.request.Request(url, headers={"User-Agent": "kovelyx-ci"})
-    with urllib.request.urlopen(request, timeout=30) as response:
+    with urllib.request.urlopen(request, timeout=timeout) as response:
         return response.status, response.geturl(), response.read()
 
 
@@ -35,18 +34,22 @@ def tmdb_ids(kind):
 
 
 def trakt_state(list_id):
-    for attempt in range(3):
-        try:
-            get(f"https://trakt.tv/lists/{list_id}")
-            return "ok"
-        except urllib.error.HTTPError as error:
-            if error.code in (404, 410):
-                return "absente"
-            state = f"HTTP {error.code}"
-        except OSError as error:
-            state = type(error).__name__
-        time.sleep(5 * (attempt + 1))
-    return state
+    try:
+        get(f"https://trakt.tv/lists/{list_id}", timeout=8)
+        return "ok"
+    except urllib.error.HTTPError as error:
+        return "absente" if error.code in (404, 410) else f"HTTP {error.code}"
+    except OSError as error:
+        return type(error).__name__
+
+
+def trakt_states(lists):
+    """Si Trakt refuse les premières demandes, ne pas insister sur les autres."""
+    first = {key: trakt_state(key[1]) for key in lists[:5]}
+    if not any(state in ("ok", "absente") for state in first.values()):
+        return first | {key: "non demandée" for key in lists[5:]}
+    with concurrent.futures.ThreadPoolExecutor(3) as pool:
+        return first | dict(zip(lists[5:], pool.map(lambda key: trakt_state(key[1]), lists[5:])))
 
 
 def main():
@@ -64,11 +67,10 @@ def main():
         wanted = [key for key in users if key[0] == kind]
         known = tmdb_ids(export)
         absent = [key for key in wanted if key[1] not in known]
-        print(f"{kind}: {len(wanted) - len(absent)}/{len(wanted)} présents chez TMDB")
+        print(f"{kind}: {len(wanted) - len(absent)}/{len(wanted)} présents chez TMDB", flush=True)
         missing += absent
     lists = [key for key in users if key[0] == "TRAKT"]
-    with concurrent.futures.ThreadPoolExecutor(3) as pool:
-        states = dict(zip(lists, pool.map(lambda key: trakt_state(key[1]), lists)))
+    states = trakt_states(lists)
     print("TRAKT:", dict(collections.Counter(states.values())), f"sur {len(lists)} listes")
     missing += [key for key, state in states.items() if state == "absente"]
     # Trakt peut refuser les robots : ce n'est ni une réussite ni une liste absente.
