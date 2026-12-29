@@ -43,7 +43,6 @@ internal fun SettingsRootDestination(
     useNativeNavigation: Boolean,
     collectionsTitle: String,
     onCheckForUpdates: (() -> Unit)?,
-    onTestUpdateBanner: (() -> Unit)?,
 ) {
     val onBack = rememberGuardedPopBackStack(navController, route)
     SettingsScreen(
@@ -59,7 +58,6 @@ internal fun SettingsRootDestination(
             navController.navigate(CollectionsRoute(collectionsTitle))
         },
         onCheckForUpdatesClick = onCheckForUpdates,
-        onTestUpdateBannerClick = onTestUpdateBanner,
     )
 }
 

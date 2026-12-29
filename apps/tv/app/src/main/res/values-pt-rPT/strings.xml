@@ -323,7 +323,7 @@
     <string name="cd_selected">Selecionado</string>
     <string name="about_title">Acerca</string>
     <string name="about_subtitle">Informação da app, atualizações e links legais</string>
-    <string name="about_made_with_love">Feito com ❤️ pela Tapframe e amigos</string>
+    <string name="about_made_with_love">Feito com ❤️ pela Makoff e amigos</string>
     <string name="about_version">Versão %1$s</string>
     <string name="about_check_updates">Procurar atualizações</string>
     <string name="about_check_updates_subtitle">Transferir a versão mais recente</string>
@@ -335,9 +335,9 @@
     <string name="about_licenses_attributions_subtitle">Fontes de dados, agradecimentos e licenças Android</string>
     <string name="licenses_attributions_title">Licenças e atribuição</string>
     <string name="licenses_attributions_subtitle">Fornecedores de dados, créditos de serviços e licenças de reprodução Android utilizadas pelo Nuvio TV.</string>
-    <string name="licenses_attributions_section_app">LICENÇA DA APP</string>
-    <string name="licenses_attributions_section_data">DADOS E SERVIÇOS</string>
-    <string name="licenses_attributions_section_playback">LICENÇAS DE REPRODUÇÃO ANDROID</string>
+    <string name="licenses_attributions_section_app">Licença da app</string>
+    <string name="licenses_attributions_section_data">Dados e serviços</string>
+    <string name="licenses_attributions_section_playback">Licenças de reprodução Android</string>
     <string name="licenses_attributions_nuvio_title">Nuvio TV</string>
     <string name="licenses_attributions_nuvio_body">O código-fonte e os termos da licença estão disponíveis no repositório do projeto. Licenciado sob a GNU General Public License v3.0.</string>
     <string name="licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>
@@ -1013,7 +1013,7 @@
     <string name="settings_stream_size_badges_description">Mostra emblemas com o tamanho do ficheiro nos resultados de streams e nos painéis de fontes do leitor.</string>
     <string name="settings_stream_addon_logo_title">Logótipo do addon</string>
     <string name="settings_stream_addon_logo_description">Mostra o logótipo e o nome do addon junto das fontes de stream.</string>
-    <string name="settings_stream_display_section">APRESENTAÇÃO</string>
+    <string name="settings_stream_display_section">Apresentação</string>
     <string name="settings_stream_badge_position_title">Posição dos emblemas</string>
     <string name="settings_stream_badge_position_description">Escolhe se os emblemas Fusion e de tamanho aparecem acima ou abaixo dos cartões de stream.</string>
     <string name="settings_stream_badge_position_dialog_title">Posição dos emblemas</string>

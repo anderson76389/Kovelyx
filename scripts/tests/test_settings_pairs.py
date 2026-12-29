@@ -52,8 +52,7 @@ def check_platform(platform: str) -> None:
         ensure(all(p >= 0 for p in found) and found == sorted(found),
                f"{platform}: incoherent {group} action order")
         if group == "System":
-            for guard in ("showNotificationsEntry", "onCheckForUpdatesClick != null",
-                          "onTestUpdateBannerClick != null"):
+            for guard in ("showNotificationsEntry", "onCheckForUpdatesClick != null"):
                 ensure(guard in section, f"{platform}: missing system guard {guard}")
             ensure("onClick = onLicensesAttributionsClick" in section,
                    f"{platform}: licence route lost")

@@ -28,8 +28,6 @@ import nuvio.composeapp.generated.resources.settings_fixed_startup_profile_descr
 import com.kovelyx.app.features.watchprogress.ContinueWatchingEnrichmentCache
 import com.kovelyx.app.features.watchprogress.WatchProgressRepository
 import kotlinx.coroutines.launch
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CloudDownload
 import nuvio.composeapp.generated.resources.settings_org_section_updates
 import nuvio.composeapp.generated.resources.compose_settings_root_check_updates_title
 import nuvio.composeapp.generated.resources.compose_settings_root_check_updates_description
@@ -118,7 +116,6 @@ internal fun LazyListScope.advancedSettingsContent(
                         SettingsNavigationRow(
                             title = stringResource(Res.string.compose_settings_root_check_updates_title),
                             description = stringResource(Res.string.compose_settings_root_check_updates_description),
-                            icon = Icons.Rounded.CloudDownload,
                             isTablet = isTablet,
                             onClick = onCheckForUpdatesClick,
                         )

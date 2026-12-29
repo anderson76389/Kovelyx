@@ -2,8 +2,8 @@
     <string name="compose_settings_page_media_servers">Máy chủ đa phương tiện</string>
     <string name="compose_settings_page_media_server">Máy chủ</string>
     <string name="settings_content_discovery_media_servers_description">Kết nối Jellyfin hoặc Emby để duyệt và phát thư viện của riêng bạn.</string>
-    <string name="servers_section_connected">MÁY CHỦ</string>
-    <string name="servers_section_add">THÊM MÁY CHỦ</string>
+    <string name="servers_section_connected">Máy chủ</string>
+    <string name="servers_section_add">Thêm máy chủ</string>
     <string name="servers_empty">Chưa kết nối máy chủ nào.</string>
     <string name="servers_add_description">Đăng nhập bằng địa chỉ máy chủ và người dùng %1$s của bạn.</string>
     <string name="servers_sign_in_title">Đăng nhập vào %1$s</string>
@@ -14,7 +14,7 @@
     <string name="servers_password">Mật khẩu</string>
     <string name="servers_connect">Kết nối</string>
     <string name="servers_connecting">Đang kết nối…</string>
-    <string name="servers_libraries">THƯ VIỆN</string>
+    <string name="servers_libraries">Thư viện</string>
     <string name="servers_libraries_description">Các thư viện đã chọn sẽ xuất hiện trong hàng trang chủ, tìm kiếm và kết quả luồng phát.</string>
     <string name="servers_no_libraries">Không có sẵn thư viện phim hoặc loạt phim nào cho người dùng này</string>
     <string name="servers_refresh_libraries">Làm mới thư viện</string>

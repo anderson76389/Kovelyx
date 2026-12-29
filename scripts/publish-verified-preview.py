@@ -437,6 +437,75 @@ def wait_for_release(tag):
     raise RuntimeError("Brouillon de publication introuvable après plusieurs essais")
 
 
+# Ce que l'utilisateur ne voit pas dans l'application n'a rien à faire dans
+# les notes affichées par la bannière de mise à jour.
+USER_VISIBLE_PATHS = ("apps/", "services/", "shared/", "vendor/")
+FALLBACK_NOTES = "- Améliorations internes et corrections.\n"
+
+
+def release_version(tag):
+    match = re.fullmatch(r"v(\d+)\.(\d+)\.(\d+)(?:-(?:alpha|beta|rc))?", str(tag))
+    return tuple(map(int, match.groups())) if match else None
+
+
+def is_ancestor(tag, sha):
+    subprocess.run(["git", "fetch", "--quiet", "origin", f"refs/tags/{tag}:refs/tags/{tag}"],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return subprocess.run(["git", "merge-base", "--is-ancestor", tag, sha],
+                          stderr=subprocess.DEVNULL).returncode == 0
+
+
+def previous_published_tag(releases, sha, tag):
+    """Dernière version réellement publiée avant celle-ci, dans le même historique."""
+    current = release_version(tag)
+    older = sorted(((release_version(r.get("tag_name")), r["tag_name"]) for r in releases
+                    if not r.get("draft") and release_version(r.get("tag_name"))
+                    and release_version(r["tag_name"]) < current), reverse=True)
+    return next((name for _, name in older if is_ancestor(name, sha)), None)
+
+
+def commits_since(previous, sha):
+    """Messages et fichiers des commits de la version, du plus récent au plus ancien."""
+    selection = [f"{previous}..{sha}"] if previous else ["-1", sha]
+    commits = []
+    for commit in subprocess.check_output(
+            ["git", "rev-list", "--first-parent", *selection], text=True).split():
+        message = subprocess.check_output(["git", "show", "-s", "--format=%B", commit], text=True)
+        files = subprocess.check_output(
+            ["git", "diff-tree", "--root", "-m", "--first-parent", "--no-commit-id", "--name-only", "-r", commit],
+            text=True).splitlines()
+        commits.append((message, files))
+    return commits
+
+
+def commit_news(message):
+    """Liste « Nouveautés : » du commit si elle existe, sinon son titre."""
+    lines = message.strip().splitlines()
+    for index, line in enumerate(lines):
+        if re.fullmatch(r"[#*\s]*Nouveautés\s*:?[*\s]*", line, re.IGNORECASE):
+            news = []
+            for item in lines[index + 1:]:
+                bullet = re.match(r"\s*[-*•]\s+(.+)", item)
+                if bullet:
+                    news.append(bullet.group(1).strip())
+                elif item.strip() and news and item[:1].isspace():
+                    news[-1] += " " + item.strip()
+                elif item.strip() or news:
+                    break
+            if news:
+                return news
+    return [re.sub(r"\s*\(#\d+\)$", "", lines[0]).strip()] if lines else []
+
+
+def release_notes(commits):
+    """Uniquement les nouveautés de la version : c'est le texte lu dans l'application."""
+    news = []
+    for message, files in commits:
+        if any(path.startswith(USER_VISIBLE_PATHS) for path in files):
+            news += [item for item in commit_news(message) if item and item not in news]
+    return "".join(f"- {item}\n" for item in news) or FALLBACK_NOTES
+
+
 def recoverable_source(current_sha):
     allowed = {"scripts/publish-verified-preview.py", "scripts/tests/test_verified_preview.py",
                ".github/workflows/recover-verified-preview.yml", "scripts/prune-releases.py",
@@ -557,52 +626,8 @@ def main():
         elif is_bundle_tag(tag):
             output = build_platform_bundles(output, root / "platform-bundles", tag)
         notes = root / "notes.md"
-        bundle_notice = (
-            "### Téléchargements directs : sans ZIP à décompresser\n"
-            "- Android mobile : APK directement installable.\n"
-            "- Android TV : APK TV distinct directement installable.\n"
-            "- Windows : installateur EXE directement exécutable.\n"
-            "- Linux x86_64 : AppImage directement exécutable.\n"
-            "Les quatre petits fichiers .sha256 associés servent aux anciennes versions "
-            "pour vérifier les mises à jour sans perdre les données.\n\n"
-        ) if is_direct_installer_tag(tag) else (
-            "### Téléchargements : 4 packs seulement\n"
-            "- Android mobile : un ZIP avec l'APK universel téléphone/tablette.\n"
-            "- Android TV : un ZIP distinct avec l'APK universel TV.\n"
-            "- Linux : un ZIP avec AppImage, DEB et RPM.\n"
-            "- Windows : un ZIP avec MSI, EXE et version portable.\n"
-            "Chaque pack est couvert par le digest GitHub et chaque installateur "
-            "contient sa propre empreinte dans SHA256SUMS.txt.\n"
-            "Les applications mises à jour extraient uniquement le format nécessaire ; "
-            "le téléchargement du pack complet peut être plus volumineux.\n\n"
-        ) if is_bundle_tag(tag) else (
-            "### Version de transition\n"
-            "Cette Release contient volontairement les installateurs directs et "
-            "leurs SHA-256 pour permettre aux anciennes versions de migrer "
-            "vers les quatre packs des prochaines Releases.\n\n"
-        )
-        notes.write_text(
-            "Kovelyx pour Windows, Linux x86_64, Android et Android TV.\n\n" + bundle_notice +
-            "- Linux : AppImage (distributions compatibles), DEB (Debian/Ubuntu), RPM (Fedora et dérivées).\n"
-            "- Le runtime Java est inclus ; libmpv, WebKitGTK et les codecs Linux sont des dépendances système.\n"
-            "- Les paquets Linux proviennent des mêmes sources Compose Desktop que Windows, avec un build natif et des tests propres.\n"
-            "- Profils TV en consultation : noms, photos et fonds reçus du cloud. Modification sur Android mobile ou PC.\n"
-            "- Politique de confidentialité, En savoir plus et Discord retirés de l’interface.\n"
-            "- Connexions Trakt et MDBList : accès direct à la configuration si les clés manquent.\n"
-            "- Mises à jour depuis la bannière en haut de l’application.\n"
-            "- Logo Kovelyx centré au démarrage.\n"
-            "- Corrections des textes français.\n"
-            "- Synchronisation privée des photos et fonds de profil, avec cache local.\n"
-            "  Cette fonction nécessite le Worker Cloudflare et la migration D1 0004_profile_media_gifs ; "
-            "installer l’application seule ne met pas le serveur à jour.\n"
-            "- Synchronisation des addons : URL configurée, ordre, nom et activation ; suppressions et reprise hors ligne.\n"
-            "- Bibliothèque, œuvres vues et progression : scénarios de synchronisation validés entre trois sessions de test indépendantes (Windows, Android et TV) sur Worker + D1 locaux ; essais sur appareils physiques toujours nécessaires.\n"
-            "- Partage manuel entre profils du même compte : choisir destinataires, extensions et catalogues, fusion sans effacer les dossiers existants ; aucun historique/PIN partagé.\n"
-            "- Android TV : test réel du mode invité et de la télécommande Google TV ; correction des tests précédemment ignorés.\n"
-            "- Profils protégés par PIN : nécessitent la migration D1 0005 sur le Worker Cloudflare ; un APK seul ne modifie pas la base.\n"
-            "- Regroupement des envois TV, quatre requêtes de manifeste au maximum et reprise des suppressions.\n\n"
-            f"Sources : `{sha}`. Paquets Windows, Linux, Android et TV testés et vérifiés sur le même commit. "
-            "Les usages sur appareils physiques restent à valider.\n", encoding="utf-8")
+        previous = previous_published_tag(api("releases?per_page=100"), sha, tag)
+        notes.write_text(release_notes(commits_since(previous, sha)), encoding="utf-8")
         ensure_tag(tag, sha)
         if find_release(tag) is None:
             gh("release", "create", tag, "--repo", REPOSITORY, "--target", sha, "--draft",

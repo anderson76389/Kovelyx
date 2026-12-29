@@ -227,18 +227,6 @@ class AppUpdaterControllerTest {
         assertNull(controller.uiState.value.errorMessage)
     }
 
-    @Test
-    fun channelChangeCancelsDebugDownloadAndClearsItsState() {
-        val controller = controller { error("Debug channel changes should not check for updates") }
-        controller.showDebugTestUpdate()
-        controller.downloadUpdate()
-        assertTrue(controller.uiState.value.isDownloading)
-
-        preferences.setChannel(UpdateChannel.BETA)
-
-        assertEquals(AppUpdaterUiState(updateChannel = UpdateChannel.BETA), controller.uiState.value)
-    }
-
     private fun controller(fetch: suspend (UpdateChannel) -> Result<AppUpdate>) =
         AppUpdaterController(scope, preferences, fetch)
 

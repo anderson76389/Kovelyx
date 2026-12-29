@@ -354,7 +354,7 @@
     
     <string name="about_title">O aplikácii</string>
     <string name="about_subtitle">Informácie o aplikácii, aktualizácie a právne odkazy</string>
-    <string name="about_made_with_love">Vytvorené s ❤️ tímom Tapframe a priateľmi</string>
+    <string name="about_made_with_love">Vytvorené s ❤️ tímom Makoff a priateľmi</string>
     <string name="about_version">Verzia %1$s</string>
     <string name="about_check_updates">Skontrolovať aktualizácie</string>
     <string name="about_check_updates_subtitle">Stiahnuť najnovšiu verziu</string>
@@ -366,9 +366,9 @@
     <string name="about_licenses_attributions_subtitle">Zdroje dát, poďakovania a Android licencie</string>
     <string name="licenses_attributions_title">Licencie a atribúcie</string>
     <string name="licenses_attributions_subtitle">Poskytovatelia dát, servisné kredity a Android licencie prehrávania používané Nuvio TV.</string>
-    <string name="licenses_attributions_section_app">LICENCIA APLIKÁCIE</string>
-    <string name="licenses_attributions_section_data">DÁT A SLUŽBY</string>
-    <string name="licenses_attributions_section_playback">ANDROID LICENCIE PREHRÁVANIA</string>
+    <string name="licenses_attributions_section_app">Licencia aplikácie</string>
+    <string name="licenses_attributions_section_data">Dát a služby</string>
+    <string name="licenses_attributions_section_playback">Android licencie prehrávania</string>
     <string name="licenses_attributions_nuvio_title">Nuvio TV</string>
     <string name="licenses_attributions_nuvio_body">Zdrojový kód a licenčné podmienky sú dostupné v repozitári projektu. Licencované pod GNU General Public License v3.0.</string>
     <string name="licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>
@@ -3195,7 +3195,7 @@
     <string name="custom_theme_preview_ring">Vybraná položka</string>
     <string name="appearance_startup_splash">Úvodná obrazovka pri spustení</string>
     <string name="appearance_startup_splash_subtitle">Zobraziť logo a indikátor načítavania po výbere profilu</string>
-    <string name="licenses_attributions_section_ui">KNIŽNICE UI</string>
+    <string name="licenses_attributions_section_ui">Knižnice UI</string>
     <string name="licenses_attributions_haze_title">Haze 1.7.2</string>
     <string name="licenses_attributions_haze_body">Používa sa na efekty rozostrenia pozadia. Vytvoril Chris Banes. Licencované pod Apache License, Verzia 2.0.</string>
     <string name="tracking_simkl_anime_id_tvdb">Uprednostniť TVDB</string>

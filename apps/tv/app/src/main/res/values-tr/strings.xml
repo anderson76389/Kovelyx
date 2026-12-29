@@ -412,7 +412,7 @@
     <!-- AboutScreen -->
     <string name="about_title">Hakkında</string>
     <string name="about_subtitle">Uygulama bilgileri, güncellemeler ve yasal bağlantılar</string>
-    <string name="about_made_with_love">Tapframe ve arkadaşları tarafından ❤️ ile yapıldı</string>
+    <string name="about_made_with_love">Makoff ve arkadaşları tarafından ❤️ ile yapıldı</string>
     <string name="about_version">Sürüm %1$s</string>
     <string name="about_update_banner_title">Otomatik güncelleme bildirimi</string>
     <string name="about_update_banner_subtitle">Yeni sürüm çıktığında bildirim göster</string>
@@ -434,10 +434,10 @@
     <string name="about_licenses_attributions_subtitle">Veri kaynakları, teşekkürler ve Android lisansları</string>
     <string name="licenses_attributions_title">Lisanslar ve Atıflar</string>
     <string name="licenses_attributions_subtitle">Nuvio TV tarafından kullanılan veri sağlayıcıları, hizmet kredileri ve Android oynatma lisansları.</string>
-    <string name="licenses_attributions_section_app">UYGULAMA LİSANSI</string>
-    <string name="licenses_attributions_section_data">VERİ VE HİZMETLER</string>
-    <string name="licenses_attributions_section_playback">ANDROID OYNATMA LİSANSLARI</string>
-    <string name="licenses_attributions_section_ui">ARAYÜZ KÜTÜPHANELERİ</string>
+    <string name="licenses_attributions_section_app">Uygulama lisansı</string>
+    <string name="licenses_attributions_section_data">Veri ve hizmetler</string>
+    <string name="licenses_attributions_section_playback">Android oynatma lisansları</string>
+    <string name="licenses_attributions_section_ui">Arayüz kütüphaneleri</string>
     <string name="licenses_attributions_haze_title">Haze 1.7.2</string>
     <string name="licenses_attributions_haze_body">Arka plan bulanıklık efektleri için kullanılır. Chris Banes tarafından oluşturulmuştur. Apache License, Version 2.0 altında lisanslanmıştır.</string>
     <string name="licenses_attributions_nuvio_title">Nuvio TV</string>

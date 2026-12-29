@@ -229,7 +229,7 @@ private fun MediaServerSettingsBody(
                     }
                 },
             )
-            SettingsGroupDivider(isTablet = isTablet)
+            SettingsGroupDivider(isTablet = isTablet, afterIcon = true)
             SettingsNavigationRow(
                 title = stringResource(Res.string.servers_sign_in_again),
                 description = null,

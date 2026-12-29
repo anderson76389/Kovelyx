@@ -10,7 +10,14 @@
 - **Avancé** : démarrage, fréquences minimale/maximale par appareil, mises à jour (canal et vérification), rendu Windows si disponible, maintenance du cache et diagnostics pris en charge.
 - **À propos** : informations du projet et licences.
 
-Le titre « Présentation des liens vidéo » désigne les badges et l’apparence des liens, et reste dans Apparence. Il ne désigne pas les options de choix automatique d’un stream.
+Le titre « Présentation des flux » désigne les badges et l’apparence des liens, et reste dans Disposition. Il ne désigne pas les options de choix automatique d’un stream.
+
+## Règles de présentation
+
+- Titres de section en casse normale (« À propos », pas « À PROPOS »), y compris sur Android TV.
+- Un seul mot par notion en français : « addon », « plugin », « flux », « page de détails ».
+- Les descriptions se terminent par un point.
+- Le trait entre deux lignes part du texte ; `afterIcon = true` seulement si les lignes ont une icône.
 
 ## Android TV
 

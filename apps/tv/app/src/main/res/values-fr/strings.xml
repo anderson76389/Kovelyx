@@ -8,7 +8,7 @@
 
     <!-- WebConfigServers -->
     <string name="web_manage_addons_title">Gérer les addons</string>
-    <string name="web_manage_addons_subtitle">Gérer les addons, les catalogues et les collections</string>
+    <string name="web_manage_addons_subtitle">Gérer les addons, les catalogues et les collections.</string>
     <string name="web_add_addon_url">Ajouter un addon par URL</string>
     <string name="web_placeholder_url">https://example.com/manifest.json</string>
     <string name="web_btn_add">Ajouter</string>
@@ -38,13 +38,13 @@
     <string name="web_status_msg_timeout">Aucune réponse de la TV. Réessayez.</string>
     <string name="web_status_msg_connection_lost">Le serveur TV n’est plus joignable. Les modifications ont peut-être été appliquées.</string>
     <string name="web_manage_repos_title">Gérer les dépôts</string>
-    <string name="web_manage_repos_subtitle">Gérer vos dépôts</string>
+    <string name="web_manage_repos_subtitle">Gérer vos dépôts.</string>
     <string name="web_add_repo_url">Ajouter un dépôt par URL</string>
     <string name="web_installed">Installé</string>
     <string name="web_no_repos">Aucun dépôt installé</string>
     <string name="web_error_repo_exists">Ce dépôt est déjà dans la liste</string>
     <string name="web_manage_collections_title">Gérer les collections</string>
-    <string name="web_manage_collections_subtitle">Créer et gérer vos collections personnalisées</string>
+    <string name="web_manage_collections_subtitle">Créer et gérer vos collections personnalisées.</string>
     <string name="web_status_msg_collections_updated">Vos collections ont été mises à jour sur la TV.</string>
     <string name="web_tab_addons">Addons</string>
     <string name="web_tab_home_layout">Disposition de l’accueil</string>
@@ -245,13 +245,13 @@
     <string name="detail_more_like_this_powered_by_tmdb">Données fournies par TMDB</string>
     <string name="detail_more_like_this_powered_by_trakt">Données fournies par Trakt</string>
     <string name="detail_comments_title">Commentaires</string>
-    <string name="detail_comments_subtitle">Critiques de Trakt</string>
+    <string name="detail_comments_subtitle">Critiques de Trakt.</string>
     <string name="detail_comments_subtitle_episode">Critiques de Trakt pour S%1$dE%2$d</string>
     <string name="detail_comments_mode_show">Série</string>
     <string name="detail_comments_mode_episode">Épisode</string>
     <string name="detail_comments_mode_episode_change">Changer d’épisode (%1$s)</string>
     <string name="detail_comments_episode_picker_title">Choisir un épisode</string>
-    <string name="detail_comments_episode_picker_subtitle">Choisissez un épisode pour voir ses critiques Trakt</string>
+    <string name="detail_comments_episode_picker_subtitle">Choisissez un épisode pour voir ses critiques Trakt.</string>
     <string name="detail_section_network">Chaîne</string>
     <string name="detail_section_production">Production</string>
     <string name="detail_comments_empty">Aucune critique Trakt n’est encore disponible.</string>
@@ -312,21 +312,21 @@
 
     <!-- AppLanguage -->
     <string name="appearance_language">Langue de l’application</string>
-    <string name="appearance_language_subtitle">Remplacer la langue du système</string>
+    <string name="appearance_language_subtitle">Remplacer la langue du système.</string>
     <string name="appearance_language_system">Par défaut (système)</string>
     <string name="appearance_language_dialog_title">Choisir la langue</string>
     <string name="appearance_language_restart_hint">Redémarrez l’application pour appliquer le changement de langue.</string>
 
     <!-- Font -->
     <string name="appearance_font">Police de l’application</string>
-    <string name="appearance_font_subtitle">Choisissez votre police préférée</string>
+    <string name="appearance_font_subtitle">Choisissez votre police préférée.</string>
     <string name="appearance_font_dialog_title">Choisir la police</string>
 
     <!-- ThemeSettingsScreen -->
     <string name="appearance_title">Apparence</string>
-    <string name="appearance_subtitle">Choisissez votre thème de couleur, votre police et votre langue</string>
+    <string name="appearance_subtitle">Choisissez votre thème de couleur, votre police et votre langue.</string>
     <string name="appearance_color_theme">Thème de couleur</string>
-    <string name="appearance_color_theme_subtitle">Choisissez la couleur d’accent utilisée dans toute l’application</string>
+    <string name="appearance_color_theme_subtitle">Choisissez la couleur d’accent utilisée dans toute l’application.</string>
     <string name="theme_color_crimson">Cramoisi</string>
     <string name="theme_color_ocean">Océan</string>
     <string name="theme_color_violet">Violet</string>
@@ -335,53 +335,53 @@
     <string name="theme_color_rose">Rose</string>
     <string name="theme_color_white">Blanc</string>
     <string name="appearance_amoled_mode">Mode AMOLED</string>
-    <string name="appearance_amoled_mode_subtitle">Utiliser un noir pur pour les arrière-plans de l’application</string>
+    <string name="appearance_amoled_mode_subtitle">Utiliser un noir pur pour les arrière-plans de l’application.</string>
     <string name="appearance_amoled_surfaces_mode">Surfaces noir pur</string>
-    <string name="appearance_amoled_surfaces_mode_subtitle">Mettre aussi les cartes, panneaux et conteneurs en noir pur</string>
+    <string name="appearance_amoled_surfaces_mode_subtitle">Mettre aussi les cartes, panneaux et conteneurs en noir pur.</string>
     <string name="appearance_settings_style">Style des paramètres</string>
-    <string name="appearance_settings_style_subtitle">Choisir comment les écrans de paramètres sont présentés</string>
+    <string name="appearance_settings_style_subtitle">Choisir comment les écrans de paramètres sont présentés.</string>
     <string name="settings_style_classic">Par défaut</string>
-    <string name="settings_style_classic_desc">Disposition standard avec des cartes</string>
+    <string name="settings_style_classic_desc">Disposition standard avec des cartes.</string>
     <string name="settings_style_zen">Minimal</string>
-    <string name="settings_style_zen_desc">Disposition simple et épurée</string>
+    <string name="settings_style_zen_desc">Disposition simple et épurée.</string>
     <string name="settings_style_horizon">Barre supérieure</string>
-    <string name="settings_style_horizon_desc">Onglets de navigation en haut</string>
+    <string name="settings_style_horizon_desc">Onglets de navigation en haut.</string>
     <string name="appearance_font_and_language">Police et langue</string>
-    <string name="appearance_font_and_language_subtitle">Choisissez la police et la langue utilisées dans toute l’application</string>
+    <string name="appearance_font_and_language_subtitle">Choisissez la police et la langue utilisées dans toute l’application.</string>
     <string name="cd_selected">Sélectionné</string>
 
     <!-- AboutScreen -->
     <string name="about_title">À propos</string>
-    <string name="about_subtitle">Informations sur l’application, mises à jour et liens légaux</string>
-    <string name="about_made_with_love">Fait avec ❤️ par Tapframe et ses amis</string>
+    <string name="about_subtitle">Informations sur l’application, mises à jour et liens légaux.</string>
+    <string name="about_made_with_love">Fait avec ❤️ par Makoff et ses amis</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_check_updates">Vérifier les mises à jour</string>
-    <string name="about_check_updates_subtitle">Télécharger la dernière version</string>
+    <string name="about_check_updates_subtitle">Télécharger la dernière version.</string>
     <string name="about_privacy_policy">Politique de confidentialité</string>
-    <string name="about_privacy_policy_subtitle">Consulter notre politique de confidentialité</string>
+    <string name="about_privacy_policy_subtitle">Consulter notre politique de confidentialité.</string>
     <string name="about_supporters_contributors">Soutiens et contributeurs</string>
-    <string name="about_supporters_contributors_subtitle">Remerciements et crédits du projet</string>
+    <string name="about_supporters_contributors_subtitle">Remerciements et crédits du projet.</string>
 
     <!-- SettingsScreen categories -->
     <string name="settings_account">Compte</string>
     <string name="settings_profiles">Profils</string>
     <string name="settings_layout">Disposition</string>
     <string name="settings_content_discovery">Contenu et découverte</string>
-    <string name="settings_content_discovery_subtitle">Addons, plugins, catalogues et sources de découverte</string>
-    <string name="settings_content_discovery_addons_subtitle">Gérer les addons, l’ordre des catalogues et les collections</string>
-    <string name="settings_content_discovery_plugins_subtitle">Gérer les dépôts et les fournisseurs de flux</string>
+    <string name="settings_content_discovery_subtitle">Addons, plugins, catalogues et sources de découverte.</string>
+    <string name="settings_content_discovery_addons_subtitle">Gérer les addons, l’ordre des catalogues et les collections.</string>
+    <string name="settings_content_discovery_plugins_subtitle">Gérer les dépôts et les fournisseurs de flux.</string>
     <string name="settings_plugins">Plugins</string>
-    <string name="settings_plugins_subtitle">Dépôts et fournisseurs</string>
+    <string name="settings_plugins_subtitle">Dépôts et fournisseurs.</string>
     <string name="settings_integration">Intégrations</string>
     <string name="settings_playback">Lecture</string>
-    <string name="settings_trakt_subtitle">Ouvrir l’écran de connexion Trakt</string>
+    <string name="settings_trakt_subtitle">Ouvrir l’écran de connexion Trakt.</string>
     <string name="settings_network">Débit réseau</string>
-    <string name="settings_network_subtitle">Diagnostics de la latence et du débit descendant</string>
+    <string name="settings_network_subtitle">Diagnostics de la latence et du débit descendant.</string>
     <string name="settings_advanced">Avancé</string>
-    <string name="settings_advanced_subtitle">Performance, navigation, cache et diagnostics</string>
+    <string name="settings_advanced_subtitle">Performance, navigation, cache et diagnostics.</string>
     <string name="network_speed_test_run">Lancer le test de débit</string>
     <string name="network_speed_test_running">Test de débit en cours</string>
-    <string name="network_speed_test_subtitle">Mesurer la latence et le débit descendant</string>
+    <string name="network_speed_test_subtitle">Mesurer la latence et le débit descendant.</string>
     <string name="network_testing_latency">Mesure de la latence</string>
     <string name="network_testing_download">Mesure du débit descendant</string>
     <string name="network_results_title">Résultats</string>
@@ -397,7 +397,7 @@
     <string name="advanced_sentry_reports">Rapports de plantage Sentry</string>
     <string name="advanced_sentry_reports_subtitle">Envoyer les rapports de plantage et d’ANR avec un contexte sûr. Activé par défaut.</string>
     <string name="advanced_playback_issue_reports">Rapports de problèmes de lecture</string>
-    <string name="advanced_playback_issue_reports_subtitle">Affiche des boutons de signalement pendant la lecture, les chargements longs et les erreurs de lecture</string>
+    <string name="advanced_playback_issue_reports_subtitle">Affiche des boutons de signalement pendant la lecture, les chargements longs et les erreurs de lecture.</string>
     <string name="sentry_enable_dialog_title">Activer les rapports de plantage ?</string>
     <string name="sentry_enable_dialog_subtitle">Les rapports de plantage aident à identifier les défaillances spécifiques à un appareil sans vous demander de reproduire le problème avec des journaux ADB.</string>
     <string name="sentry_disable_dialog_title">Désactiver les rapports de plantage ?</string>
@@ -416,7 +416,7 @@
     <string name="advanced_fast_horizontal_navigation">Navigation horizontale rapide</string>
     <string name="advanced_fast_horizontal_navigation_subtitle">Augmenter la vitesse de répétition du D-pad dans les rangées tout en conservant la limitation de répétition.</string>
     <string name="advanced_nuvio_performance_mode">Mémoire native ExoPlayer</string>
-    <string name="advanced_nuvio_performance_mode_subtitle">Active l’allocateur natif haute performance, la mémoire hors tas et les optimisations réseau pour une lecture plus fluide</string>
+    <string name="advanced_nuvio_performance_mode_subtitle">Active l’allocateur natif haute performance, la mémoire hors tas et les optimisations réseau pour une lecture plus fluide.</string>
     <string name="buffer_device_ram_info">RAM de l’appareil : %s</string>
     <string name="buffer_safe_limit_info">Limite de sécurité recommandée : %d Mo</string>
     <string name="buffer_safe_status">Sûr : dans la limite recommandée pour votre appareil.</string>
@@ -429,27 +429,27 @@
     <string name="advanced_compose_highlighter">Surligneur Compose</string>
     <string name="advanced_compose_highlighter_subtitle">Faire clignoter les bordures autour des éléments d’interface en recomposition pour le débogage des performances.</string>
     <string name="advanced_clear_cw_cache">Effacer le cache de Continuer à regarder</string>
-    <string name="advanced_clear_cw_cache_subtitle">Supprimer les miniatures, titres et données d’enrichissement en cache pour Continuer à regarder</string>
+    <string name="advanced_clear_cw_cache_subtitle">Supprimer les miniatures, titres et données d’enrichissement en cache pour Continuer à regarder.</string>
     <string name="advanced_clear_cw_cache_done">Cache effacé</string>
     <string name="advanced_remember_last_profile">Se souvenir du dernier profil</string>
     <string name="advanced_remember_last_profile_subtitle">Ouvrir le dernier profil utilisé sur cet appareil, au lieu du profil fixe.</string>
     <string name="settings_debug">Débogage</string>
-    <string name="settings_plugins_section_subtitle">Gérer les dépôts, fournisseurs et états des plugins</string>
-    <string name="settings_account_section_subtitle">Compte et état de la synchronisation</string>
+    <string name="settings_plugins_section_subtitle">Gérer les dépôts, fournisseurs et états des plugins.</string>
+    <string name="settings_account_section_subtitle">Compte et état de la synchronisation.</string>
     <string name="account_stat_addons">addons</string>
     <string name="account_stat_plugins">plugins</string>
     <string name="account_stat_library">bibliothèque</string>
     <string name="account_stat_progress">progression</string>
     <string name="account_stat_watched">vus</string>
     <string name="settings_integrations_section">Intégrations</string>
-    <string name="settings_integrations_section_subtitle">Gérer les intégrations disponibles</string>
-    <string name="settings_tmdb_subtitle">Contrôles d’enrichissement des métadonnées</string>
-    <string name="settings_mdblist_subtitle">Fournisseurs de notes externes</string>
-    <string name="settings_animeskip_subtitle">Horodatages pour passer les intros/outros d’animés</string>
+    <string name="settings_integrations_section_subtitle">Gérer les intégrations disponibles.</string>
+    <string name="settings_tmdb_subtitle">Contrôles d’enrichissement des métadonnées.</string>
+    <string name="settings_mdblist_subtitle">Fournisseurs de notes externes.</string>
+    <string name="settings_animeskip_subtitle">Horodatages pour passer les intros/outros d’animés.</string>
 
     <!-- PlaybackSettingsScreen -->
     <string name="playback_title">Paramètres de lecture</string>
-    <string name="playback_subtitle">Configurer la lecture vidéo et les sous-titres</string>
+    <string name="playback_subtitle">Configurer la lecture vidéo et les sous-titres.</string>
     <string name="cd_decrease">Diminuer</string>
     <string name="cd_increase">Augmenter</string>
     <string name="action_cancel">Annuler</string>
@@ -536,10 +536,10 @@
     <string name="playback_afr_capability_disable_button">Désactiver AFR</string>
     <string name="playback_afr_capability_disable_resolution_button">Désactiver l’adaptation de résolution</string>
     <string name="playback_afr_capability_disable_both_button">Désactiver les deux</string>
-    <string name="playback_player_external_desc">Toujours ouvrir les flux dans une application externe</string>
-    <string name="playback_player_ask_desc">Choisir le lecteur à chaque fois</string>
+    <string name="playback_player_external_desc">Toujours ouvrir les flux dans une application externe.</string>
+    <string name="playback_player_ask_desc">Choisir le lecteur à chaque fois.</string>
     <string name="playback_player_auto">Auto (meilleur pour le contenu)</string>
-    <string name="playback_player_auto_desc">ExoPlayer pour les films et séries · MPV pour les animés</string>
+    <string name="playback_player_auto_desc">ExoPlayer pour les films et séries · MPV pour les animés.</string>
     <string name="playback_engine_exoplayer_desc">Compatibilité avec les fonctionnalités multimédias actuelles.</string>
     <string name="playback_engine_mvplayer_desc">Utilise libmpv avec des commandes à l’écran. Expérimental.</string>
 
@@ -547,7 +547,7 @@
     <string name="video_section">Vidéo</string>
     <string name="audio_trailer_section">Bande-annonce</string>
     <string name="audio_autoplay_trailers">Lecture automatique des bandes-annonces</string>
-    <string name="audio_autoplay_trailers_sub">Lire automatiquement les bandes-annonces sur l’écran de détail après une période d’inactivité</string>
+    <string name="audio_autoplay_trailers_sub">Lire automatiquement les bandes-annonces sur l’écran de détail après une période d’inactivité.</string>
     <string name="audio_trailer_delay">Délai de la bande-annonce</string>
     <string name="audio_section">Audio</string>
     <string name="audio_lang_default">Par défaut (fichier média)</string>
@@ -556,9 +556,9 @@
     <string name="audio_lang_original_hint">Nécessite que l’enrichissement TMDB soit activé</string>
     <string name="audio_preferred_lang">Langue audio préférée</string>
     <string name="audio_skip_silence">Passer les silences</string>
-    <string name="audio_skip_silence_sub">Passer les passages silencieux de l’audio pendant la lecture</string>
+    <string name="audio_skip_silence_sub">Passer les passages silencieux de l’audio pendant la lecture.</string>
     <string name="audio_remember_delay_per_device">Mémoriser le délai audio par appareil</string>
-    <string name="audio_remember_delay_per_device_sub">Enregistrer et restaurer le délai audio du lecteur pour la sortie audio actuelle</string>
+    <string name="audio_remember_delay_per_device_sub">Enregistrer et restaurer le délai audio du lecteur pour la sortie audio actuelle.</string>
     <string name="audio_advanced_section">Audio avancé</string>
     <string name="audio_advanced_warning">Ces paramètres peuvent causer des problèmes sur certains appareils. Ne modifiez que si vous savez ce que vous faites.</string>
     <string name="audio_decoder_device_only">Décodeurs de l’appareil uniquement</string>
@@ -566,7 +566,7 @@
     <string name="audio_decoder_prefer_app">Préférer les décodeurs de l’application (FFmpeg)</string>
     <string name="audio_decoder_priority">Priorité du décodeur</string>
     <string name="audio_tunneled">Lecture tunnelisée</string>
-    <string name="audio_tunneled_sub">Synchronisation audio/vidéo au niveau matériel. Peut améliorer la lecture sur certains appareils Android TV</string>
+    <string name="audio_tunneled_sub">Synchronisation audio/vidéo au niveau matériel. Peut améliorer la lecture sur certains appareils Android TV.</string>
     <string name="audio_force_optical_passthrough">Forcer le transcodage AC-3 (optique/SPDIF)</string>
     <string name="audio_force_optical_passthrough_sub">Transcode les formats multicanaux (TrueHD, DTS, AAC, etc.) en Dolby Digital 5.1 en temps réel pour les connexions optiques/SPDIF.</string>
     <string name="audio_mpv_hwdec_title">Décodage matériel (MPV uniquement)</string>
@@ -593,22 +593,22 @@
     <string name="sub_preferred_lang">Langue préférée</string>
     <string name="sub_secondary_lang">Langue préférée secondaire</string>
     <string name="sub_use_forced_subtitles">Utiliser les sous-titres forcés</string>
-    <string name="sub_use_forced_subtitles_desc">Préférer les sous-titres forcés lorsque l’audio correspond à la langue des sous-titres&#160;; si indisponibles, ne rien sélectionner</string>
+    <string name="sub_use_forced_subtitles_desc">Préférer les sous-titres forcés lorsque l’audio correspond à la langue des sous-titres&#160;; si indisponibles, ne rien sélectionner.</string>
     <string name="sub_show_only_preferred_languages">Afficher uniquement les langues préférées</string>
-    <string name="sub_show_only_preferred_languages_desc">Masquer toutes les autres langues de sous-titres dans la liste de sélection</string>
+    <string name="sub_show_only_preferred_languages_desc">Masquer toutes les autres langues de sous-titres dans la liste de sélection.</string>
     <string name="sub_organization">Organisation des sous-titres</string>
     <string name="sub_size">Taille</string>
     <string name="sub_vertical_offset">Décalage vertical</string>
     <string name="sub_bold">Gras</string>
-    <string name="sub_bold_sub">Utiliser une police en gras pour les sous-titres</string>
+    <string name="sub_bold_sub">Utiliser une police en gras pour les sous-titres.</string>
     <string name="sub_text_color">Couleur du texte</string>
     <string name="sub_bg_color">Couleur de fond</string>
     <string name="sub_outline">Contour</string>
-    <string name="sub_outline_sub">Ajouter un contour autour du texte des sous-titres pour une meilleure visibilité</string>
+    <string name="sub_outline_sub">Ajouter un contour autour du texte des sous-titres pour une meilleure visibilité.</string>
     <string name="sub_outline_color">Couleur du contour</string>
     <string name="sub_advanced_section">Rendu avancé des sous-titres</string>
     <string name="sub_libass">Utiliser libass pour les sous-titres ASS/SSA</string>
-    <string name="sub_libass_sub">Expérimental : rendu ASS/SSA avancé (styles, positionnement, animations)</string>
+    <string name="sub_libass_sub">Expérimental : rendu ASS/SSA avancé (styles, positionnement, animations).</string>
     <string name="sub_libass_mode">Mode de rendu libass</string>
     <string name="sub_mode_overlay_gl">Superposition OpenGL (recommandée)</string>
     <string name="sub_mode_overlay_gl_sub">Meilleure qualité avec prise en charge du HDR. Rendu des sous-titres sur un thread séparé.</string>
@@ -628,7 +628,7 @@
 
     <!-- PlaybackAutoPlaySettings -->
     <string name="autoplay_reuse_last_link">Réutiliser le dernier lien</string>
-    <string name="autoplay_reuse_last_link_sub">Lire automatiquement votre dernier flux fonctionnel pour ce même film/épisode tant que le cache est valide</string>
+    <string name="autoplay_reuse_last_link_sub">Lire automatiquement votre dernier flux fonctionnel pour ce même film/épisode tant que le cache est valide.</string>
     <string name="autoplay_last_link_cache">Durée du cache du dernier lien</string>
     <string name="cache_duration_hour_one">%1$d heure</string>
     <string name="cache_duration_hour_other">%1$d heures</string>
@@ -681,13 +681,13 @@
 
     <!-- LayoutSettingsScreen -->
     <string name="layout_title">Paramètres de disposition</string>
-    <string name="layout_subtitle">Ajuster la disposition de l’accueil, la visibilité du contenu et le comportement des affiches</string>
+    <string name="layout_subtitle">Ajuster la disposition de l’accueil, la visibilité du contenu et le comportement des affiches.</string>
     <string name="layout_classic">Vue classique</string>
     <string name="layout_grid">Vue en grille</string>
     <string name="layout_modern">Vue moderne</string>
-    <string name="layout_classic_desc">Parcourir les catégories horizontalement</string>
-    <string name="layout_grid_desc">Tout parcourir dans une grille verticale avec une section hero</string>
-    <string name="layout_modern_desc">Hero fixe avec une seule rangée active pour une navigation plus rapide</string>
+    <string name="layout_classic_desc">Parcourir les catégories horizontalement.</string>
+    <string name="layout_grid_desc">Tout parcourir dans une grille verticale avec une section hero.</string>
+    <string name="layout_modern_desc">Hero fixe avec une seule rangée active pour une navigation plus rapide.</string>
     <string name="layout_section_home">Disposition de l’accueil</string>
     <string name="layout_section_home_desc">Choisir la structure et la source hero.</string>
     <string name="layout_landscape_posters">Affiches paysage</string>
@@ -720,7 +720,7 @@
     <string name="layout_catalog_type_sub">Afficher le suffixe de type à côté du nom du catalogue (film/série).</string>
     <string name="layout_hide_unreleased">Masquer le contenu non sorti</string>
     <string name="layout_hide_unreleased_sub">Masquer les films et séries qui ne sont pas encore sortis.</string>
-    <string name="layout_section_detail">Page de détail</string>
+    <string name="layout_section_detail">Page de détails</string>
     <string name="layout_section_detail_desc">Paramètres pour les écrans de détail et d’épisodes.</string>
     <string name="layout_section_continue_watching">Continuer à regarder</string>
     <string name="layout_section_continue_watching_desc">Paramètres pour la section Continuer à regarder.</string>
@@ -735,7 +735,7 @@
     <string name="layout_show_unaired_next_up">Afficher les épisodes à venir</string>
     <string name="layout_show_unaired_next_up_sub">Inclut les épisodes à venir dans Continuer à regarder avant leur diffusion.</string>
     <string name="layout_trailer_button">Afficher le bouton bande-annonce</string>
-    <string name="layout_trailer_button_sub">Afficher le bouton bande-annonce sur la page de détail (uniquement quand une bande-annonce est disponible).</string>
+    <string name="layout_trailer_button_sub">Afficher le bouton bande-annonce sur la page de détails (uniquement quand une bande-annonce est disponible).</string>
     <string name="layout_prefer_external_meta">Préférer les métadonnées de l’addon externe</string>
     <string name="layout_prefer_external_meta_sub">Utiliser les métadonnées de l’addon externe au lieu de l’addon de catalogue.</string>
     <string name="layout_show_full_release_date">Afficher la date de sortie complète</string>
@@ -782,75 +782,75 @@
 
     <!-- MDBListSettingsScreen -->
     <string name="mdblist_title">Notes MDBList</string>
-    <string name="mdblist_subtitle">Configurer les notes externes affichées dans le détail</string>
+    <string name="mdblist_subtitle">Configurer les notes externes affichées dans le détail.</string>
     <string name="mdblist_enable_title">Activer les notes MDBList</string>
-    <string name="mdblist_enable_subtitle">Récupérer les notes de fournisseurs externes dans l’écran de détail des métadonnées</string>
+    <string name="mdblist_enable_subtitle">Récupérer les notes de fournisseurs externes dans l’écran de détail des métadonnées.</string>
     <string name="mdblist_api_key_title">Clé API</string>
-    <string name="mdblist_api_key_subtitle">Requise pour récupérer les notes depuis MDBList</string>
+    <string name="mdblist_api_key_subtitle">Requise pour récupérer les notes depuis MDBList.</string>
     <string name="mdblist_trakt_title">Trakt</string>
-    <string name="mdblist_trakt_subtitle">Afficher la note Trakt</string>
+    <string name="mdblist_trakt_subtitle">Afficher la note Trakt.</string>
     <string name="mdblist_imdb_title">IMDb</string>
-    <string name="mdblist_imdb_subtitle">Afficher la note IMDb (et masquer la ligne IMDb par défaut si disponible)</string>
+    <string name="mdblist_imdb_subtitle">Afficher la note IMDb (et masquer la ligne IMDb par défaut si disponible).</string>
     <string name="mdblist_tmdb_title">TMDB</string>
-    <string name="mdblist_tmdb_subtitle">Afficher la note TMDB</string>
+    <string name="mdblist_tmdb_subtitle">Afficher la note TMDB.</string>
     <string name="mdblist_letterboxd_title">Letterboxd</string>
-    <string name="mdblist_letterboxd_subtitle">Afficher la note Letterboxd</string>
+    <string name="mdblist_letterboxd_subtitle">Afficher la note Letterboxd.</string>
     <string name="mdblist_tomatoes_title">Rotten Tomatoes</string>
-    <string name="mdblist_tomatoes_subtitle">Afficher la note des critiques</string>
+    <string name="mdblist_tomatoes_subtitle">Afficher la note des critiques.</string>
     <string name="mdblist_audience_title">Note du public</string>
-    <string name="mdblist_audience_subtitle">Afficher la note du public</string>
+    <string name="mdblist_audience_subtitle">Afficher la note du public.</string>
     <string name="mdblist_metacritic_title">Metacritic</string>
-    <string name="mdblist_metacritic_subtitle">Afficher la note Metacritic</string>
+    <string name="mdblist_metacritic_subtitle">Afficher la note Metacritic.</string>
     <string name="mdblist_dialog_title">Clé API MDBList</string>
-    <string name="mdblist_dialog_subtitle">Entrez votre clé API pour récupérer les notes externes</string>
+    <string name="mdblist_dialog_subtitle">Entrez votre clé API pour récupérer les notes externes.</string>
     <string name="mdblist_dialog_placeholder">Entrez la clé API MDBList</string>
     <string name="mdblist_not_set">Non défini</string>
     <string name="mdblist_invalid_api_key">Clé API MDBList non valide</string>
 
     <!-- Anime-Skip -->
     <string name="animeskip_title">Anime Skip</string>
-    <string name="animeskip_subtitle">Configurez votre ID client Anime Skip pour passer les intros/outros des animés</string>
+    <string name="animeskip_subtitle">Configurez votre ID client Anime Skip pour passer les intros/outros des animés.</string>
     <string name="animeskip_enable_title">Activer Anime Skip</string>
-    <string name="animeskip_enable_subtitle">Récupérer les horodatages de saut depuis anime-skip.com</string>
+    <string name="animeskip_enable_subtitle">Récupérer les horodatages de saut depuis anime-skip.com.</string>
     <string name="animeskip_client_id_title">ID client</string>
-    <string name="animeskip_client_id_subtitle">Requis pour récupérer les horodatages de saut depuis anime-skip.com</string>
+    <string name="animeskip_client_id_subtitle">Requis pour récupérer les horodatages de saut depuis anime-skip.com.</string>
     <string name="animeskip_dialog_title">ID client Anime Skip</string>
-    <string name="animeskip_dialog_subtitle">Créez votre propre ID client sur anime-skip.com/account/settings</string>
+    <string name="animeskip_dialog_subtitle">Créez votre propre ID client sur anime-skip.com/account/settings.</string>
     <string name="animeskip_dialog_placeholder">Entrez l’ID client</string>
     <string name="animeskip_invalid_client_id">ID client non valide</string>
     <string name="action_clear">Effacer</string>
 
     <!-- TmdbSettingsScreen -->
     <string name="tmdb_title">Enrichissement TMDB</string>
-    <string name="tmdb_subtitle">Choisir les champs de métadonnées provenant de TMDB</string>
+    <string name="tmdb_subtitle">Choisir les champs de métadonnées provenant de TMDB.</string>
     <string name="tmdb_enable_title">Activer l’enrichissement TMDB</string>
-    <string name="tmdb_enable_subtitle">Utiliser TMDB comme source de métadonnées pour enrichir les données de l’addon</string>
+    <string name="tmdb_enable_subtitle">Utiliser TMDB comme source de métadonnées pour enrichir les données de l’addon.</string>
     <string name="tmdb_modern_home_title">Activer sur l’accueil moderne</string>
-    <string name="tmdb_modern_home_subtitle">Appliquer également l’enrichissement TMDB aux hero et aux cartes sélectionnées de l’accueil moderne</string>
+    <string name="tmdb_modern_home_subtitle">Appliquer également l’enrichissement TMDB aux hero et aux cartes sélectionnées de l’accueil moderne.</string>
     <string name="tmdb_enrich_continue_watching_title">Enrichir Continuer à regarder</string>
-    <string name="tmdb_enrich_continue_watching_subtitle">Appliquer l’enrichissement TMDB aux éléments de Continuer à regarder</string>
+    <string name="tmdb_enrich_continue_watching_subtitle">Appliquer l’enrichissement TMDB aux éléments de Continuer à regarder.</string>
     <string name="tmdb_language_title">Langue</string>
-    <string name="tmdb_language_subtitle">Langue des métadonnées TMDB pour le titre, le logo et les champs activés</string>
+    <string name="tmdb_language_subtitle">Langue des métadonnées TMDB pour le titre, le logo et les champs activés.</string>
     <string name="tmdb_artwork_title">Illustrations</string>
-    <string name="tmdb_artwork_subtitle">Logo et images d’arrière-plan depuis TMDB</string>
+    <string name="tmdb_artwork_subtitle">Logo et images d’arrière-plan depuis TMDB.</string>
     <string name="tmdb_basic_info_title">Informations de base</string>
-    <string name="tmdb_basic_info_subtitle">Description, genres et note depuis TMDB</string>
+    <string name="tmdb_basic_info_subtitle">Description, genres et note depuis TMDB.</string>
     <string name="tmdb_details_title">Détails</string>
-    <string name="tmdb_details_subtitle">Durée, date de sortie, pays et langue depuis TMDB</string>
+    <string name="tmdb_details_subtitle">Durée, date de sortie, pays et langue depuis TMDB.</string>
     <string name="tmdb_credits_title">Crédits</string>
-    <string name="tmdb_credits_subtitle">Casting avec photos, réalisateur et scénariste depuis TMDB</string>
+    <string name="tmdb_credits_subtitle">Casting avec photos, réalisateur et scénariste depuis TMDB.</string>
     <string name="tmdb_productions_title">Productions</string>
-    <string name="tmdb_productions_subtitle">Sociétés de production depuis TMDB</string>
+    <string name="tmdb_productions_subtitle">Sociétés de production depuis TMDB.</string>
     <string name="tmdb_networks_title">Chaînes</string>
-    <string name="tmdb_networks_subtitle">Chaînes avec logos depuis TMDB</string>
+    <string name="tmdb_networks_subtitle">Chaînes avec logos depuis TMDB.</string>
     <string name="tmdb_episodes_title">Épisodes</string>
-    <string name="tmdb_episodes_subtitle">Titres, résumés, miniatures et durée des épisodes depuis TMDB</string>
+    <string name="tmdb_episodes_subtitle">Titres, résumés, miniatures et durée des épisodes depuis TMDB.</string>
     <string name="tmdb_trailers_title">Bandes-annonces</string>
-    <string name="tmdb_trailers_subtitle">Candidats de bandes-annonces depuis les vidéos TMDB pour la section bande-annonce de la page de détail</string>
+    <string name="tmdb_trailers_subtitle">Candidats de bandes-annonces depuis les vidéos TMDB pour la section bande-annonce de la page de détails.</string>
     <string name="tmdb_more_like_this_title">Similaires</string>
-    <string name="tmdb_more_like_this_subtitle">Arrière-plans de recommandations TMDB sur la page de détail</string>
+    <string name="tmdb_more_like_this_subtitle">Arrière-plans de recommandations TMDB sur la page de détails.</string>
     <string name="tmdb_collections_title">Collections</string>
-    <string name="tmdb_collections_subtitle">Collections de films par date de sortie TMDB</string>
+    <string name="tmdb_collections_subtitle">Collections de films par date de sortie TMDB.</string>
 
     <string name="tmdb_language_dialog_title">Langue TMDB</string>
 
@@ -875,15 +875,15 @@
     <string name="trakt_login_instruction">Appuyez sur Connexion pour démarrer l’authentification Trakt. Un code QR apparaîtra ici.</string>
     <string name="trakt_missing_credentials">TRAKT_CLIENT_ID / TRAKT_CLIENT_SECRET manquants dans local.properties.</string>
     <string name="trakt_watch_progress_title">Progression</string>
-    <string name="trakt_watch_progress_subtitle">Choisir quelle source de progression alimente la reprise et Continuer à regarder</string>
+    <string name="trakt_watch_progress_subtitle">Choisir quelle source de progression alimente la reprise et Continuer à regarder.</string>
     <string name="trakt_watch_progress_dialog_title">Progression</string>
     <string name="trakt_watch_progress_dialog_subtitle">Choisir si la reprise et Continuer à regarder utilisent Trakt ou Kovelyx Sync, tout en maintenant le scrobbling Trakt actif.</string>
     <string name="trakt_watch_progress_source_trakt">Trakt</string>
     <string name="trakt_watch_progress_source_nuvio">Progression locale</string>
     <string name="trakt_library_source_title">Source de la bibliothèque</string>
-    <string name="trakt_library_source_subtitle">Choisir quelle bibliothèque utiliser pour enregistrer et afficher votre collection</string>
+    <string name="trakt_library_source_subtitle">Choisir quelle bibliothèque utiliser pour enregistrer et afficher votre collection.</string>
     <string name="trakt_library_source_dialog_title">Source de la bibliothèque</string>
-    <string name="trakt_library_source_dialog_subtitle">Choisir où enregistrer et gérer les éléments de votre bibliothèque</string>
+    <string name="trakt_library_source_dialog_subtitle">Choisir où enregistrer et gérer les éléments de votre bibliothèque.</string>
     <string name="trakt_library_source_trakt">Trakt</string>
     <string name="trakt_library_source_nuvio">Bibliothèque locale</string>
     <string name="trakt_library_source_trakt_selected">Bibliothèque Trakt sélectionnée</string>
@@ -893,19 +893,19 @@
     <string name="trakt_watch_progress_trakt_selected">Source de progression définie sur Trakt</string>
     <string name="trakt_watch_progress_nuvio_selected">Source de progression définie sur Kovelyx Sync</string>
     <string name="trakt_continue_watching_window">Période de Continuer à regarder</string>
-    <string name="trakt_continue_watching_subtitle">Historique Trakt pris en compte pour Continuer à regarder</string>
+    <string name="trakt_continue_watching_subtitle">Historique Trakt pris en compte pour Continuer à regarder.</string>
     <string name="trakt_unaired_next_up">Épisodes suivants non diffusés</string>
-    <string name="trakt_unaired_next_up_subtitle">Afficher les épisodes à venir avant leur diffusion</string>
+    <string name="trakt_unaired_next_up_subtitle">Afficher les épisodes à venir avant leur diffusion.</string>
     <string name="trakt_unaired_shown">Affichés</string>
     <string name="trakt_unaired_hidden">Masqués</string>
     <string name="trakt_unaired_now_shown">Les épisodes suivants non diffusés sont désormais affichés</string>
     <string name="trakt_unaired_now_hidden">Les épisodes suivants non diffusés sont désormais masqués</string>
     <string name="trakt_comments_title">Commentaires</string>
-    <string name="trakt_comments_subtitle">Afficher les critiques Trakt sur les pages de métadonnées</string>
+    <string name="trakt_comments_subtitle">Afficher les critiques Trakt sur les pages de détails.</string>
     <string name="trakt_comments_dialog_title">Commentaires</string>
-    <string name="trakt_comments_dialog_subtitle">Choisissez si les pages de métadonnées doivent afficher les critiques Trakt lorsque votre compte est connecté.</string>
-    <string name="trakt_comments_now_shown">Les critiques Trakt sont désormais affichées sur les pages de métadonnées</string>
-    <string name="trakt_comments_now_hidden">Les critiques Trakt sont désormais masquées des pages de métadonnées</string>
+    <string name="trakt_comments_dialog_subtitle">Choisissez si les pages de détails doivent afficher les critiques Trakt lorsque votre compte est connecté.</string>
+    <string name="trakt_comments_now_shown">Les critiques Trakt sont désormais affichées sur les pages de détails</string>
+    <string name="trakt_comments_now_hidden">Les critiques Trakt sont désormais masquées des pages de détails</string>
     <string name="trakt_cached_label">En cache</string>
     <string name="trakt_stat_movies">Films</string>
     <string name="trakt_stat_shows">Séries</string>
@@ -928,26 +928,26 @@
 
     <!-- DebugSettingsScreen -->
     <string name="debug_title">Débogage</string>
-    <string name="debug_subtitle">Outils développeur et options expérimentales (builds de débogage uniquement)</string>
+    <string name="debug_subtitle">Outils développeur et options expérimentales (builds de débogage uniquement).</string>
     <string name="debug_section_popup">Test de popup / boîte de dialogue</string>
     <string name="debug_playback_error_title">Écran d’erreur de lecture</string>
-    <string name="debug_playback_error_subtitle">Afficher une erreur de lecture simulée</string>
+    <string name="debug_playback_error_subtitle">Afficher une erreur de lecture simulée.</string>
     <string name="debug_section_progress">Indicateur de progression</string>
     <string name="debug_progress_indicator_title">Indicateur de chargement</string>
-    <string name="debug_progress_indicator_subtitle">Prévisualiser l’animation de chargement partagée aux tailles d’interface courantes</string>
+    <string name="debug_progress_indicator_subtitle">Prévisualiser l’animation de chargement partagée aux tailles d’interface courantes.</string>
     <string name="debug_progress_indicator_small">Petit</string>
     <string name="debug_progress_indicator_default">Par défaut</string>
     <string name="debug_progress_indicator_large">Grand</string>
     <string name="debug_section_features">Options expérimentales</string>
     <string name="debug_account_tab_title">Onglet compte</string>
-    <string name="debug_account_tab_subtitle">Afficher l’onglet compte dans la navigation des paramètres</string>
+    <string name="debug_account_tab_subtitle">Afficher l’onglet compte dans la navigation des paramètres.</string>
     <string name="debug_sync_code_title">Fonctionnalités de code de synchronisation</string>
-    <string name="debug_sync_code_subtitle">Afficher les boutons pour générer et saisir un code de synchronisation dans les paramètres du compte</string>
+    <string name="debug_sync_code_subtitle">Afficher les boutons pour générer et saisir un code de synchronisation dans les paramètres du compte.</string>
     <string name="debug_buffer_logs_title">Activer les logs BUFFER</string>
-    <string name="debug_buffer_logs_subtitle">Émettre périodiquement les diagnostics du buffer du lecteur dans logcat (désactivé par défaut)</string>
+    <string name="debug_buffer_logs_subtitle">Émettre périodiquement les diagnostics du buffer du lecteur dans logcat (désactivé par défaut).</string>
     <string name="debug_section_account">Compte</string>
     <string name="debug_manual_signin_title">Connexion manuelle</string>
-    <string name="debug_manual_signin_subtitle">Se connecter avec un e-mail et un mot de passe (auth Kovelyx)</string>
+    <string name="debug_manual_signin_subtitle">Se connecter avec un e-mail et un mot de passe (auth Kovelyx).</string>
     <string name="debug_email_placeholder">E-mail</string>
     <string name="debug_password_placeholder">Mot de passe</string>
     <string name="debug_signing_in">Connexion en cours\u2026</string>
@@ -957,17 +957,17 @@
     <string name="debug_dismiss">Fermer</string>
     <string name="debug_section_library">Bibliothèque</string>
     <string name="debug_generate_library_title">Générer les éléments de la bibliothèque</string>
-    <string name="debug_generate_library_subtitle">Ajouter des films/séries aléatoires à la bibliothèque pour tester</string>
+    <string name="debug_generate_library_subtitle">Ajouter des films/séries aléatoires à la bibliothèque pour tester.</string>
     <string name="debug_generate_library_placeholder">Nombre d’éléments</string>
     <string name="debug_generate_library_button">Générer</string>
     <string name="debug_generating_library">Génération\u2026</string>
 
     <!-- ProfileSettingsContent -->
     <string name="profile_title">Profils</string>
-    <string name="profile_subtitle">Gérer les profils utilisateurs pour ce compte</string>
+    <string name="profile_subtitle">Gérer les profils utilisateurs pour ce compte.</string>
     <string name="profile_manage_button">Gérer les profils</string>
     <string name="profile_manage_title">Gérer les profils</string>
-    <string name="profile_manage_subtitle">Choisir, modifier ou créer un profil</string>
+    <string name="profile_manage_subtitle">Choisir, modifier ou créer un profil.</string>
     <string name="profile_manage_hint">Sélectionnez un profil à gérer</string>
     <string name="profile_primary_label">Principal</string>
     <string name="profile_shares_primary">Partage les %1$s du profil principal</string>
@@ -1055,10 +1055,10 @@
     <string name="addon_empty">Aucun addon installé. Ajoutez-en un pour commencer.</string>
     <string name="addon_remove">Supprimer</string>
     <string name="addon_manage_from_phone_title">Gérer depuis le téléphone</string>
-    <string name="addon_manage_from_phone_subtitle">Scannez un code QR pour gérer les addons et les catalogues depuis votre téléphone</string>
-    <string name="addon_manage_collections_from_phone_subtitle">Scannez un code QR pour gérer les collections depuis votre téléphone</string>
+    <string name="addon_manage_from_phone_subtitle">Scannez un code QR pour gérer les addons et les catalogues depuis votre téléphone.</string>
+    <string name="addon_manage_collections_from_phone_subtitle">Scannez un code QR pour gérer les collections depuis votre téléphone.</string>
     <string name="addon_reorder_title">Réorganiser les catalogues de l’accueil</string>
-    <string name="addon_reorder_subtitle">Contrôle l’ordre des rangées de catalogues sur l’accueil (classique + moderne + grille)</string>
+    <string name="addon_reorder_subtitle">Contrôle l’ordre des rangées de catalogues sur l’accueil (classique + moderne + grille).</string>
     <string name="addon_qr_scan_instruction">Scannez avec votre téléphone pour gérer les addons et les catalogues</string>
     <string name="addon_qr_collections_scan_instruction">Scannez avec votre téléphone pour gérer les collections</string>
     <string name="addon_qr_close">Fermer</string>
@@ -1073,8 +1073,8 @@
     <string name="addon_confirm_reject">Rejeter</string>
     <string name="addon_confirm_confirm">Confirmer</string>
     <string name="addon_refresh_action">Actualiser les addons</string>
-    <string name="addon_refresh_default_subtitle">Récupère les dernières modifications des addons pour le profil actuel</string>
-    <string name="addon_refresh_done_subtitle">Addons actualisés à l’instant</string>
+    <string name="addon_refresh_default_subtitle">Récupère les dernières modifications des addons pour le profil actuel.</string>
+    <string name="addon_refresh_done_subtitle">Addons actualisés à l’instant.</string>
     <string name="addon_pending_collections_updated">Collections mises à jour</string>
     <string name="addon_pending_collections_replace">%1$d collection(s) vont remplacer les collections actuelles</string>
 
@@ -1101,9 +1101,9 @@
     <string name="p2p_consent_enable">Activer le P2P</string>
     <string name="p2p_consent_cancel">Annuler</string>
     <string name="settings_p2p_title">Streaming P2P</string>
-    <string name="settings_p2p_subtitle">Autoriser les flux pair-à-pair (torrent)</string>
+    <string name="settings_p2p_subtitle">Autoriser les flux pair-à-pair (torrent).</string>
     <string name="settings_p2p_hide_stats_title">Masquer les statistiques torrent</string>
-    <string name="settings_p2p_hide_stats_subtitle">Masquer la mémoire tampon, les seeders, les pairs et la vitesse de téléchargement pendant le chargement et la lecture</string>
+    <string name="settings_p2p_hide_stats_subtitle">Masquer la mémoire tampon, les seeders, les pairs et la vitesse de téléchargement pendant le chargement et la lecture.</string>
     <string name="p2p_download_title">Téléchargement du moteur P2P</string>
     <string name="p2p_download_subtitle">Il s’agit d’un téléchargement unique requis pour le streaming P2P.</string>
     <string name="stream_type_external">Externe</string>
@@ -1302,7 +1302,7 @@
     <string name="search_keyboard_hint">Appuyez sur OK sur le clavier pour rechercher</string>
     <string name="search_placeholder">Rechercher des films et séries</string>
     <string name="search_start_title">Lancer une recherche</string>
-    <string name="search_start_subtitle">Saisissez au moins 2 caractères</string>
+    <string name="search_start_subtitle">Saisissez au moins 2 caractères.</string>
     <string name="search_start_subtitle_no_discover">Découvrir est désactivé. Saisissez au moins 2 caractères</string>
     <string name="search_recent_title">Recherches récentes</string>
     <string name="search_recent_clear">Effacer l’historique</string>
@@ -1378,19 +1378,19 @@
     <string name="library_type_items">éléments</string>
     <string name="library_empty_local_title">Aucun %1$s pour le moment</string>
     <string name="library_empty_trakt_title">Aucun %1$s dans cette liste</string>
-    <string name="library_empty_local_subtitle">Commencez à enregistrer vos favoris pour les voir ici</string>
-    <string name="library_empty_trakt_subtitle">Utilisez + dans les détails pour ajouter des éléments à la liste de suivi ou aux listes</string>
+    <string name="library_empty_local_subtitle">Commencez à enregistrer vos favoris pour les voir ici.</string>
+    <string name="library_empty_trakt_subtitle">Utilisez + dans les détails pour ajouter des éléments à la liste de suivi ou aux listes.</string>
     <string name="library_empty_trakt_not_auth_title">Trakt non connecté</string>
-    <string name="library_empty_trakt_not_auth_subtitle">Connectez votre compte Trakt dans les paramètres pour voir votre bibliothèque Trakt</string>
+    <string name="library_empty_trakt_not_auth_subtitle">Connectez votre compte Trakt dans les paramètres pour voir votre bibliothèque Trakt.</string>
 
     <!-- AccountSettingsContent -->
     <string name="account_loading">Chargement\u2026</string>
     <string name="account_sync_description">Synchronisez votre bibliothèque, votre progression, vos addons et plugins entre vos appareils.</string>
     <string name="account_sync_restart_note">La synchronisation n’est pas en temps réel entre les appareils actifs. Redémarrez cet appareil après vous être connecté ou pour récupérer les modifications effectuées ailleurs.</string>
     <string name="account_signin_qr_title">Connexion par code QR</string>
-    <string name="account_signin_qr_subtitle">Scannez un code QR et complétez la connexion par e-mail sur votre téléphone</string>
+    <string name="account_signin_qr_subtitle">Scannez un code QR et complétez la connexion par e-mail sur votre téléphone.</string>
     <string name="account_signin_email_title">Se connecter</string>
-    <string name="account_signin_email_subtitle">Saisissez l’e-mail et le mot de passe de votre compte auto-hébergé</string>
+    <string name="account_signin_email_subtitle">Saisissez l’e-mail et le mot de passe de votre compte auto-hébergé.</string>
     <string name="account_signed_in_label">Connecté</string>
     <string name="account_total_label">Total</string>
     <string name="account_loading_sync">Chargement des données de synchronisation\u2026</string>
@@ -1453,11 +1453,11 @@
     <string name="plugin_repositories_section">Dépôts (%1$d)</string>
     <string name="plugin_providers_section">Fournisseurs (%1$d)</string>
     <string name="plugin_title">Plugins</string>
-    <string name="plugin_subtitle">Gérer les scrapers et fournisseurs locaux</string>
+    <string name="plugin_subtitle">Gérer les scrapers et fournisseurs locaux.</string>
     <string name="plugin_add_repository">Ajouter un dépôt</string>
     <string name="plugin_add_btn">Ajouter</string>
     <string name="plugin_manage_from_phone_title">Gérer depuis le téléphone</string>
-    <string name="plugin_manage_from_phone_subtitle">Scannez un code QR pour ajouter ou supprimer des dépôts depuis votre téléphone</string>
+    <string name="plugin_manage_from_phone_subtitle">Scannez un code QR pour ajouter ou supprimer des dépôts depuis votre téléphone.</string>
     <string name="plugin_qr_instruction">Scannez avec votre téléphone pour gérer les dépôts</string>
     <string name="plugin_qr_close">Fermer</string>
     <string name="plugin_confirm_title">Confirmer les modifications de dépôts</string>
@@ -1481,7 +1481,7 @@
 
     <!-- ProfileSelectionScreen -->
     <string name="profile_selection_title">Qui regarde ?</string>
-    <string name="profile_selection_subtitle">Sélectionnez un profil pour continuer</string>
+    <string name="profile_selection_subtitle">Sélectionnez un profil pour continuer.</string>
     <string name="profile_selection_hint">Maintenez enfoncé pour gérer le profil</string>
     <string name="profile_selection_empty">Aucun profil trouvé</string>
     <string name="profile_selection_primary_badge">Principal</string>
@@ -1502,11 +1502,11 @@
     <!-- CatalogSeeAllScreen -->
     <string name="catalog_see_all_from">depuis %1$s</string>
     <string name="catalog_see_all_empty_title">Aucun élément disponible</string>
-    <string name="catalog_see_all_empty_subtitle">Essayez un autre catalogue ou revenez plus tard</string>
+    <string name="catalog_see_all_empty_subtitle">Essayez un autre catalogue ou revenez plus tard.</string>
 
     <!-- LayoutSelectionScreen -->
     <string name="layout_selection_welcome">Bienvenue sur Kovelyx</string>
-    <string name="layout_selection_subtitle">Choisissez la disposition de votre écran d’accueil</string>
+    <string name="layout_selection_subtitle">Choisissez la disposition de votre écran d’accueil.</string>
     <string name="layout_selection_continue">Continuer</string>
 
     <!-- UpdatePromptDialog -->
@@ -1540,9 +1540,9 @@
     <string name="discover_select_catalog">Sélectionner</string>
     <string name="discover_genre_default">Par défaut</string>
     <string name="discover_empty_no_catalog_title">Sélectionnez un catalogue</string>
-    <string name="discover_empty_no_catalog_subtitle">Choisissez un catalogue à parcourir</string>
+    <string name="discover_empty_no_catalog_subtitle">Choisissez un catalogue à parcourir.</string>
     <string name="discover_empty_no_content_title">Aucun contenu trouvé</string>
-    <string name="discover_empty_no_content_subtitle">Essayez un autre genre ou catalogue</string>
+    <string name="discover_empty_no_content_subtitle">Essayez un autre genre ou catalogue.</string>
 
     <!-- AddonManagerScreen -->
     <string name="addon_confirm_total_addons">Total des addons : %1$d</string>
@@ -1562,7 +1562,7 @@
     <!-- PlaybackAudioSettings -->
     <string name="audio_passthrough_info">Le passthrough audio (TrueHD, DTS, AC-3, etc.) est automatique. Lorsqu’il est connecté à un récepteur AV ou une barre de son compatible via HDMI, l’audio sans perte est envoyé tel quel sans décodage.</string>
     <string name="audio_dv_title">DV7 – repli HEVC</string>
-    <string name="audio_dv_sub">Convertit Dolby Vision Profile 7 en HEVC standard pour les appareils sans prise en charge matérielle DV</string>
+    <string name="audio_dv_sub">Convertit Dolby Vision Profile 7 en HEVC standard pour les appareils sans prise en charge matérielle DV.</string>
 
     <!-- DV7 Handling Mode -->
     <string name="dv7_handling_title">Gestion de Dolby Vision Profile 7</string>
@@ -1651,9 +1651,9 @@
 
     <!-- Search -->
     <string name="search_no_results_title">Aucun résultat</string>
-    <string name="search_no_results_subtitle">Essayez avec d’autres mots-clés</string>
+    <string name="search_no_results_subtitle">Essayez avec d’autres mots-clés.</string>
     <string name="discover_disabled_title">Découvrir est désactivé</string>
-    <string name="discover_disabled_subtitle">Activez Découvrir dans les paramètres</string>
+    <string name="discover_disabled_subtitle">Activez Découvrir dans les paramètres.</string>
 
     <!-- Library -->
     <string name="library_list_create_dialog_title">Créer une liste</string>
@@ -1824,10 +1824,10 @@
     <string name="collections_editor_pin_above">Épingler au-dessus des catalogues</string>
     <string name="collections_editor_pin_above_desc">Afficher cette collection au-dessus de tous les catalogues classiques de l’accueil. Plusieurs collections épinglées suivent l’ordre de création des collections.</string>
     <string name="collections_editor_focus_glow">Halo de sélection</string>
-    <string name="collections_editor_focus_glow_desc">Utiliser le halo TV natif sur les cartes de catalogue personnalisées de cette collection sur l’accueil</string>
+    <string name="collections_editor_focus_glow_desc">Utiliser le halo TV natif sur les cartes de catalogue personnalisées de cette collection sur l’accueil.</string>
     <string name="collections_editor_view_mode">Mode d’affichage</string>
     <string name="collections_editor_show_all_tab">Afficher l’onglet « Tout »</string>
-    <string name="collections_editor_show_all_tab_desc">Regrouper tous les catalogues dans un seul onglet</string>
+    <string name="collections_editor_show_all_tab_desc">Regrouper tous les catalogues dans un seul onglet.</string>
     <string name="collections_editor_folders">Dossiers</string>
     <string name="collections_editor_add_folder">Ajouter un dossier</string>
     <string name="collections_editor_new_folder">Nouveau dossier</string>
@@ -1841,7 +1841,7 @@
     <string name="collections_editor_play_gif">Lire le GIF à la sélection</string>
     <string name="collections_editor_tile_shape">Forme de tuile</string>
     <string name="collections_editor_hide_title">Masquer le titre</string>
-    <string name="collections_editor_hide_title_desc">Afficher uniquement l’image de couverture</string>
+    <string name="collections_editor_hide_title_desc">Afficher uniquement l’image de couverture.</string>
     <string name="collections_editor_display">Affichage</string>
     <string name="collections_editor_catalogs">Catalogues</string>
     <string name="collections_editor_add_catalog">Ajouter un catalogue</string>
@@ -2011,7 +2011,7 @@
     <string name="collections_editor_genre_required">Genre requis</string>
     <string name="collections_editor_genre_optional">Filtre de genre disponible</string>
     <string name="collections_card_title">Collections</string>
-    <string name="collections_card_subtitle">Organisez vos collections et importez des catalogues JSON</string>
+    <string name="collections_card_subtitle">Organisez vos collections et importez des catalogues JSON.</string>
     <string name="collections_tab_all">Tout</string>
     <string name="collections_tab_combined">Combiné</string>
     <string name="collection_editor_remove_cd">Supprimer</string>
@@ -2033,9 +2033,9 @@
 
 
     <!-- Locale parity (matches values/strings.xml additions on dev) -->
-    <string name="addon_manage_addons_only_from_phone_subtitle">Scannez un code QR pour installer ou supprimer des addons depuis votre téléphone</string>
+    <string name="addon_manage_addons_only_from_phone_subtitle">Scannez un code QR pour installer ou supprimer des addons depuis votre téléphone.</string>
     <string name="addon_qr_addons_only_scan_instruction">Scannez avec votre téléphone pour installer ou supprimer des addons</string>
-    <string name="web_manage_addons_only_subtitle">Installer ou supprimer des addons</string>
+    <string name="web_manage_addons_only_subtitle">Installer ou supprimer des addons.</string>
     <string name="auto_skip_intro">Intro / Générique de début</string>
     <string name="auto_skip_intro_sub">Passer automatiquement les intros et les génériques d’anime.</string>
     <string name="auto_skip_outro">Outro / Générique de fin</string>
@@ -2167,7 +2167,7 @@
     <string name="autoplay_regex_preset_no_remux_hdr">Sans REMUX/HDR</string>
 
     <!-- Sections paramètres lecture -->
-    <string name="playback_player_internal_desc">Utiliser le lecteur intégré de Kovelyx TV</string>
+    <string name="playback_player_internal_desc">Utiliser le lecteur intégré de Kovelyx TV.</string>
 
     <!-- Lecteur&#160;: torrent + pistes -->
     <string name="player_torrent_peer_info">%1$d sources · %2$d pairs</string>
@@ -2365,12 +2365,12 @@
 
     <!-- Licences &amp; attributions -->
     <string name="about_licenses_attributions">Licences &amp; attributions</string>
-    <string name="about_licenses_attributions_subtitle">Sources de données, remerciements et licences Android</string>
+    <string name="about_licenses_attributions_subtitle">Sources de données, remerciements et licences Android.</string>
     <string name="licenses_attributions_title">Licences &amp; attributions</string>
     <string name="licenses_attributions_subtitle">Fournisseurs de données, crédits et licences des composants de lecture Android utilisés par Kovelyx TV.</string>
-    <string name="licenses_attributions_section_app">LICENCE DE L’APPLICATION</string>
+    <string name="licenses_attributions_section_app">Licence de l’application</string>
     <string name="licenses_attributions_section_data">DONNÉES &amp; SERVICES</string>
-    <string name="licenses_attributions_section_playback">LICENCES DE LECTURE ANDROID</string>
+    <string name="licenses_attributions_section_playback">Licences de lecture Android</string>
     <string name="licenses_attributions_nuvio_title">Kovelyx — code source et licences</string>
     <string name="licenses_attributions_nuvio_body">Le code source et les conditions de licence sont disponibles dans le dépôt du projet. Distribué sous licence GNU General Public License v3.0.</string>
     <string name="licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>
@@ -2404,15 +2404,15 @@
 
     <!-- Mise en page&#160;: tri de Continuer à regarder -->
     <string name="layout_cw_sort_mode">Ordre de tri</string>
-    <string name="layout_cw_sort_mode_sub">Comment les éléments Continuer à regarder sont organisés</string>
+    <string name="layout_cw_sort_mode_sub">Comment les éléments Continuer à regarder sont organisés.</string>
     <string name="layout_cw_sort_default">Par défaut</string>
-    <string name="layout_cw_sort_default_desc">Trier les éléments du plus récent au plus ancien</string>
+    <string name="layout_cw_sort_default_desc">Trier les éléments du plus récent au plus ancien.</string>
     <string name="layout_cw_sort_streaming">Style streaming</string>
-    <string name="layout_cw_sort_streaming_desc">Les éléments sortis d’abord, ceux à venir à la fin</string>
+    <string name="layout_cw_sort_streaming_desc">Les éléments sortis d’abord, ceux à venir à la fin.</string>
 
     <!-- Trakt&#160;: source des recommandations Similaires -->
     <string name="trakt_more_like_this_source_title">Source de la section Similaires</string>
-    <string name="trakt_more_like_this_source_subtitle">Choisissez la provenance des recommandations sur les pages de détails</string>
+    <string name="trakt_more_like_this_source_subtitle">Choisissez la provenance des recommandations sur les pages de détails.</string>
     <string name="trakt_more_like_this_source_dialog_title">Source de la section Similaires</string>
     <string name="trakt_more_like_this_source_dialog_subtitle">Sélectionnez la source des recommandations affichées sur les pages de détails.</string>
     <string name="trakt_more_like_this_source_trakt">Trakt</string>
@@ -2436,9 +2436,9 @@
 
     <!-- Plugins&#160;: paramètres globaux -->
     <string name="plugin_enable_plugins_title">Activer les fournisseurs de plugins globalement</string>
-    <string name="plugin_enable_plugins_subtitle">Utiliser les fournisseurs de plugins lors de la recherche de flux</string>
+    <string name="plugin_enable_plugins_subtitle">Utiliser les fournisseurs de plugins lors de la recherche de flux.</string>
     <string name="plugin_group_by_repository_title">Grouper les fournisseurs de plugins par dépôt</string>
-    <string name="plugin_group_by_repository_subtitle">Dans Flux, afficher un fournisseur par dépôt au lieu d’un par source</string>
+    <string name="plugin_group_by_repository_subtitle">Dans Flux, afficher un fournisseur par dépôt au lieu d’un par source.</string>
 
     <!-- Collections&#160;: confirmation de suppression -->
     <string name="collections_delete_confirm_title">Supprimer la collection&#160;?</string>
@@ -2459,9 +2459,9 @@
     <string name="audio_maintain_original_audio_on_downmix_subtitle">Quand il est désactivé, la normalisation du downmix peut réduire le volume global.</string>
 
     <!-- Debrid&#160;: intégration de comptes cloud (expérimental) -->
-    <string name="settings_debrid_subtitle">Sources de comptes cloud expérimentales</string>
+    <string name="settings_debrid_subtitle">Sources de comptes cloud expérimentales.</string>
     <string name="debrid_title">Debrid</string>
-    <string name="debrid_subtitle">Sources de comptes cloud expérimentales</string>
+    <string name="debrid_subtitle">Sources de comptes cloud expérimentales.</string>
     <string name="debrid_experimental_notice">La prise en charge de Debrid est expérimentale et pourra être conservée, modifiée ou supprimée par la suite.</string>
     <string name="debrid_enable_title">Activer les sources</string>
     <string name="debrid_enable_subtitle">Afficher les résultats lisibles depuis les comptes connectés.</string>
@@ -2471,7 +2471,7 @@
     <string name="debrid_section_filters">Filtres &amp; tri</string>
     <string name="debrid_section_formatting">Paramètres web</string>
     <string name="debrid_provider_title">Fournisseur</string>
-    <string name="debrid_provider_subtitle">D’autres fournisseurs seront ajoutés ultérieurement</string>
+    <string name="debrid_provider_subtitle">D’autres fournisseurs seront ajoutés ultérieurement.</string>
     <string name="debrid_provider_torbox">Torbox</string>
     <string name="debrid_provider_available">Torbox</string>
     <string name="debrid_api_key_title">Torbox</string>
@@ -2480,9 +2480,9 @@
     <string name="debrid_dialog_subtitle">Saisissez votre clé API Torbox.</string>
     <string name="debrid_dialog_placeholder">Saisir la clé API Torbox</string>
     <string name="debrid_real_debrid_api_key_title">Jeton API Real-Debrid</string>
-    <string name="debrid_real_debrid_api_key_subtitle">Requis pour la résolution locale des liens Real-Debrid</string>
+    <string name="debrid_real_debrid_api_key_subtitle">Requis pour la résolution locale des liens Real-Debrid.</string>
     <string name="debrid_real_debrid_dialog_title">Jeton API Real-Debrid</string>
-    <string name="debrid_real_debrid_dialog_subtitle">Saisissez votre jeton API Real-Debrid pour Direct Debrid</string>
+    <string name="debrid_real_debrid_dialog_subtitle">Saisissez votre jeton API Real-Debrid pour Direct Debrid.</string>
     <string name="debrid_real_debrid_dialog_placeholder">Saisir le jeton API Real-Debrid</string>
     <string name="debrid_not_set">Non défini</string>
     <string name="debrid_invalid_torbox_api_key">Impossible de valider cette clé API.</string>
@@ -2501,7 +2501,7 @@
     <string name="debrid_stream_sort_subtitle">Choisissez l’ordre des sources Direct Debrid.</string>
     <string name="debrid_stream_sort_default">Ordre d’origine</string>
     <string name="debrid_stream_sort_quality">Meilleure qualité en premier</string>
-    <string name="debrid_stream_sort_size_desc">Plus gros en premier</string>
+    <string name="debrid_stream_sort_size_desc">Plus gros en premier.</string>
     <string name="debrid_stream_sort_size_asc">Plus petit en premier</string>
     <string name="debrid_stream_sort_original">Ordre d’origine</string>
     <string name="debrid_stream_sort_best_quality">Meilleure qualité en premier</string>
@@ -2702,7 +2702,7 @@
 
     <!-- External playback keep-alive service -->
     <string name="external_playback_notification_text">Lecture dans un lecteur externe</string>
-    <string name="external_playback_channel_description">Garde l’application active pendant la lecture sur un lecteur externe</string>
+    <string name="external_playback_channel_description">Garde l’application active pendant la lecture sur un lecteur externe.</string>
 
     <!-- Generic actions -->
     <string name="action_delete">Supprimer</string>
@@ -2733,7 +2733,7 @@
     <string name="settings_stream_size_badges_description">Affiche les badges de taille de fichier dans les résultats de flux et les panneaux de source du lecteur.</string>
     <string name="settings_stream_size_badges_title">Badges de taille</string>
     <string name="settings_stream_addon_logo_title">Logo de l’addon</string>
-    <string name="settings_stream_addon_logo_description">Affiche le logo et le nom de l’addon à côté des sources de streams.</string>
+    <string name="settings_stream_addon_logo_description">Affiche le logo et le nom de l’addon à côté des sources de flux.</string>
     <string name="settings_stream_display_section">Affichage</string>
     <string name="settings_stream_badge_position_title">Position des badges</string>
     <string name="settings_stream_badge_position_description">Choisissez si les badges Fusion et de taille apparaissent au-dessus ou en dessous des cartes de flux.</string>
@@ -2836,7 +2836,7 @@
 
     <!-- Playback diagnostics card -->
     <string name="diag_last_playback_title">Derniers diagnostics de lecture</string>
-    <string name="diag_no_data">Aucune donnée de lecture pour l’instant. Lancez un stream et revenez ici pour voir les détails de la décision DV de cette lecture.</string>
+    <string name="diag_no_data">Aucune donnée de lecture pour l’instant. Lancez un flux et revenez ici pour voir les détails de la décision DV de cette lecture.</string>
     <string name="diag_section_source_hardware">Source et matériel</string>
     <string name="diag_section_source_hardware_sub">Prenez une photo de cette carte si vous signalez un problème.</string>
     <string name="diag_label_host">Hôte</string>
@@ -2874,7 +2874,7 @@
     <string name="diag_value_never_rendered">Jamais affichée</string>
 
     <!-- Player errors -->
-    <string name="player_error_play_stream_failed">Impossible de lire le stream sélectionné</string>
+    <string name="player_error_play_stream_failed">Impossible de lire le flux sélectionné</string>
 
     <!-- Size and speed units -->
     <string name="unit_size_b">%1$d o</string>
@@ -2941,7 +2941,7 @@
     <string name="layout_ratings_hide">Masquer</string>
     <string name="layout_ratings_hide_unwatched">Masquer pour les épisodes non vus</string>
     <string name="upcoming_section_title">À venir</string>
-    <string name="settings_card_depth_title">EFFET DE RELIEF DES CARTES</string>
+    <string name="settings_card_depth_title">Effet de relief des cartes</string>
     <string name="settings_card_depth_description">Ajoute une bordure supérieure lumineuse et un léger reflet aux cartes pour un effet de relief discret.</string>
     <string name="settings_card_depth_enabled">Activer l’effet de relief</string>
     <string name="settings_card_depth_edge">Halo des bords</string>
@@ -3053,23 +3053,23 @@
     <string name="custom_theme_remote_hint">← → Ajuster · ↑ ↓ Se déplacer · Maintenir pour accélérer</string>
     <string name="custom_theme_preview_ring">Élément sélectionné</string>
     <string name="appearance_startup_splash">Écran de démarrage</string>
-    <string name="appearance_startup_splash_subtitle">Afficher le logo et le chargement après la sélection du profil</string>
+    <string name="appearance_startup_splash_subtitle">Afficher le logo et le chargement après la sélection du profil.</string>
     <string name="appearance_launcher_artwork">Visuel du lanceur</string>
-    <string name="appearance_launcher_artwork_subtitle">Choisissez l’apparence de Kovelyx sur l’accueil de votre télévision</string>
+    <string name="appearance_launcher_artwork_subtitle">Choisissez l’apparence de Kovelyx sur l’accueil de votre télévision.</string>
     <string name="ambient_mode_title">Mode ambiant</string>
-    <string name="ambient_mode_subtitle">Afficher les illustrations de vos catalogues pendant l’inactivité</string>
-    <string name="ambient_mode_enabled_subtitle">Afficher des arrière-plans en plein écran après une période sans utiliser la télécommande</string>
+    <string name="ambient_mode_subtitle">Afficher les illustrations de vos catalogues pendant l’inactivité.</string>
+    <string name="ambient_mode_enabled_subtitle">Afficher des arrière-plans en plein écran après une période sans utiliser la télécommande.</string>
     <string name="ambient_mode_timeout">Démarrer après</string>
-    <string name="ambient_mode_timeout_subtitle">Délai avant le lancement du mode ambiant</string>
+    <string name="ambient_mode_timeout_subtitle">Délai avant le lancement du mode ambiant.</string>
     <string name="ambient_mode_catalogs">Catalogues</string>
-    <string name="ambient_mode_catalogs_subtitle">Choisissez jusqu’à 3 catalogues pour les illustrations</string>
-    <string name="ambient_mode_catalogs_dialog_subtitle">Choisissez jusqu’à 3 catalogues</string>
+    <string name="ambient_mode_catalogs_subtitle">Choisissez jusqu’à 3 catalogues pour les illustrations.</string>
+    <string name="ambient_mode_catalogs_dialog_subtitle">Choisissez jusqu’à 3 catalogues.</string>
     <string name="ambient_mode_catalogs_default">Comme la bannière principale</string>
     <string name="ambient_mode_catalogs_count">%1$d sur %2$d</string>
     <string name="appearance_app_icon_and_banner">Icône et bannière de l’application</string>
-    <string name="appearance_app_icon_and_banner_subtitle">Changer l’icône et la bannière</string>
+    <string name="appearance_app_icon_and_banner_subtitle">Changer l’icône et la bannière.</string>
     <string name="appearance_app_icon_picker_title">Choisir l’icône et la bannière</string>
-    <string name="appearance_app_icon_picker_subtitle">Chaque style comprend une icône carrée et une bannière TV assorties</string>
+    <string name="appearance_app_icon_picker_subtitle">Chaque style comprend une icône carrée et une bannière TV assorties.</string>
     <string name="appearance_app_icon_confirmation_title">Changer l’icône de l’application ?</string>
     <string name="appearance_app_icon_confirmation_message">Passer au style %1$s fermera Kovelyx. Un redémarrage de l’appareil peut être nécessaire pour actualiser la bannière TV. Sélectionnez OK pour continuer.</string>
     <string name="appearance_app_icon_change_failed">Impossible de modifier l’icône et la bannière. Réessayez.</string>
@@ -3080,16 +3080,16 @@
     <string name="appearance_app_icon_copper">Cuivre</string>
     <string name="appearance_app_icon_graphite">Graphite</string>
     <string name="about_update_banner_title">Bannière de mise à jour automatique</string>
-    <string name="about_update_banner_subtitle">Afficher une bannière lorsqu’une nouvelle version est disponible</string>
+    <string name="about_update_banner_subtitle">Afficher une bannière lorsqu’une nouvelle version est disponible.</string>
     <string name="about_update_channel_title">Canal de mise à jour</string>
-    <string name="about_update_channel_subtitle">Choisissez le type de mises à jour à recevoir</string>
+    <string name="about_update_channel_subtitle">Choisissez le type de mises à jour à recevoir.</string>
     <string name="update_channel_stable">Stable</string>
     <string name="update_channel_beta">Bêta</string>
-    <string name="update_channel_dialog_subtitle">Choisissez le type de mises à jour à recevoir</string>
+    <string name="update_channel_dialog_subtitle">Choisissez le type de mises à jour à recevoir.</string>
     <string name="update_channel_stable_description">Pour une utilisation quotidienne.</string>
     <string name="update_channel_beta_description">Versions anticipées pouvant comporter des bugs ou des dysfonctionnements.</string>
     <string name="support_nuvio_name">Soutiens et contributeurs</string>
-    <string name="licenses_attributions_section_ui">BIBLIOTHÈQUES D’INTERFACE</string>
+    <string name="licenses_attributions_section_ui">Bibliothèques d’interface</string>
     <string name="licenses_attributions_haze_title">Haze 1.7.2</string>
     <string name="licenses_attributions_haze_body">Utilisée pour les effets de flou d’arrière-plan. Créée par Chris Banes, sous licence Apache 2.0.</string>
     <string name="licenses_attributions_simkl_title">Simkl</string>
@@ -3097,13 +3097,13 @@
     <string name="settings_tracking_title">Suivi</string>
     <string name="settings_tracking_description">Connectez vos services de suivi et choisissez lesquels alimentent la bibliothèque et la reprise de lecture.</string>
     <string name="tracking_accounts_title">Comptes</string>
-    <string name="tracking_accounts_subtitle">Connecter et gérer les services de suivi</string>
+    <string name="tracking_accounts_subtitle">Connecter et gérer les services de suivi.</string>
     <string name="tracking_sources_title">Sources</string>
     <string name="tracking_sources_subtitle">Choisissez la source de votre bibliothèque et de votre progression. Le suivi de lecture est envoyé aux services connectés.</string>
     <string name="tracking_trakt_features_title">Fonctions Trakt</string>
-    <string name="tracking_trakt_features_subtitle">Historique, avis et recommandations propres à Trakt</string>
+    <string name="tracking_trakt_features_subtitle">Historique, avis et recommandations propres à Trakt.</string>
     <string name="tracking_simkl_features_title">Fonctions Simkl</string>
-    <string name="tracking_simkl_features_subtitle">Réglages propres à Simkl</string>
+    <string name="tracking_simkl_features_subtitle">Réglages propres à Simkl.</string>
     <string name="tracking_simkl_anime_id_title">Préférence d’identification des animés</string>
     <string name="tracking_simkl_anime_id_subtitle">Détermine comment les animés sont identifiés. MyAnimeList et Kitsu distinguent chaque saison au lieu de tout regrouper sous un identifiant IMDb.</string>
     <string name="tracking_simkl_anime_id_imdb">Privilégier IMDb</string>
@@ -3121,7 +3121,7 @@
     <string name="trakt_name">Trakt</string>
     <string name="simkl_name">Simkl</string>
     <string name="advanced_player_stats_hud">Statistiques de lecture à l’écran</string>
-    <string name="advanced_player_stats_hud_subtitle">Afficher un bouton pour consulter en direct le processeur, la mémoire, le tampon, le débit et la température pendant la lecture</string>
+    <string name="advanced_player_stats_hud_subtitle">Afficher un bouton pour consulter en direct le processeur, la mémoire, le tampon, le débit et la température pendant la lecture.</string>
     <string name="advanced_section_startup">Démarrage et fermeture</string>
     <string name="advanced_section_network_tests">Tests réseau</string>
     <string name="advanced_rgb565">Décodage des images RGB565</string>
@@ -3145,9 +3145,9 @@
     <string name="supporter_membership_connected_title">Patreon est connecté</string>
     <string name="supporter_membership_connected_description">Aucun niveau de soutien actif n’a été trouvé pour ce compte Patreon. Consultez les offres ou actualisez après une modification.</string>
     <string name="supporter_membership_scan_support">Scanner pour consulter l’adhésion</string>
-    <string name="supporter_membership_scan_support_description">Ouvrir la page d’adhésion sur votre téléphone</string>
+    <string name="supporter_membership_scan_support_description">Ouvrir la page d’adhésion sur votre téléphone.</string>
     <string name="supporter_membership_scan_manage">Scanner pour gérer l’adhésion</string>
-    <string name="supporter_membership_scan_manage_description">Ouvrir les réglages Patreon sur votre téléphone</string>
+    <string name="supporter_membership_scan_manage_description">Ouvrir les réglages Patreon sur votre téléphone.</string>
     <string name="cd_membership_qr">Code QR de la page d’adhésion</string>
     <string name="supporters_level_supporter">Membre de soutien</string>
     <string name="supporters_level_supporter_plus">Membre de soutien Plus</string>
@@ -3184,7 +3184,7 @@
     <string name="audio_mpv_hi10p_gnext_sw_title">Décodage logiciel G-NEXT Hi10P (MPV uniquement)</string>
     <string name="audio_mpv_hi10p_gnext_sw_subtitle">Utiliser le décodage logiciel G-NEXT pour la vidéo H.264 Hi10P. À activer uniquement si la lecture Hi10P se fige ou échoue.</string>
     <string name="sub_strip_sdh">Supprimer les indications SDH des sous-titres</string>
-    <string name="sub_strip_sdh_desc">Masquer les descriptions sonores et les noms des locuteurs dans les sous-titres</string>
+    <string name="sub_strip_sdh_desc">Masquer les descriptions sonores et les noms des locuteurs dans les sous-titres.</string>
     <string name="autoplay_preload_next_episode">Précharger les sources de l’épisode suivant</string>
     <string name="autoplay_preload_next_episode_sub">Rechercher les sources en arrière-plan avant l’apparition du bouton de l’épisode suivant.</string>
     <string name="autoplay_post_play_recommendations">Recommandations après lecture</string>
@@ -3213,7 +3213,7 @@
     <string name="layout_cw_card_style_wide">Large</string>
     <string name="layout_cw_card_style_poster">Affiche</string>
     <string name="layout_cw_sort_split_upcoming">Séparer les épisodes à venir</string>
-    <string name="layout_cw_sort_split_upcoming_desc">Déplacer les épisodes non encore diffusés dans une ligne distincte</string>
+    <string name="layout_cw_sort_split_upcoming_desc">Déplacer les épisodes non encore diffusés dans une ligne distincte.</string>
     <string name="layout_trailer_play_in_background">Lire en arrière-plan</string>
     <string name="layout_trailer_play_in_background_sub">Afficher la bande-annonce à la place de l’arrière-plan tout en gardant la page visible.</string>
     <string name="layout_trailer_pause_on_scroll">Mettre en pause au défilement</string>
@@ -3238,7 +3238,7 @@
     <string name="layout_custom_poster_screen_details">Fiche détaillée</string>
     <string name="layout_custom_poster_screen_tv_recommendations">Recommandations TV</string>
     <string name="layout_always_show_landscape_clearlogo">Toujours utiliser l’arrière-plan et le logo pour les affiches horizontales</string>
-    <string name="layout_always_show_landscape_clearlogo_sub">Ignorer l’affiche horizontale de l’extension et utiliser un arrière-plan avec logo superposé.</string>
+    <string name="layout_always_show_landscape_clearlogo_sub">Ignorer l’affiche horizontale de l’addon et utiliser un arrière-plan avec logo superposé.</string>
     <string name="web_custom_poster_title">Source d’affiches personnalisées</string>
     <string name="web_custom_poster_subtitle">Collez un modèle d’URL d’affiche et appuyez sur Enregistrer.</string>
     <string name="web_custom_poster_label">Modèle d’URL</string>
@@ -3266,7 +3266,7 @@
     <string name="settings_search_toggle">Rechercher dans les paramètres</string>
     <string name="profile_avatar_category_supporter">Membre de soutien</string>
     <string name="profile_copy_settings_apply">Appliquer</string>
-    <string name="addon_delete_confirm_title">Supprimer l’extension ?</string>
+    <string name="addon_delete_confirm_title">Supprimer l’addon ?</string>
     <string name="addon_delete_confirm_message">Voulez-vous vraiment supprimer cet élément ?</string>
     <string name="addon_delete_no">Non</string>
     <string name="addon_delete_yes">Oui</string>
@@ -3343,7 +3343,7 @@
     <!-- Compléments français TV : profils, données, erreurs et sous-titres -->
     <string name="web_custom_poster_placeholder">https://example.com/poster?id={id}&amp;id_type={id_type}&amp;type={type}</string>
     <string name="mdblist_name">MDBList</string>
-    <string name="mdblist_tracking_description">Synchroniser l’historique et la progression de lecture entre les appareils</string>
+    <string name="mdblist_tracking_description">Synchroniser l’historique et la progression de lecture entre les appareils.</string>
     <string name="mdblist_account_fallback">Utilisateur MDBList</string>
     <string name="mdblist_insufficient_scope">MDBList n’a pas accordé la permission de modifier l’historique. Reconnectez-vous en autorisant l’écriture.</string>
     <string name="mdblist_awaiting_instruction">Scannez le QR code ou saisissez ce code à l’adresse indiquée.</string>
@@ -3365,14 +3365,14 @@
     <string name="mdblist_ratings_connected_account">Compte connecté utilisé</string>
     <string name="mdblist_ratings_key_override_subtitle">Une clé API remplace le compte connecté pour les notes. Effacez-la pour réutiliser ce compte.</string>
     <string name="mdblist_mal_title">MyAnimeList</string>
-    <string name="mdblist_mal_subtitle">Afficher la note MyAnimeList</string>
+    <string name="mdblist_mal_subtitle">Afficher la note MyAnimeList.</string>
     <string name="mdblist_show_on_hero_title">Afficher les notes sur la bannière</string>
-    <string name="mdblist_show_on_hero_subtitle">Afficher les notes MDBList sur la bannière principale, en mode moderne et classique</string>
+    <string name="mdblist_show_on_hero_subtitle">Afficher les notes MDBList sur la bannière principale, en mode moderne et classique.</string>
     <string name="mdblist_rating_order_title">Ordre des notes</string>
     <string name="mdblist_rating_order_subtitle">Les trois premières notes disponibles s’affichent sur la bannière moderne. Utilisez les flèches pour les réorganiser.</string>
-    <string name="tracking_mdblist_features_subtitle">Paramètres propres à MDBList</string>
+    <string name="tracking_mdblist_features_subtitle">Paramètres propres à MDBList.</string>
     <string name="debug_member_tier_title">Simuler un niveau de soutien</string>
-    <string name="debug_member_tier_subtitle">Choisir le niveau de soutien renvoyé pour cette version de test</string>
+    <string name="debug_member_tier_subtitle">Choisir le niveau de soutien renvoyé pour cette version de test.</string>
     <string name="debug_member_tier_none">Aucun</string>
     <string name="debug_member_tier_two">Membre de soutien Plus</string>
     <string name="profile_editor_tab_avatar">Avatar</string>
@@ -3390,14 +3390,14 @@
     <string name="profile_copy_settings_copying">Copie en cours…</string>
     <string name="profile_copy_settings_credentials_off">Clés API : ne pas copier</string>
     <string name="profile_copy_settings_credentials_on">Clés API : copier les clés manquantes</string>
-    <string name="profile_copy_settings_details">Les clés API existantes sont conservées. OAuth, extensions, plugins, accueil, PIN, historique, bibliothèque, téléchargements et réglages propres à l’appareil restent inchangés.</string>
-    <string name="profile_copy_settings_exclusions">OAuth, extensions, plugins, accueil, PIN, historique, bibliothèque, téléchargements et réglages propres à l’appareil restent inchangés.</string>
+    <string name="profile_copy_settings_details">Les clés API existantes sont conservées. OAuth, addons, plugins, accueil, PIN, historique, bibliothèque, téléchargements et réglages propres à l’appareil restent inchangés.</string>
+    <string name="profile_copy_settings_exclusions">OAuth, addons, plugins, accueil, PIN, historique, bibliothèque, téléchargements et réglages propres à l’appareil restent inchangés.</string>
     <string name="profile_copy_settings_success">Paramètres copiés de %1$s vers %2$s.</string>
     <string name="profile_copy_settings_error">Impossible de copier les paramètres. Vérifiez la connexion et réessayez.</string>
     <string name="profile_copy_settings_created_success">Profil créé avec les paramètres de %1$s.</string>
     <string name="profile_copy_settings_created_error">Le profil a été créé, mais la copie des paramètres a échoué. Réessayez depuis les options du profil.</string>
     <string name="profile_create_error">Impossible de créer le profil. Réessayez.</string>
-    <string name="settings_p2p_cache_size_description">Données torrent conservées sur cet appareil pour accélérer les prochaines lectures</string>
+    <string name="settings_p2p_cache_size_description">Données torrent conservées sur cet appareil pour accélérer les prochaines lectures.</string>
     <string name="player_live_watched">EN DIRECT %1$s</string>
     <string name="player_switch_to_mpv">Passer au lecteur MPV</string>
     <string name="stream_info_bitrate_file">Débit binaire du fichier</string>
@@ -3431,9 +3431,9 @@
     <string name="library_status_completed">Terminé</string>
     <string name="library_status_dropped">Abandonné</string>
     <string name="library_empty_simkl_title">Aucun contenu dans la catégorie « %1$s »</string>
-    <string name="library_empty_simkl_subtitle">Utilisez + sur une fiche pour ajouter un titre à un statut Simkl</string>
+    <string name="library_empty_simkl_subtitle">Utilisez + sur une fiche pour ajouter un titre à un statut Simkl.</string>
     <string name="library_empty_simkl_not_auth_title">Simkl non connecté</string>
-    <string name="library_empty_simkl_not_auth_subtitle">Connectez votre compte Simkl dans les paramètres pour afficher sa bibliothèque</string>
+    <string name="library_empty_simkl_not_auth_subtitle">Connectez votre compte Simkl dans les paramètres pour afficher sa bibliothèque.</string>
     <string name="server_options_connect_custom">Se connecter à un serveur personnalisé</string>
     <string name="server_options_use_official">Utiliser le serveur par défaut</string>
     <string name="custom_server_title">Se connecter à un serveur personnalisé</string>
@@ -3469,7 +3469,7 @@
     <string name="diag_value_disk_cache_not_used">Désactivé — non utilisé pour ce flux</string>
     <string name="diag_value_disk_cache_usage">%1$s lus, %2$s évincés</string>
     <string name="autosync_setting_title">Synchronisation automatique des sous-titres</string>
-    <string name="autosync_setting_description">Aligner les sous-titres de l’extension sur les sous-titres intégrés à la vidéo.</string>
+    <string name="autosync_setting_description">Aligner les sous-titres de l’addon sur les sous-titres intégrés à la vidéo.</string>
     <string name="autosync_tolerance_title">Tolérance de synchronisation</string>
     <string name="autosync_tolerance_description">Conserver le décalage d’origine lorsqu’une correction plus petite que cette tolérance suffit.</string>
     <string name="autosync_tolerance_off">Désactivé</string>
