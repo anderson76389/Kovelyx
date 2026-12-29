@@ -1,9 +1,12 @@
 package com.kovelyx.tv.ui.screens.profile
 
+import com.kovelyx.maintenance.ui.ProfileAura
+import com.kovelyx.maintenance.ui.ProfileAuraBrandColor
 import com.kovelyx.maintenance.ui.RefreshProfileMedia
 import com.kovelyx.maintenance.ui.profileHex
 import com.kovelyx.maintenance.ui.androidProfileThumbnail
 import com.kovelyx.maintenance.ui.rememberProfileArtworkColor
+import com.kovelyx.maintenance.ui.rememberProfileArtworkColors
 import kotlinx.coroutines.flow.collect
 
 import androidx.tv.material3.MaterialTheme
@@ -89,11 +92,9 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
@@ -253,7 +254,7 @@ fun ProfileSelectionScreen(
         profileBackgroundCatalog.associateBy { it.id }
     }
     val memberAccess = Membership.access
-    var focusedAvatarColor by remember { mutableStateOf(Color(0xFF1E88E5)) }
+    var focusedAvatarColor by remember { mutableStateOf(ProfileAuraBrandColor) }
     var focusedProfileId by remember { mutableStateOf<Int?>(null) }
     var showCreateProfile by remember { mutableStateOf(false) }
     var longPressedProfile by remember { mutableStateOf<UserProfile?>(null) }
@@ -382,10 +383,10 @@ fun ProfileSelectionScreen(
             null -> backgroundProfile?.avatarUrl?.takeIf { it.isNotBlank() }
                 ?: backgroundProfile?.avatarId?.let(avatarImageUrlsById::get)
         }
-        val artworkColor = rememberProfileArtworkColor(artwork, ::androidProfileThumbnail)
+        val artworkColors = rememberProfileArtworkColors(artwork, ::androidProfileThumbnail)
         // Keep splash background in sync with whichever profile is focused
         // so the splash matches after the user clicks.
-        LaunchedEffect(profileBackground, backgroundProfile, artworkColor) {
+        LaunchedEffect(profileBackground, backgroundProfile, artworkColors) {
             val bgUrl = when (profileBackground) {
                 is ProfileBackgroundArtwork.Custom -> profileBackground.url
                 is ProfileBackgroundArtwork.Catalog -> profileBackground.background.imageFile?.toURI()?.toString()
@@ -397,7 +398,7 @@ fun ProfileSelectionScreen(
                 null -> null
             }
             onProfileFocusChanged?.invoke(
-                artworkColor?.profileHex() ?: backgroundProfile?.avatarColorHex,
+                artworkColors.profileHex() ?: backgroundProfile?.avatarColorHex,
                 bgUrl,
                 cacheKey
             )
@@ -409,7 +410,7 @@ fun ProfileSelectionScreen(
         }
 
         ProfileSelectionBackground(
-            focusedAvatarColor = artworkColor ?: overlayProfileColor ?: focusedAvatarColor,
+            profileColors = artworkColors.ifEmpty { listOf(overlayProfileColor ?: focusedAvatarColor) },
             profileBackground = profileBackground
         )
 
@@ -899,22 +900,11 @@ private fun ProfileOptionsSectionHeading(title: String) {
 
 @Composable
 private fun ProfileSelectionBackground(
-    focusedAvatarColor: Color,
+    profileColors: List<Color>,
     profileBackground: ProfileBackgroundArtwork?
 ) {
-    val animatedAvatarColor by animateColorAsState(
-        targetValue = focusedAvatarColor,
-        animationSpec = tween(durationMillis = 520),
-        label = "focusedAvatarColor"
-    )
-    // Use fixed dark colors so the gradient is consistent.
-    // Otherwise, profile selector and splash screen needs to know about user template
-    val baseBg = Color(0xFF121212)
-    val baseBgElevated = Color(0xFF1E1E1E)
-    val gradientTop = lerp(baseBgElevated, animatedAvatarColor, 0.3f)
-    val gradientMid = lerp(baseBg, animatedAvatarColor, 0.14f)
-    val halfFadeStrong = animatedAvatarColor.copy(alpha = 0.26f)
-    val halfFadeSoft = animatedAvatarColor.copy(alpha = 0.08f)
+    // The splash paints the same backdrop, so opening a profile changes nothing behind the logo.
+    ProfileAura(colors = profileColors, modifier = Modifier.fillMaxSize())
 
     AnimatedContent(
         targetState = profileBackground,
@@ -940,34 +930,9 @@ private fun ProfileSelectionBackground(
             is ProfileBackgroundArtwork.Custom -> CustomProfileBackgroundImage(
                 imageUrl = background.url,
                 contentDescription = null,
-                modifier = Modifier.fillMaxSize().background(gradientTop)
+                modifier = Modifier.fillMaxSize()
             )
-            null -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        .background(
-                            brush = Brush.verticalGradient(
-                                colorStops = arrayOf(
-                                    0f to gradientTop,
-                                    0.42f to gradientMid,
-                                    1f to baseBg
-                                )
-                            )
-                        )
-                        .background(
-                            brush = Brush.horizontalGradient(
-                                colorStops = arrayOf(
-                                    0f to halfFadeStrong,
-                                    0.45f to halfFadeSoft,
-                                    0.72f to Color.Transparent,
-                                    1f to Color.Transparent
-                                )
-                            )
-                        )
-                )
-            }
+            null -> Unit
         }
     }
 }

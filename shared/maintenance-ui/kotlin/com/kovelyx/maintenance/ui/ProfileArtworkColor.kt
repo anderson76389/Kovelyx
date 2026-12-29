@@ -21,33 +21,42 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/** Sample once per selection. Never follow the animation clock of a GIF. */
 @Composable
 internal fun rememberProfileArtworkColor(
     source: String?,
     thumbnail: suspend (PlatformContext, String) -> ImageBitmap?
-): Color? {
+): Color? = rememberProfileArtworkColors(source, thumbnail).firstOrNull()
+
+/** Sample once per selection. Never follow the animation clock of a GIF. */
+@Composable
+internal fun rememberProfileArtworkColors(
+    source: String?,
+    thumbnail: suspend (PlatformContext, String) -> ImageBitmap?
+): List<Color> {
     val context = LocalPlatformContext.current
-    var tone by remember(context, source) { mutableStateOf<Color?>(null) }
+    var tone by remember(context, source) { mutableStateOf(emptyList<Color>()) }
     LaunchedEffect(context, source) {
         if (source.isNullOrBlank()) return@LaunchedEffect
         delay(100) // Skip profiles crossed quickly with the remote or mouse.
         tone = try {
             withContext(Dispatchers.Default) {
-                val bitmap = thumbnail(context, source) ?: return@withContext null
-                if (bitmap.width.toLong() * bitmap.height !in 1L..262144L) return@withContext null
+                val bitmap = thumbnail(context, source) ?: return@withContext emptyList()
+                if (bitmap.width.toLong() * bitmap.height !in 1L..262144L) return@withContext emptyList()
                 val pixels = IntArray(bitmap.width * bitmap.height)
                 bitmap.readPixels(pixels)
-                profilePaletteArgb(pixels)?.let { Color(it) }
+                profilePaletteArgb(pixels, 3).map { Color(it) }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            null // An unavailable or unreadable image keeps the stored profile colour.
+            emptyList() // An unavailable or unreadable image keeps the stored profile colour.
         }
     }
     return tone
 }
+
+/** Colours kept as text, such as #aa3300,#0044cc. */
+internal fun List<Color>.profileHex(): String? = takeIf { it.isNotEmpty() }?.joinToString(",") { it.profileHex() }
 
 internal fun Color.profileHex(): String =
     "#" + (toArgb() and 0xffffff).toString(16).padStart(6, '0')

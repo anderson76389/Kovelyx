@@ -1,8 +1,8 @@
 package com.kovelyx.tv
 
+import com.kovelyx.maintenance.ui.WordmarkIntro
 import com.kovelyx.maintenance.ui.profileHex
 import com.kovelyx.maintenance.ui.androidProfileThumbnail
-import com.kovelyx.maintenance.ui.rememberProfileArtworkColor
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -108,6 +108,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import com.kovelyx.maintenance.ui.rememberProfileArtworkColors
 import com.kovelyx.tv.ui.screens.ambient.AmbientIdleController
 import com.kovelyx.tv.ui.screens.ambient.AmbientModeHost
 import com.kovelyx.tv.ui.components.LocalStartupLoadingState
@@ -652,7 +653,7 @@ open class MainActivity : ComponentActivity() {
                     is ProfileBackgroundSelection.Catalog -> null
                     null -> activeProfileAvatarImageUrl
                 }
-                val artworkHex = rememberProfileArtworkColor(splashArtwork, ::androidProfileThumbnail)?.profileHex()
+                val artworkHex = rememberProfileArtworkColors(splashArtwork, ::androidProfileThumbnail).profileHex()
                 val splashBackground = remember(
                     profileBgSelection, profileBgCatalog, activeProfile, activeProfileId, artworkHex,
                     focusedSplashColor, focusedSplashBgUrl, focusedSplashCacheKey,
@@ -1261,7 +1262,7 @@ open class MainActivity : ComponentActivity() {
                         enabled = startupSplashEnabled,
                         complete = startupLoadingState.complete,
                         destination = startupDestination
-                    )
+                    ) || WordmarkIntro.playing
                     val animatedSplashAlpha by animateFloatAsState(
                         targetValue = if (showSplash) 1f else 0f,
                         animationSpec = tween(if (showSplash) 0 else 400),
