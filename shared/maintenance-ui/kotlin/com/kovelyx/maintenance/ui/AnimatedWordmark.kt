@@ -49,11 +49,18 @@ private const val WordmarkIntroMillis = HoldMillis + WordmarkIntroFrames / Frame
 // A busy start-up may skip frames. The intro then waits instead of jumping ahead.
 private const val LongestStepMillis = 34f
 
-/** Played once per launch. Every loading screen reads the same position. */
+/** Played at launch and again for each chosen profile. Every loading screen reads the same position. */
 internal object WordmarkIntro {
     private var elapsed by mutableFloatStateOf(0f)
     private var visible by mutableIntStateOf(0)
     private var lastFrame = 0L
+
+    /** Changes with each replay, so that a logo already on screen moves again. */
+    var round by mutableIntStateOf(0)
+        private set
+
+    /** The logo is a little smaller after a profile choice than at launch. */
+    val afterProfileChoice: Boolean get() = round > 0
 
     val finished: Boolean by derivedStateOf { elapsed >= WordmarkIntroMillis }
 
@@ -61,6 +68,12 @@ internal object WordmarkIntro {
     val playing: Boolean by derivedStateOf { visible > 0 && !finished }
 
     val frame: Float get() = ((elapsed - HoldMillis) * FramesPerMillis).coerceIn(0f, WordmarkIntroFrames)
+
+    /** The person has just chosen a profile. */
+    fun replay() {
+        elapsed = 0f
+        round++
+    }
 
     fun enter() {
         visible++
@@ -104,7 +117,7 @@ internal fun AnimatedWordmark(
         WordmarkIntro.enter()
         onDispose { WordmarkIntro.leave() }
     }
-    LaunchedEffect(Unit) { WordmarkIntro.play() }
+    LaunchedEffect(WordmarkIntro.round) { WordmarkIntro.play() }
     Spacer(
         modifier = modifier
             .aspectRatio(WordmarkShapes.WIDTH / WordmarkShapes.HEIGHT)

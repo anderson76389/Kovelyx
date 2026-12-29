@@ -51,4 +51,17 @@ class AnimatedWordmarkTest {
         assertTrue(tones.first().red > tones.first().blue * 2f)
         assertEquals(3, profileAuraTones(emptyList()).size)
     }
+
+    @Test
+    fun choosingAProfilePlaysTheIntroAgain() {
+        WordmarkIntro.finish()
+        val round = WordmarkIntro.round
+
+        WordmarkIntro.replay()
+
+        assertEquals(0f, WordmarkIntro.frame, 0.001f)
+        assertTrue(!WordmarkIntro.finished && WordmarkIntro.round > round)
+        assertTrue(WordmarkIntro.afterProfileChoice)
+        WordmarkIntro.finish()
+    }
 }

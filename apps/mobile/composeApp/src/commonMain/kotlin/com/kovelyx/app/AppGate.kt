@@ -582,6 +582,7 @@ internal fun AppGate(
                             !profileSelectionLoading &&
                             (autoSkipProfileSelection || profile.profileIndex != ProfileRepository.state.value.activeProfile?.profileIndex)
                         ) {
+                            WordmarkIntro.replay()
                             profileSelectionLoading = true
                             profileSelectionTransitionActive = true
                             skipProfileSelectionEnterAnimation = false

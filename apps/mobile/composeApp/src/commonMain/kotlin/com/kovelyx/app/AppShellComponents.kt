@@ -211,14 +211,15 @@ internal fun AppLoadingContent(
         modifier = modifier,
         contentAlignment = Alignment.Center,
     ) {
+        val smaller = WordmarkIntro.afterProfileChoice
         // Centre le logo dans l'écran, indépendamment de l'indicateur de chargement.
         // Centrer leur Column commune déplaçait auparavant le logo vers le haut.
         AppBrandWordmark(
             contentDescription = stringResource(Res.string.app_brand_name),
             modifier = Modifier
                 .align(Alignment.Center)
-                .fillMaxWidth(0.68f)
-                .height(64.dp),
+                .fillMaxWidth(if (smaller) 0.55f else 0.68f)
+                .height(if (smaller) 52.dp else 64.dp),
             animated = true,
         )
         // The indicator only appears once the launch animation is over, and stays put afterwards.

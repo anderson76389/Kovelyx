@@ -70,7 +70,7 @@ fun StartupSplashScreen(
         // Le logo est centré sur l'écran lui-même. L'ancien Column centrait
         // logo + espacement + indicateur, déplaçant visuellement le logo vers le haut.
         BrandWordmark(
-            modifier = Modifier.align(Alignment.Center).height(70.dp),
+            modifier = Modifier.align(Alignment.Center).height(if (WordmarkIntro.afterProfileChoice) 58.dp else 70.dp),
             contentDescription = stringResource(R.string.cd_nuvio_logo),
             drawableOverride = brandWordmarkRes,
             animated = true
