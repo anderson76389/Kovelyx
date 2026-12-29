@@ -36,6 +36,18 @@ class AllDebridClientTest {
         assertEquals("https://cdn.example/Stream?token=AbC", client.unlock("private-key", file).url)
         assertEquals(listOf("user", "magnet/upload", "magnet/files", "link/unlock"), calls)
     }
+    @Test fun delayedLinkIsAwaitedUntilReady() = runTest {
+        val statuses = ArrayDeque(listOf("{\"status\":1,\"time_left\":5}", "{\"status\":2,\"link\":\"https://cdn.example/ready\"}"))
+        val client = AllDebridClient(AllDebridTransport { endpoint, _, fields ->
+            val data = if (endpoint == "link/unlock") "{\"link\":\"\",\"delayed\":77}" else {
+                assertEquals("link/delayed", endpoint)
+                assertEquals(listOf("id" to "77"), fields)
+                statuses.removeAt(0)
+            }
+            DebridHttpReply(200, "{\"status\":\"success\",\"data\":$data}")
+        })
+        assertEquals("https://cdn.example/ready", client.unlock("key", AllDebridFile("a.mkv", 1, "https://host.example/a")).url)
+    }
     @Test fun http200ApiErrorsAreNotAcceptedAsConnected() = runTest {
         val client = AllDebridClient(AllDebridTransport { _, _, _ ->
             DebridHttpReply(200, "{\"status\":\"error\",\"error\":{\"code\":\"AUTH_BAD_APIKEY\"}}")

@@ -4,6 +4,8 @@ import com.kovelyx.app.features.debrid.DebridProviders
 import com.kovelyx.app.features.debrid.TorboxApiClient
 import com.kovelyx.app.features.debrid.TorboxCloudFileDto
 import com.kovelyx.app.features.debrid.TorboxCloudItemDto
+import com.kovelyx.debrid.DebridFailure
+import com.kovelyx.debrid.DebridServiceException
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -13,8 +15,12 @@ internal class TorboxCloudLibraryProviderApi : CloudLibraryProviderApi {
     override suspend fun listItems(apiKey: String): Result<List<CloudLibraryItem>> =
         runCatching {
             val torrents = TorboxApiClient.listCloudTorrents(apiKey).itemsOrThrow(CloudLibraryItemType.Torrent)
-            val usenet = TorboxApiClient.listCloudUsenet(apiKey).itemsOrThrow(CloudLibraryItemType.Usenet)
-            val web = TorboxApiClient.listCloudWebDownloads(apiKey).itemsOrThrow(CloudLibraryItemType.WebDownload)
+            val usenet = itemsUnlessPlanRestricted {
+                TorboxApiClient.listCloudUsenet(apiKey).itemsOrThrow(CloudLibraryItemType.Usenet)
+            }
+            val web = itemsUnlessPlanRestricted {
+                TorboxApiClient.listCloudWebDownloads(apiKey).itemsOrThrow(CloudLibraryItemType.WebDownload)
+            }
             torrents + usenet + web
         }
 
@@ -70,18 +76,21 @@ internal class TorboxCloudLibraryProviderApi : CloudLibraryProviderApi {
         )
 }
 
+/** Usenet and web downloads depend on the plan; their refusal must not hide the torrents. */
+internal suspend fun <T> itemsUnlessPlanRestricted(load: suspend () -> List<T>): List<T> =
+    try {
+        load()
+    } catch (error: DebridServiceException) {
+        if (error.failure == DebridFailure.PremiumRequired) emptyList() else throw error
+    }
+
 internal fun com.kovelyx.app.features.debrid.DebridApiResponse<com.kovelyx.app.features.debrid.TorboxEnvelopeDto<List<TorboxCloudItemDto>>>.toCloudLibraryItemsOrThrow(
     providerId: String,
     providerName: String,
     type: CloudLibraryItemType,
 ): List<CloudLibraryItem> {
     if (!isSuccessful || body?.success == false) {
-        throw IllegalStateException(
-            body?.detail
-                ?: body?.error
-                ?: rawBody.takeIf { it.isNotBlank() }
-                ?: "Torbox request failed (HTTP $status).",
-        )
+        throw DebridServiceException(status = status, code = body?.error.orEmpty(), detail = body?.detail)
     }
     val envelope = body
         ?: throw IllegalStateException("Unexpected response from Torbox (HTTP $status).")

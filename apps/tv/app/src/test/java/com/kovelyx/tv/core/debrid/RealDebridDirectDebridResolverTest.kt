@@ -71,7 +71,7 @@ class RealDebridDirectDebridResolverTest {
     }
 
     @Test
-    fun `resolve deletes transient torrent when cached listing is stale`() = runTest {
+    fun `resolve deletes transient torrent when it is not cached`() = runTest {
         val api = FakeRealDebridApi(
             addResponse = Response.success(201, RealDebridAddTorrentDto(id = "rd_torrent")),
             infoResponses = mutableListOf(
@@ -96,9 +96,33 @@ class RealDebridDirectDebridResolverTest {
 
         val result = resolver.resolve(stream(fileIdx = 7), season = null, episode = null)
 
-        assertTrue(result is DirectDebridResolveResult.Stale)
+        assertTrue(result is DirectDebridResolveResult.NotCached)
         assertEquals(1, api.deleteCalls)
         assertEquals(0, api.unrestrictCalls)
+    }
+
+    @Test
+    fun `resolve waits for a magnet that real debrid is still preparing`() = runTest {
+        val files = listOf(RealDebridTorrentFileDto(id = 7, path = "/right.mkv", bytes = 20))
+        fun info(status: String, links: List<String> = emptyList()) = Response.success(
+            RealDebridTorrentInfoDto(id = "rd_torrent", status = status, files = files.takeIf { status != "magnet_conversion" }, links = links)
+        )
+        val api = FakeRealDebridApi(
+            addResponse = Response.success(201, RealDebridAddTorrentDto(id = "rd_torrent")),
+            infoResponses = mutableListOf(
+                info("magnet_conversion"),
+                info("waiting_files_selection"),
+                info("queued"),
+                info("downloaded", listOf("https://real-debrid.example/link"))
+            ),
+            unrestrictResponse = Response.success(RealDebridUnrestrictLinkDto(download = "https://cdn.example/right.mkv"))
+        )
+
+        val result = resolver(api).resolve(stream(fileIdx = 7), season = null, episode = null)
+
+        assertTrue(result is DirectDebridResolveResult.Success)
+        assertEquals(4, api.infoCalls)
+        assertEquals(0, api.deleteCalls)
     }
 
     private fun resolver(api: RealDebridApi): RealDebridDirectDebridResolver {

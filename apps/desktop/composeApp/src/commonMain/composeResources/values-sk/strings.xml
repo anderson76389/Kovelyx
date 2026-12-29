@@ -1300,7 +1300,7 @@
     <string name="streams_size">VEĽKOSŤ %1$s</string>
     <string name="streams_torrent_not_supported">Tento typ streamu nie je podporovaný</string>
     <string name="debrid_missing_api_key">Pripojte účet v Nastaveniach.</string>
-    <string name="debrid_not_cached">Nie je uložené v cache na Torbox.</string>
+    <string name="debrid_not_cached">Nie je uložené v cache tejto služby.</string>
     <string name="debrid_stream_stale">Platnosť tohto odkazu vypršala. Obnovujú sa výsledky.</string>
     <string name="debrid_resolve_failed">Nepodarilo sa otvoriť tento odkaz.</string>
     <string name="external_player_failed">Nepodarilo sa otvoriť externý prehrávač</string>

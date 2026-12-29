@@ -8,14 +8,16 @@ changes. Requests are updated after layout/foreground/display changes and remove
 with the Activity lifecycle. Unsupported modes are not invented. Thermal/battery/
 OEM restrictions still take precedence; a 24 fps video remains a 24 fps video.
 
-Provider order is AllDebrid, Real-Debrid, Torbox, Premiumize on all three clients.
+Provider order is AllDebrid, Real-Debrid, Torbox on all three clients (Premiumize is
+retired).
 AllDebrid and Real-Debrid authenticate with a personal API key validated directly
 against their official user endpoint. No Nuvio backend or bundled public client
 secret is involved. Their torrent resolver supports configured client-resolve streams
 and local torrent streams, with exact file/episode selection. AllDebrid uses the
 magnet upload/files tree and link unlock endpoints; a pending download is reported
-as not ready rather than given a fabricated playable URL. Unsupported cloud-library
-and cache-check capabilities are not advertised. Keys remain in device storage.
+as not ready rather than given a fabricated playable URL. The cloud library lists
+ready torrents from all three services, read-only for Real-Debrid. Unsupported
+cache-check capabilities are not advertised. Keys remain in device storage.
 
 Watch-state reconciliation now precedes third-party addon/code fetching.
 Collections/layout follow addon installation so their identifiers are available;

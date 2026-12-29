@@ -1,0 +1,86 @@
+package com.kovelyx.app.features.cloud
+
+import com.kovelyx.app.features.debrid.DebridProviders
+import com.kovelyx.app.features.debrid.createRealDebridCloudClient
+import com.kovelyx.app.features.debrid.hasVideoExtension
+import com.kovelyx.debrid.RealDebridCloudClient
+import com.kovelyx.debrid.RealDebridCloudTorrent
+import kotlinx.coroutines.CancellationException
+
+internal class RealDebridCloudLibraryProviderApi(
+    private val client: RealDebridCloudClient = createRealDebridCloudClient(),
+) : CloudLibraryProviderApi {
+    override val provider = DebridProviders.RealDebrid
+
+    // File names of finished torrents never change. Links are not kept.
+    private var knownFiles: Map<String, List<CloudLibraryFile>> = emptyMap()
+
+    override suspend fun listItems(apiKey: String): Result<List<CloudLibraryItem>> = try {
+        val torrents = client.torrents(apiKey)
+        val previous = knownFiles
+        val missing = torrents
+            .filter { it.ready && !it.isSingleVideo() && it.id !in previous }
+            .take(MAX_DETAILS_PER_REFRESH)
+        val loaded = client.files(apiKey, missing.map { it.id }).mapValues { (_, files) ->
+            files.map { file ->
+                CloudLibraryFile(
+                    id = file.id, name = file.path, sizeBytes = file.size,
+                    playable = file.path.hasVideoExtension(),
+                )
+            }.sortedWith(compareBy<CloudLibraryFile> { !it.playable }.thenBy { it.name.lowercase() })
+        }
+        val ids = torrents.mapTo(mutableSetOf()) { it.id }
+        val details = previous.filterKeys { it in ids } + loaded
+        knownFiles = details
+        Result.success(torrents.mapNotNull { torrent ->
+            val files = when {
+                !torrent.ready -> emptyList()
+                torrent.isSingleVideo() ->
+                    listOf(CloudLibraryFile(id = SINGLE_FILE_ID, name = torrent.name, sizeBytes = torrent.size))
+                // Not read yet (rate limit): the next refresh adds it, rather than calling it unplayable.
+                else -> details[torrent.id] ?: return@mapNotNull null
+            }
+            CloudLibraryItem(
+                providerId = provider.id, providerName = provider.displayName,
+                id = torrent.id, type = CloudLibraryItemType.Torrent, name = torrent.name,
+                status = if (torrent.ready) "Ready" else torrent.status, sizeBytes = torrent.size,
+                progressFraction = if (torrent.ready) 1f else torrent.progress,
+                files = files,
+            )
+        }.sortedBy { it.name.lowercase() })
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Result.failure(error)
+    }
+
+    override suspend fun resolvePlayback(
+        apiKey: String, item: CloudLibraryItem, file: CloudLibraryFile,
+    ): CloudLibraryPlaybackResult {
+        if (item.providerId != provider.id || !file.playable) return CloudLibraryPlaybackResult.NotPlayable
+        return try {
+            val files = client.files(apiKey, item.id)
+            val selected = (if (file.id == SINGLE_FILE_ID) files.singleOrNull() else files.singleOrNull { it.id == file.id })
+                ?.takeIf { it.path.hasVideoExtension() }
+                ?: return CloudLibraryPlaybackResult.NotPlayable
+            val link = client.unlock(apiKey, selected.link)
+            CloudLibraryPlaybackResult.Success(
+                url = link.url, filename = link.filename ?: selected.path.substringAfterLast('/'),
+                videoSizeBytes = link.size ?: selected.size,
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            CloudLibraryPlaybackResult.Failed()
+        }
+    }
+
+    private fun RealDebridCloudTorrent.isSingleVideo(): Boolean = links.size == 1 && name.hasVideoExtension()
+
+    private companion object {
+        const val SINGLE_FILE_ID = "single"
+
+        // Real-Debrid allows 250 requests a minute; leave room for playback.
+        const val MAX_DETAILS_PER_REFRESH = 100
+    }
+}

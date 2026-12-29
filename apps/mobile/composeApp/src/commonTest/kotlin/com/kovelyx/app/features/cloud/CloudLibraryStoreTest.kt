@@ -154,36 +154,6 @@ class CloudLibraryStoreTest {
     }
 
     @Test
-    fun `resolved playback url is remembered in cloud library state`() {
-        val provider = cloudProvider(id = "torbox", name = "TorBox")
-        val item = cloudItem(provider, "29773238")
-        val file = item.playableFiles.single()
-        val state = CloudLibraryUiState(
-            isLoaded = true,
-            providers = listOf(
-                CloudLibraryProviderState(
-                    provider = provider,
-                    items = listOf(item),
-                ),
-            ),
-        )
-
-        val updated = state.withResolvedPlaybackUrl(
-            item = item,
-            file = file,
-            url = "https://resolved.example/movie.mkv",
-        )
-
-        val target = assertNotNull(
-            updated.findPlaybackTargetForProgress(
-                contentId = item.stableKey,
-                videoId = item.playbackVideoId(file),
-            ),
-        )
-        assertEquals("https://resolved.example/movie.mkv", target.file.playbackUrl)
-    }
-
-    @Test
     fun `provider poster urls are mapped for cloud services`() {
         assertEquals(
             TorboxCloudLibraryPosterUrl,

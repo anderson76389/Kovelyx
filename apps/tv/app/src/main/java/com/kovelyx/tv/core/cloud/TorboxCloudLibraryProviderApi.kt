@@ -1,5 +1,7 @@
 package com.kovelyx.tv.core.cloud
 
+import com.kovelyx.debrid.DebridFailure
+import com.kovelyx.debrid.DebridServiceException
 import com.kovelyx.tv.core.debrid.DebridProviders
 import com.kovelyx.tv.data.remote.api.TorboxApi
 import com.kovelyx.tv.data.remote.dto.TorboxCloudFileDto
@@ -8,6 +10,7 @@ import com.kovelyx.tv.data.remote.dto.TorboxEnvelopeDto
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import org.json.JSONObject
 import retrofit2.Response
 
 @Singleton
@@ -20,8 +23,12 @@ class TorboxCloudLibraryProviderApi @Inject constructor(
         runCatching {
             val authorization = "Bearer $apiKey"
             val torrents = api.listCloudTorrents(authorization).itemsOrThrow(CloudLibraryItemType.Torrent)
-            val usenet = api.listCloudUsenet(authorization).itemsOrThrow(CloudLibraryItemType.Usenet)
-            val web = api.listCloudWebDownloads(authorization).itemsOrThrow(CloudLibraryItemType.WebDownload)
+            val usenet = itemsUnlessPlanRestricted {
+                api.listCloudUsenet(authorization).itemsOrThrow(CloudLibraryItemType.Usenet)
+            }
+            val web = itemsUnlessPlanRestricted {
+                api.listCloudWebDownloads(authorization).itemsOrThrow(CloudLibraryItemType.WebDownload)
+            }
             torrents + usenet + web
         }
 
@@ -75,7 +82,13 @@ class TorboxCloudLibraryProviderApi @Inject constructor(
         type: CloudLibraryItemType
     ): List<CloudLibraryItem> {
         if (!isSuccessful || body()?.success == false) {
-            throw IllegalStateException(body()?.detail ?: body()?.error ?: errorBody()?.string().orEmpty().ifBlank { null })
+            // Retrofit leaves the body of a refused request in errorBody().
+            val refused = errorBody()?.string()?.let { raw -> runCatching { JSONObject(raw) }.getOrNull() }
+            throw DebridServiceException(
+                status = code(),
+                code = body()?.error ?: refused?.optString("error").orEmpty(),
+                detail = body()?.detail ?: refused?.optString("detail")
+            )
         }
         return body()?.data.orEmpty().mapNotNull { dto ->
             dto.toCloudLibraryItem(
@@ -86,6 +99,14 @@ class TorboxCloudLibraryProviderApi @Inject constructor(
         }
     }
 }
+
+/** Usenet and web downloads depend on the plan; their refusal must not hide the torrents. */
+internal suspend fun <T> itemsUnlessPlanRestricted(load: suspend () -> List<T>): List<T> =
+    try {
+        load()
+    } catch (error: DebridServiceException) {
+        if (error.failure == DebridFailure.PremiumRequired) emptyList() else throw error
+    }
 
 fun TorboxCloudItemDto.toCloudLibraryItem(
     providerId: String,

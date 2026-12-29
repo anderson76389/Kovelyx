@@ -64,7 +64,11 @@ object DebridProviders {
         id = REAL_DEBRID_ID,
         displayName = "Real-Debrid",
         shortName = "RD",
-        capabilities = setOf(DebridProviderCapability.ClientResolve, DebridProviderCapability.LocalTorrentResolve)
+        capabilities = setOf(
+            DebridProviderCapability.ClientResolve,
+            DebridProviderCapability.LocalTorrentResolve,
+            DebridProviderCapability.CloudLibrary,
+        )
     )
 
     val AllDebrid = DebridProvider(

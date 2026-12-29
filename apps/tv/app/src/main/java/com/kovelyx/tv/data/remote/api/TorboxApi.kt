@@ -52,7 +52,7 @@ interface TorboxApi {
         @Part("allow_zip") allowZip: RequestBody
     ): Response<TorboxEnvelopeDto<TorboxCreateTorrentDataDto>>
 
-    @GET("v1/api/torrents/mylist")
+    @GET("v1/api/torrents/myitem")
     suspend fun getTorrent(
         @Header("Authorization") authorization: String,
         @Query("id") id: Int,

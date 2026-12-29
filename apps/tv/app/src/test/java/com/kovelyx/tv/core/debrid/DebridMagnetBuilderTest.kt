@@ -2,6 +2,7 @@ package com.kovelyx.tv.core.debrid
 
 import com.kovelyx.tv.domain.model.Stream
 import com.kovelyx.tv.domain.model.StreamBehaviorHints
+import com.kovelyx.tv.domain.model.StreamClientResolve
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -33,6 +34,33 @@ class DebridMagnetBuilderTest {
         val stream = stream(url = "https://example.com/video.mkv", infoHash = null)
         val magnet = DebridMagnetBuilder.fromStream(stream)
         assertNull(magnet)
+    }
+
+    @Test
+    fun `fromResolve keeps real trackers and drops addon prefixes and dht entries`() {
+        val resolve = StreamClientResolve(
+            type = "torrent",
+            infoHash = "1234567890123456789012345678901234567890",
+            fileIdx = null,
+            magnetUri = null,
+            sources = listOf("tracker:udp://a.example:80", "dht:1234567890123456789012345678901234567890"),
+            torrentName = null,
+            filename = null,
+            mediaType = null,
+            mediaId = null,
+            mediaOnlyId = null,
+            title = null,
+            season = null,
+            episode = null,
+            service = null,
+            serviceIndex = null,
+            serviceExtension = null,
+            isCached = null
+        )
+        assertEquals(
+            "magnet:?xt=urn:btih:1234567890123456789012345678901234567890&tr=udp%3A%2F%2Fa.example%3A80",
+            DebridMagnetBuilder.fromResolve(resolve)
+        )
     }
 
     private fun stream(

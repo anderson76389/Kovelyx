@@ -1,6 +1,8 @@
 package com.kovelyx.tv.core.cloud
 
 import android.content.Context
+import com.kovelyx.debrid.DebridFailure
+import com.kovelyx.debrid.debridFailure
 import com.kovelyx.tv.R
 import com.kovelyx.tv.core.debrid.DebridProviderCapability
 import com.kovelyx.tv.core.debrid.DebridProviders
@@ -10,7 +12,15 @@ import com.kovelyx.tv.data.local.DebridSettingsDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+
+internal val DebridFailure.messageRes: Int
+    get() = when (this) {
+        DebridFailure.KeyRejected -> R.string.debrid_key_refused
+        DebridFailure.PremiumRequired -> R.string.debrid_premium_required
+        DebridFailure.Unavailable -> R.string.debrid_service_unreachable
+    }
 
 @Singleton
 class CloudLibraryRepository @Inject constructor(
@@ -19,9 +29,10 @@ class CloudLibraryRepository @Inject constructor(
     torboxApi: TorboxCloudLibraryProviderApi,
     premiumizeApi: PremiumizeCloudLibraryProviderApi,
     allDebridApi: AllDebridCloudLibraryProviderApi,
+    realDebridApi: RealDebridCloudLibraryProviderApi,
     private val profileManager: com.kovelyx.tv.core.profile.ProfileManager
 ) {
-    private val providerApis: List<CloudLibraryProviderApi> = listOf(allDebridApi, torboxApi, premiumizeApi)
+    private val providerApis: List<CloudLibraryProviderApi> = listOf(allDebridApi, realDebridApi, torboxApi, premiumizeApi)
 
     suspend fun refresh(): CloudLibraryUiState {
         val settings = dataStore.settings.first()
@@ -53,9 +64,10 @@ class CloudLibraryRepository @Inject constructor(
                         )
                     },
                     onFailure = { error ->
+                        if (error is CancellationException) throw error
                         CloudLibraryProviderState(
                             provider = credential.provider,
-                            errorMessage = error.message
+                            errorMessage = context.getString(error.debridFailure().messageRes)
                         )
                     }
                 )

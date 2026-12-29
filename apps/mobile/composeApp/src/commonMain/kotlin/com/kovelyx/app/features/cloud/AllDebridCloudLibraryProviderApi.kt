@@ -51,8 +51,8 @@ internal class AllDebridCloudLibraryProviderApi(
         Result.success((items + saved).sortedBy { it.name.lowercase() })
     } catch (cancelled: CancellationException) {
         throw cancelled
-    } catch (_: Exception) {
-        Result.failure(IllegalStateException("AllDebrid"))
+    } catch (error: Exception) {
+        Result.failure(error)
     }
 
     override suspend fun resolvePlayback(
