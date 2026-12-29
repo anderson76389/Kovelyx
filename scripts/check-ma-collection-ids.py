@@ -72,8 +72,6 @@ def main():
         absent = [key for key in wanted if key[1] not in known]
         print(f"{kind}: {len(wanted) - len(absent)}/{len(wanted)} présents chez TMDB", flush=True)
         missing += absent
-        if kind == "COLLECTION":
-            print("DIAG", [(i, n) for i, n in known.items() if any(w in n.casefold() for w in ("unbreakable", "incassable", "eastrail", "shyamalan"))])
         for key in absent:
             # Un remplaçant porte souvent le même nom sous un autre identifiant.
             names = {source_name.casefold() for source_name in titles[key]}
