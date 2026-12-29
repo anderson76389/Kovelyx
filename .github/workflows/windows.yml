@@ -4,6 +4,8 @@ on:
   push:
     branches: [main, fix/cloudflare-network-status-and-settings]
     paths:
+      - 'scripts/sign-ci-debug-apk.sh'
+      - '.github/workflows/publish-signed-android.yml'
       - 'shared/**'
       - 'apps/desktop/**'
       - '!apps/desktop/**/*.md'
