@@ -6,11 +6,14 @@ import com.kovelyx.maintenance.ui.SyncRows
 import com.kovelyx.maintenance.ui.mergeSyncRows
 import com.kovelyx.maintenance.ui.sendSyncBatches
 import com.kovelyx.tv.BuildConfig
+import com.kovelyx.tv.data.local.ServerConfigurationStore
 import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -26,11 +29,18 @@ import java.util.concurrent.TimeUnit
 /**
  * Client indépendant Workers / Better Auth : PAS de jeton Legacy.
  * La session native est conservée chiffrée par Android Keystore, puis
- * vérifiée avec /v1/me avant d'être rétablie après un redémarrage.
+ * vérifiée avec /v1/me après un redémarrage. Si le serveur ne répond pas, elle
+ * reste utilisable hors ligne jusqu'à la prochaine vérification.
  */
 internal object CloudflareTvAccountClient {
     data class Account(val id: String, val email: String, val bearerToken: String)
-    val enabled: Boolean get() = BuildConfig.KOVELYX_CLOUD_URL.startsWith("https://")
+    /** Read once per process: choosing another server restarts the application. */
+    @Volatile private var serverUrl: String = BuildConfig.KOVELYX_CLOUD_URL.trim().trimEnd('/')
+    val enabled: Boolean get() = serverUrl.startsWith("https://")
+
+    private val _sessionVerified = MutableStateFlow(false)
+    /** False while the current session has not been confirmed by its server since launch. */
+    val sessionVerified: StateFlow<Boolean> = _sessionVerified.asStateFlow()
     private val client = OkHttpClient.Builder()
         .addInterceptor { chain ->
             val request = chain.request()
@@ -38,7 +48,7 @@ internal object CloudflareTvAccountClient {
                 .header("Accept", "application/json")
                 .header("User-Agent", "Kovelyx-Client")
             if (request.method != "GET" && request.method != "HEAD") {
-                builder.header("Origin", BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/'))
+                builder.header("Origin", serverUrl)
             }
             chain.proceed(builder.build())
         }
@@ -59,6 +69,7 @@ internal object CloudflareTvAccountClient {
 
     fun initialize(context: Context) {
         synchronized(sessionLock) {
+            if (account == null) serverUrl = ServerConfigurationStore(context.applicationContext).loadActive().backendUrl
             if (sessionStore == null) sessionStore = CloudflareTvSessionStore(context)
             if (installation.isEmpty()) {
                 val prefs = context.getSharedPreferences("kovelyx_device", Context.MODE_PRIVATE)
@@ -69,51 +80,65 @@ internal object CloudflareTvAccountClient {
         }
     }
 
-    /** Called from AuthManager at process startup; never assumes a valid remote session. */
+    /**
+     * Called from AuthManager at process startup. A refused session is discarded. When the
+     * server cannot answer, the last session it verified is reopened with [sessionVerified]
+     * left false until [recheckSession] succeeds.
+     */
     suspend fun restoreSession(context: Context): Account? = withContext(Dispatchers.IO) {
         // Sign-out may happen while /v1/me is still in flight: a stale
         // verification must never resurrect a deleted local session.
-        val startingRevision = synchronized(sessionLock) { sessionRevision }
         initialize(context)
-        val saved = sessionStore?.load(BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/'))
-            ?: return@withContext null
+        val startingRevision = synchronized(sessionLock) { sessionRevision }
+        val saved = sessionStore?.load(serverUrl) ?: return@withContext null
         if (!enabled) return@withContext null
-        try {
-            val request = Request.Builder()
-                .url(BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/') + "/v1/me")
-                .header("Authorization", "Bearer ${saved.bearerToken}")
-                .header("Accept", "application/json")
-                .get()
-                .build()
-            client.newCall(request).execute().use { response ->
-                if (response.code == 401 || response.code == 403) {
-                    invalidateRestoredSessionIfCurrent(startingRevision)
-                    return@withContext null
-                }
-                if (!response.isSuccessful) {
-                    Log.w("KovelyxTvAuth", "Vérification de session temporairement indisponible : HTTP ${response.code}")
-                    return@withContext null
-                }
-                val me = JSONObject(response.body?.string().orEmpty())
-                if (me.optString("id") != saved.id) {
-                    invalidateRestoredSessionIfCurrent(startingRevision)
-                    return@withContext null
-                }
-                synchronized(sessionLock) {
-                    if (sessionRevision != startingRevision) null
-                    else {
-                        if (account == null) account = saved
-                        account
-                    }
-                }
-            }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            // Network failure: keep encrypted credentials for the next launch.
-            Log.w("KovelyxTvAuth", "Impossible de vérifier la session sauvegardée", error)
-            null
+        val outcome = checkSession(saved)
+        if (outcome == TvSessionCheck.REJECTED) {
+            invalidateRestoredSessionIfCurrent(startingRevision)
+            return@withContext null
         }
+        synchronized(sessionLock) {
+            if (sessionRevision != startingRevision) null
+            else {
+                if (account == null) {
+                    account = saved
+                    _sessionVerified.value = outcome == TvSessionCheck.VERIFIED
+                }
+                account
+            }
+        }
+    }
+
+    /** Verify a session that was reopened without its server. */
+    suspend fun recheckSession(): TvSessionCheck = withContext(Dispatchers.IO) {
+        val (active, startingRevision) = synchronized(sessionLock) { account to sessionRevision }
+        if (active == null) return@withContext TvSessionCheck.REJECTED
+        val outcome = checkSession(active)
+        synchronized(sessionLock) {
+            // A new sign-in made in the meantime is never affected by an older answer.
+            if (sessionRevision != startingRevision) return@withContext TvSessionCheck.UNREACHABLE
+            if (outcome == TvSessionCheck.VERIFIED) _sessionVerified.value = true
+        }
+        if (outcome == TvSessionCheck.REJECTED) invalidateRestoredSessionIfCurrent(startingRevision)
+        outcome
+    }
+
+    private fun checkSession(saved: Account): TvSessionCheck = try {
+        val request = Request.Builder()
+            .url("$serverUrl/v1/me")
+            .header("Authorization", "Bearer ${saved.bearerToken}")
+            .get()
+            .build()
+        // Opening the application must not wait for the usual 20 to 30 second limits.
+        client.newBuilder().callTimeout(8, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
+            val id = if (response.code != 200) null else
+                runCatching { JSONObject(response.body?.string().orEmpty()).optString("id") }.getOrNull()
+            classifyTvSessionCheck(response.code, saved.id, id)
+        }
+    } catch (error: Exception) {
+        // Network failure: keep the encrypted credentials.
+        Log.w("KovelyxTvAuth", "Impossible de vérifier la session sauvegardée", error)
+        TvSessionCheck.UNREACHABLE
     }
 
     private fun invalidateRestoredSessionIfCurrent(expectedRevision: Long) {
@@ -123,6 +148,7 @@ internal object CloudflareTvAccountClient {
             if (sessionRevision == expectedRevision) {
                 sessionRevision += 1L
                 account = null
+                _sessionVerified.value = false
                 deltaSnapshot = null
                 batchAccount = null
                 sessionStore?.clear()
@@ -137,11 +163,11 @@ internal object CloudflareTvAccountClient {
             if (endpoint == "sign-up") json.put("name", email.substringBefore('@').take(48).ifBlank { "Kovelyx" })
             val route = if (endpoint == "sign-up") "sign-up/email" else "sign-in/email"
             val request = Request.Builder()
-                .url(BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/') + "/api/auth/" + route)
+                .url(serverUrl + "/api/auth/" + route)
                 .header("Accept", "application/json")
                 // Better Auth requires a trusted Origin for mutations. The native
                 // app uses the same HTTPS Worker host rather than a browser origin.
-                .header("Origin", BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/'))
+                .header("Origin", serverUrl)
                 .post(json.toString().toRequestBody("application/json".toMediaType()))
                 .build()
             client.newCall(request).execute().use { response ->
@@ -168,8 +194,9 @@ internal object CloudflareTvAccountClient {
             synchronized(sessionLock) {
                 sessionRevision += 1L
                 account = signedIn
+                _sessionVerified.value = true
                 runCatching {
-                    sessionStore?.save(signedIn, BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/'))
+                    sessionStore?.save(signedIn, serverUrl)
                 }.onFailure { error ->
                     Log.w("KovelyxTvAuth", "Session connectée mais stockage chiffré indisponible", error)
                 }
@@ -189,9 +216,9 @@ internal object CloudflareTvAccountClient {
         if (!enabled || previousBearerToken.isBlank()) return
         withContext(Dispatchers.IO) {
             val request = Request.Builder()
-                .url(BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/') + "/api/auth/sign-out")
+                .url(serverUrl + "/api/auth/sign-out")
                 .header("Authorization", "Bearer $previousBearerToken")
-                .header("Origin", BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/'))
+                .header("Origin", serverUrl)
                 .post("{}".toRequestBody("application/json".toMediaType()))
                 .build()
             client.newCall(request).execute().use { response ->
@@ -206,7 +233,7 @@ internal object CloudflareTvAccountClient {
         val loggedIn = checkNotNull(account) { "Compte Kovelyx Cloud non connecté" }
         check(enabled) { "Kovelyx Cloudflare non configuré" }
         val request = Request.Builder()
-            .url(BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/') + "/v1/profiles")
+            .url(serverUrl + "/v1/profiles")
             .header("Authorization", "Bearer ${loggedIn.bearerToken}")
             .header("Accept", "application/json")
             .get()
@@ -229,7 +256,7 @@ internal object CloudflareTvAccountClient {
         val active = checkNotNull(account) { "Compte Kovelyx non connecté" }
         check(enabled) { "Kovelyx Cloudflare non configuré" }
         require(displayName.isNotBlank() && displayName.length <= 64)
-        val root = BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/')
+        val root = serverUrl
         val data = JSONObject().put("displayName", displayName.trim())
         val request = Request.Builder()
             .url("$root/v1/profiles")
@@ -252,7 +279,7 @@ internal object CloudflareTvAccountClient {
     suspend fun cloudProfiles(): List<Pair<String, String>> = withContext(Dispatchers.IO) {
         val active = checkNotNull(account) { "Compte Kovelyx non connecté" }
         val request = Request.Builder()
-            .url(BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/') + "/v1/profiles")
+            .url(serverUrl + "/v1/profiles")
             .header("Authorization", "Bearer ${active.bearerToken}")
             .get().build()
         client.newCall(request).execute().use { response ->
@@ -280,7 +307,7 @@ internal object CloudflareTvAccountClient {
         require(profileId.matches(Regex("[a-fA-F0-9-]{36}")))
         val active = checkNotNull(account)
         val request = Request.Builder()
-            .url(BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/') + "/v1/catalogue-access?profileId=$profileId")
+            .url(serverUrl + "/v1/catalogue-access?profileId=$profileId")
             .header("Authorization", "Bearer ${active.bearerToken}").get().build()
         client.newCall(request).execute().use { response ->
             check(response.isSuccessful && account == active) { "Accès catalogue indisponible" }
@@ -314,7 +341,7 @@ internal object CloudflareTvAccountClient {
                 val query = if (delta) "&mode=delta&since=$cursor" else ""
                 val cursorQuery = if (profileCursor.isEmpty()) "" else "&profileCursor=$profileCursor"
                 val request = Request.Builder()
-                    .url(BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/') +
+                    .url(serverUrl +
                         "/v1/sync?profileId=$profileId&offset=$offset&limit=25$catalogueQuery$query$cursorQuery")
                     .header("Authorization", "Bearer ${active.bearerToken}").get().build()
                 val page = client.newCall(request).execute().use { response ->
@@ -420,7 +447,7 @@ internal object CloudflareTvAccountClient {
                     .put("category", item.category).put("itemKey", item.key)
                     .put("revision", item.revision).put("deleted", false).put("payload", item.payload))
                 val body = JSONObject().put("profileId", profileId).put("items", entries)
-                val request = Request.Builder().url(BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/') + "/v1/sync-batch")
+                val request = Request.Builder().url(serverUrl + "/v1/sync-batch")
                     .header("Authorization", "Bearer ${active.bearerToken}")
                     .post(body.toString().toRequestBody("application/json".toMediaType())).build()
                 client.newCall(request).execute().use { response ->
@@ -433,7 +460,7 @@ internal object CloudflareTvAccountClient {
 
     private suspend fun postCatalogue(path: String, body: JSONObject) = withContext(Dispatchers.IO) {
         val active = checkNotNull(account) { "Compte Kovelyx non connecté" }
-        val request = Request.Builder().url(BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/') + path)
+        val request = Request.Builder().url(serverUrl + path)
             .header("Authorization", "Bearer ${active.bearerToken}")
             .post(body.toString().toRequestBody("application/json".toMediaType())).build()
         client.newCall(request).execute().use { response ->
@@ -465,7 +492,7 @@ internal object CloudflareTvAccountClient {
             .put("itemKey", itemKey).put("payload", payload)
             .put("revision", revision).put("deleted", deleted)
         val request = Request.Builder()
-            .url(BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/') + "/v1/sync")
+            .url(serverUrl + "/v1/sync")
             .header("Authorization", "Bearer ${active.bearerToken}")
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
@@ -480,6 +507,7 @@ internal object CloudflareTvAccountClient {
         synchronized(sessionLock) {
             sessionRevision += 1L
             account = null
+            _sessionVerified.value = false
             deltaSnapshot = null
             batchAccount = null
             sessionStore?.clear()
@@ -487,9 +515,10 @@ internal object CloudflareTvAccountClient {
     }
     suspend fun cloudProfileDetails(): List<JSONObject> = withContext(Dispatchers.IO) {
         val active = checkNotNull(account) { "Compte Kovelyx non connecté" }
-        val request = Request.Builder().url(BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/') + "/v1/profiles")
+        val request = Request.Builder().url(serverUrl + "/v1/profiles")
             .header("Authorization", "Bearer ${active.bearerToken}").get().build()
         client.newCall(request).execute().use { response ->
+            if (isTransientCloudStatus(response.code)) throw CloudUnavailableException("Profils HTTP ${response.code}")
             check(response.isSuccessful && account?.id == active.id) { "Profils Cloudflare indisponibles" }
             val rows = JSONObject(response.body?.string().orEmpty()).optJSONArray("profiles") ?: return@use emptyList()
             (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
@@ -500,7 +529,7 @@ internal object CloudflareTvAccountClient {
         require(profileId.matches(Regex("[a-fA-F0-9-]{36}")))
         val active = checkNotNull(account) { "Compte Kovelyx non connecté" }
         val request = Request.Builder()
-            .url(BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/') + "/v1/profiles?profileId=$profileId")
+            .url(serverUrl + "/v1/profiles?profileId=$profileId")
             .header("Authorization", "Bearer ${active.bearerToken}")
             .delete().build()
         client.newCall(request).execute().use { response ->
@@ -514,7 +543,7 @@ internal object CloudflareTvAccountClient {
         path: String, method: String, payload: JSONObject? = null
     ): Pair<Int, JSONObject> = withContext(Dispatchers.IO) {
         val active = checkNotNull(account) { "Compte Kovelyx non connecté" }
-        val root = BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/')
+        val root = serverUrl
         val builder = Request.Builder().url(root + path)
             .header("Authorization", "Bearer ${active.bearerToken}")
             .header("Origin", root)
@@ -527,6 +556,7 @@ internal object CloudflareTvAccountClient {
         }
         client.newCall(builder.build()).execute().use { response ->
             check(account?.bearerToken == active.bearerToken) { "Compte changé pendant la validation du PIN" }
+            if (isTransientCloudStatus(response.code)) throw CloudUnavailableException("PIN HTTP ${response.code}")
             response.code to JSONObject(response.body?.string().orEmpty())
         }
     }
@@ -578,13 +608,13 @@ internal object CloudflareTvAccountClient {
         require(profileId.matches(Regex("[a-fA-F0-9-]{36}")))
         val active = checkNotNull(account)
         val body = JSONObject().put("displayName", name).toString().toRequestBody("application/json".toMediaType())
-        val request = Request.Builder().url(BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/') + "/v1/profiles?profileId=$profileId")
+        val request = Request.Builder().url(serverUrl + "/v1/profiles?profileId=$profileId")
             .header("Authorization", "Bearer ${active.bearerToken}").patch(body).build()
         client.newCall(request).execute().use { check(it.isSuccessful && account?.id == active.id) { "Nom de profil non synchronisé" } }
     }
     private fun mediaUrl(profileId: String, kind: String): String {
         require(profileId.matches(Regex("[a-fA-F0-9-]{36}")) && kind in setOf("avatar", "background"))
-        return BuildConfig.KOVELYX_CLOUD_URL.trimEnd('/') + "/v1/profile-media?profileId=$profileId&kind=$kind"
+        return serverUrl + "/v1/profile-media?profileId=$profileId&kind=$kind"
     }
     suspend fun uploadProfileMedia(profileId: String, kind: String, expected: String?, image: com.kovelyx.cloud.media.ProfileImageBytes): String = withContext(Dispatchers.IO) {
         val active = checkNotNull(account)

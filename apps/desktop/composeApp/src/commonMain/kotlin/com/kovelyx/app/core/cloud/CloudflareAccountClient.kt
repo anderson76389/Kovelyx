@@ -5,9 +5,20 @@ import com.kovelyx.maintenance.ui.checkDeltaPage
 import com.kovelyx.maintenance.ui.SyncRows
 import com.kovelyx.maintenance.ui.mergeSyncRows
 import com.kovelyx.maintenance.ui.sendSyncBatches
+import com.kovelyx.app.core.network.ServerConfigurationRepository
+import com.kovelyx.app.core.network.officialConfiguration
+import com.kovelyx.app.features.addons.RawHttpResponse
 import com.kovelyx.app.features.addons.httpRequestRaw
 import com.kovelyx.app.core.auth.CloudflareCredentialStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.TimeSource
@@ -31,46 +42,68 @@ import kotlinx.serialization.json.put
  * dans le client fournisseur historique : les protocoles sont incompatibles.
  *
  * Sessions sauvegardées uniquement avec les mécanismes sécurisés de l'OS
- * (Android Keystore / Windows DPAPI), vérifiées auprès du Worker à chaque lancement.
+ * (Android Keystore / Windows DPAPI), vérifiées auprès du serveur à chaque lancement.
+ * Si le serveur ne répond pas, la dernière session vérifiée reste utilisable hors ligne
+ * jusqu'à la prochaine vérification. Elle n'est envoyée qu'au serveur qui l'a ouverte.
  */
 object CloudflareAccountClient {
-    data class Session(val userId: String, val email: String, val bearerToken: String)
+    data class Session(val userId: String, val email: String, val bearerToken: String, val serverUrl: String)
     private val json = Json { ignoreUnknownKeys = true }
     private var session: Session? = null
 
-    val enabled: Boolean get() = CloudflareConfig.URL.startsWith("https://")
+    private val checkScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private const val RESTORE_TIMEOUT_MS = 8_000L
+
+    private val _sessionVerified = MutableStateFlow(false)
+    /** False while the current session has not been confirmed by its server since launch. */
+    val sessionVerified: StateFlow<Boolean> = _sessionVerified.asStateFlow()
+
+    private val serverUrl: String get() = ServerConfigurationRepository.active.value.backendUrl.trimEnd('/')
+    val enabled: Boolean get() = serverUrl.startsWith("https://")
     val currentSession: Session? get() = session
 
     private fun base(): String {
         check(enabled) { "Kovelyx Cloudflare non configuré" }
-        return CloudflareConfig.URL.trimEnd('/')
+        return serverUrl
     }
 
-    private suspend fun request(path: String, body: String, authorization: String? = null, method: String = "POST"): Pair<String, Map<String,String>> {
+    private suspend fun send(method: String, url: String, headers: Map<String, String>, body: String): RawHttpResponse = try {
+        httpRequestRaw(
+            method = method, url = url, headers = headers, body = body,
+            followRedirects = false, maxResponseBodyBytes = 131072
+        )
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        throw CloudUnavailableException(error.message, error)
+    }
+
+    private suspend fun request(path: String, body: String, account: Session? = null, method: String = "POST"): Pair<String, Map<String,String>> {
+        // An authenticated request always targets the server that opened the session,
+        // even when another server is selected while it is in flight.
+        val server = account?.serverUrl ?: base()
         val headers = mutableMapOf(
             "Accept" to "application/json",
             "Content-Type" to "application/json",
             // Better Auth rejects native sign-in/sign-out without a trusted Origin.
-            // Use only our configured HTTPS Worker origin, never a Nuvio domain.
-            "Origin" to base(),
+            // Use only the selected HTTPS account server, never a Nuvio domain.
+            "Origin" to server,
             "User-Agent" to "Kovelyx-Client"
         )
-        if (!authorization.isNullOrBlank()) headers["Authorization"] = "Bearer $authorization"
-        val response = httpRequestRaw(
-            method = method, url = base() + path, headers = headers, body = body,
-            followRedirects = false, maxResponseBodyBytes = 131072
-        )
+        if (account != null) headers["Authorization"] = "Bearer ${account.bearerToken}"
+        val response = send(method, server + path, headers, body)
         if (response.status !in 200..299) {
             val description = runCatching {
                 json.parseToJsonElement(response.body).jsonObject["message"]?.jsonPrimitive?.content
             }.getOrNull().orEmpty()
-            error("Kovelyx Cloud : HTTP ${response.status}" + if (description.isNotBlank()) " — $description" else "")
+            val message = "Kovelyx Cloud : HTTP ${response.status}" + if (description.isNotBlank()) " — $description" else ""
+            if (isTransientCloudStatus(response.status)) throw CloudUnavailableException(message)
+            error(message)
         }
         return response.body to response.headers
     }
 
-    /** Restore encrypted credentials, never treating local storage as proof of identity. */
-    suspend fun restoreSession(): Session? {
+    private fun loadSavedSession(): Session? {
         if (!enabled) return null
         val raw = runCatching { CloudflareCredentialStore.load() }.getOrNull() ?: return null
         val saved = runCatching {
@@ -78,7 +111,9 @@ object CloudflareAccountClient {
             Session(
                 userId = data["id"]?.jsonPrimitive?.content.orEmpty(),
                 email = data["email"]?.jsonPrimitive?.content.orEmpty(),
-                bearerToken = data["bearer"]?.jsonPrimitive?.content.orEmpty()
+                bearerToken = data["bearer"]?.jsonPrimitive?.content.orEmpty(),
+                // Sessions saved before custom servers existed belong to the built-in one.
+                serverUrl = data["server"]?.jsonPrimitive?.content ?: officialConfiguration().backendUrl
             )
         }.getOrNull()
         if (saved == null || saved.userId.isBlank() || saved.email.isBlank() ||
@@ -86,32 +121,56 @@ object CloudflareAccountClient {
             CloudflareCredentialStore.clear()
             return null
         }
-        return try {
-            val response = httpRequestRaw(
-                method = "GET", url = base() + "/v1/me",
-                headers = mapOf("Authorization" to "Bearer ${saved.bearerToken}"),
-                body = "", followRedirects = false, maxResponseBodyBytes = 131072
-            )
-            if (response.status == 401 || response.status == 403) {
-                CloudflareCredentialStore.clear()
-                return null
-            }
-            if (response.status != 200) return null
-            val me = json.parseToJsonElement(response.body).jsonObject
-            val id = me["id"]?.jsonPrimitive?.content
-            val email = me["email"]?.jsonPrimitive?.content
-            if (id != saved.userId || email != saved.email) {
-                CloudflareCredentialStore.clear()
-                return null
-            }
-            if (session == null) session = saved
-            session
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            // Preserve encrypted credentials on transient connection failures.
-            null
+        return saved.takeIf { it.serverUrl == base() }
+    }
+
+    private suspend fun checkSession(account: Session): SessionCheck = try {
+        val response = send(
+            "GET", account.serverUrl + "/v1/me",
+            mapOf("Authorization" to "Bearer ${account.bearerToken}"), ""
+        )
+        val me = runCatching { json.parseToJsonElement(response.body).jsonObject }.getOrNull()
+        classifySessionCheck(
+            status = response.status,
+            expectedId = account.userId, expectedEmail = account.email,
+            actualId = runCatching { me?.get("id")?.jsonPrimitive?.content }.getOrNull(),
+            actualEmail = runCatching { me?.get("email")?.jsonPrimitive?.content }.getOrNull(),
+        )
+    } catch (_: CloudUnavailableException) {
+        SessionCheck.Unreachable
+    }
+
+    /**
+     * Restore encrypted credentials. A refused session is discarded. When the server cannot
+     * answer, the last session it verified is reopened with [sessionVerified] left false.
+     */
+    suspend fun restoreSession(): Session? {
+        val saved = loadSavedSession() ?: return null
+        // The platform HTTP call blocks, so the time limit must not wait for its completion.
+        val pending = checkScope.async { checkSession(saved) }
+        val outcome = withTimeoutOrNull(RESTORE_TIMEOUT_MS) { pending.await() } ?: SessionCheck.Unreachable
+        session?.let { return it }
+        if (outcome == SessionCheck.Rejected) {
+            CloudflareCredentialStore.clear()
+            return null
         }
+        session = saved
+        _sessionVerified.value = outcome == SessionCheck.Verified
+        return saved
+    }
+
+    /** Verify a session that was reopened without its server. */
+    internal suspend fun recheckSession(): SessionCheck {
+        val active = session ?: return SessionCheck.Rejected
+        val outcome = checkSession(active)
+        // A new sign-in made in the meantime is never affected by an older answer.
+        if (session != active) return SessionCheck.Unreachable
+        when (outcome) {
+            SessionCheck.Verified -> _sessionVerified.value = true
+            SessionCheck.Rejected -> clearLocalSession()
+            SessionCheck.Unreachable -> Unit
+        }
+        return outcome
     }
 
     private fun persistSession(account: Session) {
@@ -119,6 +178,7 @@ object CloudflareAccountClient {
             put("id", account.userId)
             put("email", account.email)
             put("bearer", account.bearerToken)
+            put("server", account.serverUrl)
         }.toString()
         runCatching { CloudflareCredentialStore.save(serialized) }
     }
@@ -128,6 +188,7 @@ object CloudflareAccountClient {
     }
 
     suspend fun signIn(email: String, password: String): Session {
+        val server = base()
         val body = buildJsonObject {
             put("email", email.trim())
             put("password", password)
@@ -144,8 +205,10 @@ object CloudflareAccountClient {
         check(id.isNotBlank() && realEmail.isNotBlank() && token.length >= 16) {
             "Kovelyx Cloud : session de connexion invalide"
         }
-        return Session(id, realEmail, token).also {
+        check(server == base()) { "Serveur de comptes modifié" }
+        return Session(id, realEmail, token, server).also {
             session = it
+            _sessionVerified.value = true
             persistSession(it)
         }
     }
@@ -153,32 +216,35 @@ object CloudflareAccountClient {
     suspend fun signOut() {
         val old = session
         session = null
+        _sessionVerified.value = false
         deltaSnapshot = null
         batchSession = null
         CloudflareCredentialStore.clear()
-        if (old != null) request("/api/auth/sign-out", "{}", old.bearerToken)
+        if (old != null) request("/api/auth/sign-out", "{}", old)
     }
 
     fun clearLocalSession() {
         session = null
+        _sessionVerified.value = false
         deltaSnapshot = null
         batchSession = null
         CloudflareCredentialStore.clear()
     }
 
     /** Révoquer uniquement l'ancienne session sans toucher à une nouvelle connexion. */
-    suspend fun revokePreviousSession(bearerToken: String) {
-        request("/api/auth/sign-out", "{}", bearerToken)
+    suspend fun revokePreviousSession(previous: Session) {
+        request("/api/auth/sign-out", "{}", previous)
     }
 
     suspend fun accountProfiles(): JsonObject {
         val active = checkNotNull(session) { "Compte Kovelyx non connecté" }
-        val response = httpRequestRaw(
-            method = "GET", url = base() + "/v1/profiles",
-            headers = mapOf("Authorization" to "Bearer ${active.bearerToken}"),
-            body = "", followRedirects = false, maxResponseBodyBytes = 131072
+        val response = send(
+            "GET", active.serverUrl + "/v1/profiles",
+            mapOf("Authorization" to "Bearer ${active.bearerToken}"), ""
         )
-        check(response.status == 200) { "Kovelyx Cloud : profils indisponibles (HTTP ${response.status})" }
+        val failure = "Kovelyx Cloud : profils indisponibles (HTTP ${response.status})"
+        if (isTransientCloudStatus(response.status)) throw CloudUnavailableException(failure)
+        check(response.status == 200) { failure }
         return json.parseToJsonElement(response.body).jsonObject
     }
 
@@ -187,7 +253,7 @@ object CloudflareAccountClient {
         require(displayName.isNotBlank() && displayName.length <= 64)
         val active = checkNotNull(session) { "Compte Kovelyx non connecté" }
         val body = buildJsonObject { put("displayName", displayName.trim()) }.toString()
-        val (response, _) = request("/v1/profiles", body, active.bearerToken)
+        val (response, _) = request("/v1/profiles", body, active)
         return json.parseToJsonElement(response).jsonObject["profile"]
             ?.jsonObject?.get("id")?.jsonPrimitive?.content
             ?: error("Kovelyx Cloud : identifiant de profil absent")
@@ -198,19 +264,19 @@ object CloudflareAccountClient {
         require(displayName.isNotBlank() && displayName.length <= 64)
         val active = checkNotNull(session) { "Compte Kovelyx non connecté" }
         val body = buildJsonObject { put("displayName", displayName.trim()) }.toString()
-        request("/v1/profiles?profileId=$profileId", body, active.bearerToken, "PATCH")
+        request("/v1/profiles?profileId=$profileId", body, active, "PATCH")
     }
 
     suspend fun deleteProfile(profileId: String) {
         require(profileId.matches(Regex("[a-fA-F0-9-]{36}")))
         val active = checkNotNull(session) { "Compte Kovelyx non connecté" }
-        request("/v1/profiles?profileId=$profileId", "{}", active.bearerToken, "DELETE")
+        request("/v1/profiles?profileId=$profileId", "{}", active, "DELETE")
     }
 
     /** PINs are private D1 rows, never part of the downloadable kv_sync payload. */
     suspend fun cloudProfilePins(): JsonObject {
         val active = checkNotNull(session) { "Compte Kovelyx non connecté" }
-        val (body, _) = request("/v1/profile-pins", "", active.bearerToken, "GET")
+        val (body, _) = request("/v1/profile-pins", "", active, "GET")
         check(session?.bearerToken == active.bearerToken) { "Compte modifié" }
         return json.parseToJsonElement(body).jsonObject
     }
@@ -219,7 +285,7 @@ object CloudflareAccountClient {
         require(profileId.matches(Regex("[a-fA-F0-9-]{36}")))
         val active = checkNotNull(session) { "Compte Kovelyx non connecté" }
         val body = buildJsonObject { put("profileId", profileId); put("pin", pin) }.toString()
-        val (response, _) = request("/v1/profile-pin/verify", body, active.bearerToken)
+        val (response, _) = request("/v1/profile-pin/verify", body, active)
         check(session?.bearerToken == active.bearerToken) { "Compte modifié" }
         return json.parseToJsonElement(response).jsonObject
     }
@@ -232,7 +298,7 @@ object CloudflareAccountClient {
             put("pin", pin)
             currentPin?.let { put("currentPin", it) }
         }.toString()
-        request("/v1/profile-pin", body, active.bearerToken)
+        request("/v1/profile-pin", body, active)
         check(session?.bearerToken == active.bearerToken) { "Compte modifié" }
     }
 
@@ -243,7 +309,7 @@ object CloudflareAccountClient {
             put("profileId", profileId)
             currentPin?.let { put("currentPin", it) }
         }.toString()
-        request("/v1/profile-pin", body, active.bearerToken, "DELETE")
+        request("/v1/profile-pin", body, active, "DELETE")
         check(session?.bearerToken == active.bearerToken) { "Compte modifié" }
     }
 
@@ -251,7 +317,7 @@ object CloudflareAccountClient {
         require(profileId.matches(Regex("[a-fA-F0-9-]{36}")))
         val active = checkNotNull(session)
         val suffix = if (statusOnly) "&status=1" else ""
-        val (body, _) = request("/v1/catalogue-access?profileId=$profileId$suffix", "", active.bearerToken, "GET")
+        val (body, _) = request("/v1/catalogue-access?profileId=$profileId$suffix", "", active, "GET")
         check(session == active) { "Session modifiée" }
         return json.parseToJsonElement(body).jsonObject
     }
@@ -265,7 +331,7 @@ object CloudflareAccountClient {
             put("tmdbKey", tmdb)
             put("traktClientId", trakt)
         }.toString()
-        val (body, _) = request("/v1/catalogue-access", payload, active.bearerToken)
+        val (body, _) = request("/v1/catalogue-access", payload, active)
         check(session == active) { "Session modifiée" }
         return json.parseToJsonElement(body).jsonObject
     }
@@ -276,7 +342,7 @@ object CloudflareAccountClient {
             put("profileId", profileId)
             put("revision", revision)
         }.toString()
-        val (body, _) = request("/v1/catalogue-access", payload, active.bearerToken, "DELETE")
+        val (body, _) = request("/v1/catalogue-access", payload, active, "DELETE")
         check(session == active) { "Session modifiée" }
         return json.parseToJsonElement(body).jsonObject
     }
@@ -296,7 +362,7 @@ object CloudflareAccountClient {
             put("deleted", deleted)
             put("payload", payload)
         }
-        val (response, _) = request("/v1/sync", data.toString(), active.bearerToken)
+        val (response, _) = request("/v1/sync", data.toString(), active)
         check(session == active) { "Compte modifié" }
         return json.parseToJsonElement(response).jsonObject
     }
@@ -309,7 +375,7 @@ object CloudflareAccountClient {
             put("revision", 0); put("deleted", false)
             put("payload", buildJsonObject { put("index", index); put("text", text) })
         }
-        request("/v1/catalogue-chunk", body.toString(), active.bearerToken)
+        request("/v1/catalogue-chunk", body.toString(), active)
         check(session?.userId == active.userId) { "Compte modifié" }
     }
 
@@ -319,7 +385,7 @@ object CloudflareAccountClient {
             put("profileId", profileId); put("kind", kind); put("sha256", head.sha256)
             put("parts", head.parts); put("utf8Bytes", head.utf8Bytes); put("revision", head.revision)
         }
-        request("/v1/catalogue-manifest", body.toString(), active.bearerToken)
+        request("/v1/catalogue-manifest", body.toString(), active)
         check(session?.userId == active.userId) { "Compte modifié" }
     }
 
@@ -358,7 +424,7 @@ object CloudflareAccountClient {
             val query = if (delta) "&mode=delta&since=$cursor" else ""
             val cursorQuery = if (profileCursor.isEmpty()) "" else "&profileCursor=$profileCursor"
             val response = httpRequestRaw(
-                method = "GET", url = base() + "/v1/sync?profileId=$profileId&offset=$offset&limit=25$catalogueQuery$query$cursorQuery",
+                method = "GET", url = active.serverUrl + "/v1/sync?profileId=$profileId&offset=$offset&limit=25$catalogueQuery$query$cursorQuery",
                 headers = mapOf("Authorization" to "Bearer ${active.bearerToken}"),
                 body = "", followRedirects = false, maxResponseBodyBytes = 1048576
             )
@@ -467,7 +533,7 @@ object CloudflareAccountClient {
                         put("payload", item.payload)
                     } }))
                 }
-                val (reply, _) = request("/v1/sync-batch", body.toString(), active.bearerToken)
+                val (reply, _) = request("/v1/sync-batch", body.toString(), active)
                 check(session == active && json.parseToJsonElement(reply).jsonObject["written"]?.jsonPrimitive?.intOrNull == chunk.size) {
                     "Lot Cloudflare non confirmé"
                 }
@@ -479,7 +545,7 @@ object CloudflareAccountClient {
         val active = checkNotNull(session) { "Compte Kovelyx non connecté" }
         require(profileId.matches(Regex("[a-fA-F0-9-]{36}"))) { "Identifiant de profil invalide" }
         val response = httpRequestRaw(
-            method = "GET", url = base() + "/v1/sync?profileId=$profileId",
+            method = "GET", url = active.serverUrl + "/v1/sync?profileId=$profileId",
             headers = mapOf("Authorization" to "Bearer ${active.bearerToken}"),
             body = "", followRedirects = false, maxResponseBodyBytes = 1048576
         )
@@ -494,8 +560,8 @@ object CloudflareAccountClient {
 
     suspend fun uploadProfileMedia(profileId: String, kind: String, expected: String?, image: com.kovelyx.cloud.media.ProfileImageBytes): String {
         val active = checkNotNull(session) { "Compte Kovelyx non connecté" }
-        val response = httpRequestRaw("PUT", base() + mediaPath(profileId, kind), mapOf(
-            "Authorization" to "Bearer ${active.bearerToken}", "Origin" to base(),
+        val response = httpRequestRaw("PUT", active.serverUrl + mediaPath(profileId, kind), mapOf(
+            "Authorization" to "Bearer ${active.bearerToken}", "Origin" to active.serverUrl,
             "Content-Type" to image.mime, "If-Match" to (expected ?: "none"), "User-Agent" to "Kovelyx-Client"
         ), "", followRedirects = false, maxResponseBodyBytes = 4096, bodyBytes = image.bytes)
         check(response.status in 200..299) { "Le service d’images est indisponible ou doit être mis à jour (HTTP ${response.status})." }
@@ -506,7 +572,7 @@ object CloudflareAccountClient {
     suspend fun downloadProfileMedia(profileId: String, kind: String, version: String): com.kovelyx.cloud.media.ProfileImageBytes {
         require(version.matches(Regex("[a-f0-9]{64}")))
         val active = checkNotNull(session) { "Compte Kovelyx non connecté" }
-        val response = httpRequestRaw("GET", base() + mediaPath(profileId, kind) + "&version=$version",
+        val response = httpRequestRaw("GET", active.serverUrl + mediaPath(profileId, kind) + "&version=$version",
             mapOf("Authorization" to "Bearer ${active.bearerToken}", "User-Agent" to "Kovelyx-Client"), "",
             followRedirects = false, maxResponseBodyBytes = com.kovelyx.cloud.media.MAX_PROFILE_MEDIA_BYTES)
         check(response.status == 200 && session?.userId == active.userId) { "Téléchargement d’image non confirmé" }
@@ -516,8 +582,8 @@ object CloudflareAccountClient {
 
     suspend fun removeProfileMedia(profileId: String, kind: String, expected: String?) {
         val active = checkNotNull(session) { "Compte Kovelyx non connecté" }
-        val response = httpRequestRaw("DELETE", base() + mediaPath(profileId, kind), mapOf(
-            "Authorization" to "Bearer ${active.bearerToken}", "Origin" to base(),
+        val response = httpRequestRaw("DELETE", active.serverUrl + mediaPath(profileId, kind), mapOf(
+            "Authorization" to "Bearer ${active.bearerToken}", "Origin" to active.serverUrl,
             "If-Match" to (expected ?: "none"), "User-Agent" to "Kovelyx-Client"
         ), "", followRedirects = false, maxResponseBodyBytes = 4096)
         check(response.status in 200..299 && session?.userId == active.userId) { "Suppression d’image non confirmée" }

@@ -181,4 +181,28 @@ class ServerDiscoveryPolicyTest {
         assertEquals(ServerDiscoveryFailure.OFFICIAL_SERVER, error.failure)
     }
 
+    @Test
+    fun accountServersMustUseHttps() {
+        val typed = assertThrows(ServerDiscoveryException::class.java) {
+            ServerDiscoveryPolicy.discoveryUrl("http://192.168.1.10:8788")
+        }
+        assertEquals(ServerDiscoveryFailure.INSECURE_SERVER, typed.failure)
+
+        val announced = assertThrows(ServerDiscoveryException::class.java) {
+            ServerDiscoveryPolicy.parse(
+                "https://example.com/.well-known/kovelyx",
+                """
+                    {
+                      "version": 1,
+                      "service": "kovelyx",
+                      "self_hosted": true,
+                      "backend_url": "http://backend.example.com",
+                      "publishable_key": "kovelyx-cloud",
+                      "capabilities": { "email_password_auth": true, "tv_login": false }
+                    }
+                """.trimIndent()
+            )
+        }
+        assertEquals(ServerDiscoveryFailure.INSECURE_SERVER, announced.failure)
+    }
 }

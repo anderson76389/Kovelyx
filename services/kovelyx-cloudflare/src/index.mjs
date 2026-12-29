@@ -336,6 +336,15 @@ async function productionReadiness(env) {
   }
 }
 
+export function discoveryDocument(origin) {
+  return {
+    version:1,service:"kovelyx",self_hosted:true,backend_url:origin,
+    // Identifiant public exigé par le format des applications ; ce n'est pas une clé d'accès.
+    publishable_key:"kovelyx-cloud",
+    capabilities:{email_password_auth:true,tv_login:false}
+  };
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("origin");
@@ -354,6 +363,10 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === "/health")
       return respond(jsonResponse({service:"Kovelyx Cloud",provider:env.KOVELYX_PROVIDER || "Cloudflare D1",status:"ok",version:"0.1.0"}));
+    // Permet aux applications de vérifier ce serveur avant de s'y connecter.
+    // Adresse publique uniquement : aucun secret ni information de compte.
+    if (url.pathname === "/.well-known/kovelyx" && request.method === "GET")
+      return respond(jsonResponse(discoveryDocument(workerOrigin)));
     // Ne jamais partager ce budget avec la synchronisation, les médias ou les profils.
     const probe = url.pathname === "/ready" && request.method === "GET" ? "ready"
       : url.pathname === "/api/auth/sign-in/email" && request.method === "POST" ? "login" : null;

@@ -105,6 +105,7 @@ class ServerConnectionViewModel @Inject constructor(
             ?: return context.getString(R.string.custom_server_error_connection)
         return when (discoveryError.failure) {
             ServerDiscoveryFailure.INVALID_URL -> context.getString(R.string.custom_server_error_invalid_url)
+            ServerDiscoveryFailure.INSECURE_SERVER -> context.getString(R.string.custom_server_error_https_required)
             ServerDiscoveryFailure.OFFICIAL_SERVER -> context.getString(
                 if (_uiState.value.activeServer.isCustom) {
                     R.string.custom_server_error_official_available

@@ -193,8 +193,6 @@ fun AuthScreen(
     var isLoading by rememberSaveable { mutableStateOf(false) }
     var emailFieldBounds by remember { mutableStateOf<Rect?>(null) }
     var passwordFieldBounds by remember { mutableStateOf<Rect?>(null) }
-    var showServerSheet by rememberSaveable { mutableStateOf(false) }
-    var showOfficialServerDialog by rememberSaveable { mutableStateOf(false) }
 
     fun submitAuth() {
         if (email.isBlank() || password.length < 6 || isLoading) return
@@ -218,9 +216,6 @@ fun AuthScreen(
 
     LaunchedEffect(serverConnectionState.activeServer.backendUrl) {
         DeviceLinkAuthRepository.cancel()
-        if (!serverConnectionState.activeServer.isCustom) {
-            showOfficialServerDialog = false
-        }
     }
 
     DisposableEffect(Unit) {
@@ -323,63 +318,17 @@ fun AuthScreen(
         }
 
         if (AppFeaturePolicy.customServerConnectionsEnabled) {
-            ServerConnectionMenu(
-                activeServer = serverConnectionState.activeServer,
-                onUseOfficial = {
-                    ServerConnectionController.resetDiscovery()
-                    showOfficialServerDialog = true
-                },
-                onConnectCustom = {
-                    ServerConnectionController.resetDiscovery()
-                    showServerSheet = true
-                },
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = 8.dp, top = statusBarTop + 4.dp),
-            )
+            ServerConnectionHost { activeServer, onUseOfficial, onConnectCustom ->
+                ServerConnectionMenu(
+                    activeServer = activeServer,
+                    onUseOfficial = onUseOfficial,
+                    onConnectCustom = onConnectCustom,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(start = 8.dp, top = statusBarTop + 4.dp),
+                )
+            }
         }
-    }
-
-    if (
-        AppFeaturePolicy.customServerConnectionsEnabled &&
-        showServerSheet &&
-        serverConnectionState.discoveredServer == null
-    ) {
-        ServerConnectionSheet(
-            state = serverConnectionState,
-            onDiscover = ServerConnectionController::discover,
-            onDismiss = {
-                showServerSheet = false
-                ServerConnectionController.resetDiscovery()
-            },
-        )
-    }
-
-    serverConnectionState.discoveredServer?.let { server ->
-        if (AppFeaturePolicy.customServerConnectionsEnabled) {
-            ServerTrustDialog(
-                server = server,
-                isSwitching = serverConnectionState.isSwitching,
-                switchFailure = serverConnectionState.switchFailure,
-                onConfirm = ServerConnectionController::connectDiscovered,
-                onDismiss = {
-                    showServerSheet = false
-                    ServerConnectionController.resetDiscovery()
-                },
-            )
-        }
-    }
-
-    if (AppFeaturePolicy.customServerConnectionsEnabled && showOfficialServerDialog) {
-        OfficialServerDialog(
-            isSwitching = serverConnectionState.isSwitching,
-            switchFailure = serverConnectionState.switchFailure,
-            onConfirm = ServerConnectionController::useOfficial,
-            onDismiss = {
-                showOfficialServerDialog = false
-                ServerConnectionController.resetDiscovery()
-            },
-        )
     }
 }
 

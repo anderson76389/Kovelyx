@@ -15,5 +15,5 @@ actual object AppFeaturePolicy {
     actual val mediaPlaybackForegroundServiceEnabled: Boolean = true
     actual val downloadForegroundServiceEnabled: Boolean = true
     // Account settings use the independent Cloudflare Worker, not a legacy Supabase endpoint.
-    actual val customServerConnectionsEnabled: Boolean = false
+    actual val customServerConnectionsEnabled: Boolean = true
 }

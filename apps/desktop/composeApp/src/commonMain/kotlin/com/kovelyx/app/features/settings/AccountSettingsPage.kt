@@ -49,6 +49,7 @@ import nuvio.composeapp.generated.resources.settings_account_sign_out_confirm_me
 import nuvio.composeapp.generated.resources.settings_account_sign_out_confirm_title
 import nuvio.composeapp.generated.resources.settings_account_status
 import nuvio.composeapp.generated.resources.settings_account_status_anonymous
+import nuvio.composeapp.generated.resources.settings_account_status_offline
 import nuvio.composeapp.generated.resources.settings_account_status_signed_in
 import org.jetbrains.compose.resources.stringResource
 
@@ -65,6 +66,8 @@ private fun AccountSettingsBody(
     isTablet: Boolean,
 ) {
     val authState by AuthRepository.state.collectAsStateWithLifecycle()
+    val sessionVerified by com.kovelyx.app.core.cloud.CloudflareAccountClient.sessionVerified
+        .collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var showSignOutConfirm by remember { mutableStateOf(false) }
     var signingOut by remember { mutableStateOf(false) }
@@ -91,6 +94,8 @@ private fun AccountSettingsBody(
                         label = stringResource(Res.string.settings_account_status),
                         value = if (state.isAnonymous) {
                             stringResource(Res.string.settings_account_status_anonymous)
+                        } else if (!sessionVerified) {
+                            stringResource(Res.string.settings_account_status_offline)
                         } else {
                             stringResource(Res.string.settings_account_status_signed_in)
                         },
@@ -118,6 +123,8 @@ private fun AccountSettingsBody(
             com.kovelyx.app.core.cloud.CloudflareAccountClient.enabled) {
             AccountProfileSharingCard()
         }
+
+        if (AppFeaturePolicy.customServerConnectionsEnabled) AccountServerCard()
 
         // Ne jamais proposer une déconnexion lorsque l'écran indique
         // « Non connecté ». Le mode invité a aussi un état Authenticated.

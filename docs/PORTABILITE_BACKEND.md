@@ -61,12 +61,36 @@ Le domaine ci-dessus est un exemple et n'est pas un serveur de secours réel.
 Les inscriptions sont **fermées par défaut**, même en mode portable.
 Ne les ouvrir volontairement que pendant une procédure d'inscription protégée.
 
-Les clients Windows, Android mobile et TV utilisent **KOVELYX_CLOUD_URL au
-moment du build** : reconfigurer cette adresse HTTPS dans leur configuration
-de construction privée, puis compiler et signer les trois nouveaux packages.
-Les APK déjà installés **ne basculent pas automatiquement**. Conserver
-identifiant de paquet et clé de signature pour éviter une réinstallation
-destructrice, puis tester le flux de mise à jour avant toute bascule.
+### Changer de serveur dans les applications
+
+Les versions Windows, Linux, Android et Android TV contiennent l'adresse
+**KOVELYX_CLOUD_URL** choisie au moment du build, et permettent d'en choisir
+une autre sans recompiler :
+
+- avant la connexion : menu **⋮** de l'écran de connexion ;
+- une fois connecté : **Paramètres > Compte > Serveur de comptes**.
+
+L'application lit `https://<serveur>/.well-known/kovelyx`, affiche l'adresse
+trouvée, demande confirmation, ferme la session actuelle puis revient à l'écran
+de connexion. Seul **HTTPS** est accepté. Une session n'est jamais envoyée à un
+autre serveur que celui qui l'a ouverte.
+
+Le changement ne copie aucune donnée. Pour retrouver compte, profils, codes PIN
+et bibliothèque, restaurer d'abord la base et le secret d'origine sur le nouveau
+serveur (sections précédentes), puis le tester avant toute bascule.
+
+### Ouverture sans serveur
+
+Si le serveur ne répond pas (panne, quota, absence d'Internet), les applications
+ouvrent le **dernier compte vérifié sur cet appareil** avec ses données locales,
+puis revérifient la session dès que le serveur revient. Un refus explicite
+(HTTP 401 ou identité différente) déconnecte toujours l'appareil.
+
+- Un profil protégé demande son code PIN. Hors ligne, seul un code déjà validé
+  en ligne sur cet appareil fonctionne ; les essais erronés sont ralentis.
+- Une première connexion, ou une connexion après déconnexion, exige le serveur.
+- Sous Linux, la session n'est pas conservée : le serveur est nécessaire à
+  chaque lancement.
 
 ## Limites et sauvegardes à vie
 

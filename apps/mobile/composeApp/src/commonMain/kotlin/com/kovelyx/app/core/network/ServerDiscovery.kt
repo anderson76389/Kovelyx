@@ -11,6 +11,7 @@ import kotlinx.serialization.json.Json
 
 enum class ServerDiscoveryFailure {
     InvalidUrl,
+    InsecureServer,
     OfficialServer,
     ConnectionFailed,
     HttpError,
@@ -57,6 +58,9 @@ internal object ServerDiscoveryPolicy {
         if (authorityOf(withScheme).contains('@')) {
             throw ServerDiscoveryException(ServerDiscoveryFailure.InvalidUrl)
         }
+        if (parsed.protocol.name != "https") {
+            throw ServerDiscoveryException(ServerDiscoveryFailure.InsecureServer)
+        }
         val basePath = parsed.encodedPath.removeSuffix(discoveryPath).trimEnd('/')
         val resolvedPath = if (basePath.isBlank()) discoveryPath else "$basePath$discoveryPath"
         return originOf(parsed) + resolvedPath
@@ -81,6 +85,9 @@ internal object ServerDiscoveryPolicy {
         // the old Nuvio account infrastructure.
         if (isOfficial(backendUrl)) {
             throw ServerDiscoveryException(ServerDiscoveryFailure.OfficialServer)
+        }
+        if (!backendUrl.startsWith("https://")) {
+            throw ServerDiscoveryException(ServerDiscoveryFailure.InsecureServer)
         }
         val key = payload.publishableKey.trim()
         if (key.isBlank()) {

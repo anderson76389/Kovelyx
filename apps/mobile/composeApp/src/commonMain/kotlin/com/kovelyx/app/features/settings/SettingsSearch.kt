@@ -381,6 +381,18 @@ internal fun settingsSearchEntries(
         category = accountCategory,
         icon = Icons.Rounded.AccountCircle,
     )
+    if (com.kovelyx.app.core.build.AppFeaturePolicy.customServerConnectionsEnabled) {
+        addRow(
+            page = SettingsPage.Account,
+            key = "account-server",
+            title = stringResource(Res.string.settings_account_server),
+            description = stringResource(Res.string.settings_account_server_description),
+            pageLabel = accountPage,
+            section = accountPage,
+            category = accountCategory,
+            icon = Icons.Rounded.AccountCircle,
+        )
+    }
     if (accountDeletionEnabled) {
         addRow(
             page = SettingsPage.Account,
