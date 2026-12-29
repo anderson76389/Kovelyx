@@ -116,7 +116,7 @@ internal object TorboxApiClient {
     suspend fun getTorrent(apiKey: String, id: Int): DebridApiResponse<TorboxEnvelopeDto<TorboxTorrentDataDto>> =
         request(
             method = "GET",
-            url = "$BASE_URL/v1/api/torrents/mylist?${
+            url = "$BASE_URL/v1/api/torrents/myitem?${
                 queryString(
                     "id" to id.toString(),
                     "bypass_cache" to "true",

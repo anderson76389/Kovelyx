@@ -345,7 +345,8 @@ internal fun torboxDeviceAuthorizationTokenResult(
             DebridDeviceAuthorizationTokenResult.Pending
         message.contains("expired") ->
             DebridDeviceAuthorizationTokenResult.Expired
-        response.status == 404 || response.status == 409 || response.status == 425 ->
+        response.status == 404 || response.status == 409 || response.status == 425 ||
+            response.status == 429 || response.status >= 500 ->
             DebridDeviceAuthorizationTokenResult.Pending
         response.status == 410 ->
             DebridDeviceAuthorizationTokenResult.Expired

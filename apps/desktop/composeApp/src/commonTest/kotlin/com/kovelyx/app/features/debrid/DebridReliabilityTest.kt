@@ -2,6 +2,7 @@ package com.kovelyx.app.features.debrid
 
 import com.kovelyx.app.features.cloud.itemsUnlessPlanRestricted
 import com.kovelyx.app.features.streams.StreamClientResolve
+import com.kovelyx.debrid.DebridFailure
 import com.kovelyx.debrid.DebridServiceException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -16,6 +17,8 @@ class DebridReliabilityTest {
         assertEquals(DebridCredentialCheck.Rejected, checkDebridCredential { false })
         assertEquals(DebridCredentialCheck.Rejected, checkDebridCredential { throw DebridServiceException(200, "AUTH_BAD_APIKEY") })
         assertEquals(DebridCredentialCheck.Unreachable, checkDebridCredential { throw DebridServiceException(503, "") })
+        assertEquals(DebridCredentialCheck.Unreachable, checkDebridCredential { throw DebridServiceException(503, "AUTH_UNAVAILABLE") })
+        assertEquals(DebridFailure.PremiumRequired, DebridServiceException(200, "FREE_TRIAL_LIMIT_REACHED").failure)
         assertEquals(DebridCredentialCheck.Unreachable, checkDebridCredential { throw IllegalStateException("offline") })
     }
 
@@ -35,6 +38,18 @@ class DebridReliabilityTest {
         assertEquals(DirectDebridResolveResult.NotCached, failure(400, """{"detail":"Torrent is not cached."}"""))
         assertEquals(DirectDebridResolveResult.Stale, failure(400, """{"success":false}"""))
         assertEquals(DirectDebridResolveResult.Error, failure(403, ""))
+    }
+
+    @Test fun aBriefTorboxOutageDoesNotCancelTheSignIn() {
+        fun result(status: Int, body: String) = torboxDeviceAuthorizationTokenResult(
+            DebridApiResponse<TorboxEnvelopeDto<TorboxDeviceTokenDto>>(status, null, body),
+        )
+        assertEquals(DebridDeviceAuthorizationTokenResult.Pending, result(429, """{"error":"RATE_LIMIT_EXCEEDED"}"""))
+        assertEquals(DebridDeviceAuthorizationTokenResult.Pending, result(503, ""))
+        assertEquals(
+            DebridDeviceAuthorizationTokenResult.Expired,
+            result(404, """{"error":"ITEM_NOT_FOUND","detail":"The device code you entered is invalid or has expired."}"""),
+        )
     }
 
     @Test fun aRefusedUsenetPlanDoesNotHideTheRestOfTheLibrary() = runTest {

@@ -1,5 +1,6 @@
 package com.kovelyx.debrid
 
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.*
 
 /** Large season packs and accounts exceed the default 1 MiB limit of the app's HTTP helper. */
@@ -98,10 +99,26 @@ class AllDebridClient(private val transport: AllDebridTransport) {
     }
     suspend fun unlock(key: String, file: AllDebridFile): AllDebridLink {
         val data = call("link/unlock", key, listOf("link" to file.link))
-        val link = data["link"]?.jsonPrimitive?.content.orEmpty()
+        val link = data["link"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            ?: delayedLink(key, data["delayed"]?.jsonPrimitive?.contentOrNull).orEmpty()
         check(link.startsWith("https://") || link.startsWith("http://")) { "AllDebrid link not ready" }
         return AllDebridLink(link, data["filename"]?.jsonPrimitive?.content,
             data["filesize"]?.jsonPrimitive?.longOrNull)
+    }
+
+    /** Some hosts need a few seconds; the official API asks for at least 5 seconds between checks. */
+    private suspend fun delayedLink(key: String, id: String?): String? {
+        if (id == null || id.toLongOrNull() == null) return null
+        repeat(3) {
+            delay(5_000)
+            val data = call("link/delayed", key, listOf("id" to id))
+            when (data["status"]?.jsonPrimitive?.intOrNull) {
+                2 -> return data["link"]?.jsonPrimitive?.contentOrNull
+                1 -> Unit
+                else -> return null
+            }
+        }
+        return null
     }
 }
 

@@ -350,7 +350,8 @@ class DebridSettingsViewModel @Inject constructor(
                 DebridDeviceAuthorizationTokenResult.Pending
             message.contains("expired") ->
                 DebridDeviceAuthorizationTokenResult.Expired
-            response.code() == 404 || response.code() == 409 || response.code() == 425 ->
+            response.code() == 404 || response.code() == 409 || response.code() == 425 ||
+                response.code() == 429 || response.code() >= 500 ->
                 DebridDeviceAuthorizationTokenResult.Pending
             response.code() == 410 ->
                 DebridDeviceAuthorizationTokenResult.Expired
