@@ -600,6 +600,8 @@ class TmdbCollectionSourceResolver @Inject constructor(
     private fun movieSort(sortBy: String): String {
         return when (sortBy) {
             "first_air_date.desc" -> "primary_release_date.desc"
+            // "original" orders lists and sagas. TMDB Discover (studios) does not know it.
+            TmdbCollectionSort.ORIGINAL.value -> TmdbCollectionSort.POPULAR_DESC.value
             TmdbCollectionSort.VOTE_COUNT_DESC.value -> TmdbCollectionSort.VOTE_COUNT_DESC.value
             else -> sortBy.ifBlank { "popularity.desc" }
         }
@@ -608,6 +610,8 @@ class TmdbCollectionSourceResolver @Inject constructor(
     private fun tvSort(sortBy: String): String {
         return when (sortBy) {
             "primary_release_date.desc" -> "first_air_date.desc"
+            // "original" orders lists and sagas. TMDB Discover (studios) does not know it.
+            TmdbCollectionSort.ORIGINAL.value -> TmdbCollectionSort.POPULAR_DESC.value
             TmdbCollectionSort.VOTE_COUNT_DESC.value -> TmdbCollectionSort.VOTE_COUNT_DESC.value
             else -> sortBy.ifBlank { "popularity.desc" }
         }

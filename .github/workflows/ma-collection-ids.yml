@@ -1,0 +1,17 @@
+name: Vérifier les sagas, studios et listes Trakt de Ma-Collection
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/check-ma-collection-ids.py'
+      - '.github/workflows/ma-collection-ids.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ids:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/check-ma-collection-ids.py
