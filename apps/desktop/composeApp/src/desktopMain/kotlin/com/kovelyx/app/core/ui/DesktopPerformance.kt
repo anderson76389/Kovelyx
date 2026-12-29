@@ -18,7 +18,7 @@ internal object DesktopPerformance {
         isLowPowerPc(runtime.maxMemory(), runtime.availableProcessors())
     }
 
-    /** Posters are drawn a few hundred pixels wide; decoding them at 1536 px only costs memory. */
+    /** Longest side an image may be decoded at, whatever its size on screen. */
     val imageSourceSizePx: Int get() = if (lowPower) 768 else 1536
 }
 
