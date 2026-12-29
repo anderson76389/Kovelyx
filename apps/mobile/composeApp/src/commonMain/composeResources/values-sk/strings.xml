@@ -448,7 +448,7 @@
     <string name="compose_settings_root_switch_profile_title">Prepnúť profil</string>
     <string name="compose_settings_root_trakt_description">Otvoriť obrazovku pripojenia Trakt</string>
     <string name="settings_search_empty">Nenašli sa žiadne nastavenia.</string>
-    <string name="settings_search_placeholder">Hľadať nastavenia...</string>
+    <string name="settings_search_placeholder">Hľadať nastavenia</string>
     <string name="settings_search_results_section">Výsledky</string>
     <string name="settings_advanced_section_startup">Spustenie</string>
     <string name="settings_advanced_section_cache">Vyrovnávacia pamäť</string>

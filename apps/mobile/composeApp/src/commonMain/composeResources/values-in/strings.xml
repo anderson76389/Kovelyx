@@ -431,7 +431,7 @@
     <string name="compose_settings_root_switch_profile_title">Ganti Profil</string>
     <string name="compose_settings_root_trakt_description">Buka layar koneksi Trakt</string>
     <string name="settings_search_empty">Tidak ada pengaturan ditemukan.</string>
-    <string name="settings_search_placeholder">Cari pengaturan...</string>
+    <string name="settings_search_placeholder">Cari pengaturan</string>
     <string name="settings_search_results_section">Hasil</string>
     <string name="settings_licenses_attributions_section_app">Lisensi aplikasi</string>
     <string name="settings_licenses_attributions_section_data">DATA &amp; LAYANAN</string>

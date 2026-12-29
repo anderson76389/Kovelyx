@@ -451,7 +451,7 @@
     <string name="compose_settings_root_switch_profile_title">Changer de profil</string>
     <string name="compose_settings_root_trakt_description">Connectez Trakt, synchronisez des listes et enregistrez des titres directement dans Trakt.</string>
     <string name="settings_search_empty">Aucun paramètre trouvé.</string>
-    <string name="settings_search_placeholder">Rechercher dans les paramètres…</string>
+    <string name="settings_search_placeholder">Rechercher dans les paramètres</string>
     <string name="settings_search_results_section">Résultats</string>
     <string name="settings_advanced_section_startup">Démarrage</string>
     <string name="settings_advanced_section_diagnostics">Diagnostics</string>

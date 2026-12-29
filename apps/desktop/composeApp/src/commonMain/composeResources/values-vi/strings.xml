@@ -542,7 +542,7 @@
     <string name="compose_settings_root_trakt_description">Mở màn hình kết nối Trakt</string>
     <string name="compose_settings_root_tracking_description">Kết nối các dịch vụ theo dõi và chọn dịch vụ nào được dùng cho Thư viện và Tiếp tục xem.</string>
     <string name="settings_search_empty">Không tìm thấy cài đặt nào.</string>
-    <string name="settings_search_placeholder">Tìm cài đặt...</string>
+    <string name="settings_search_placeholder">Tìm cài đặt</string>
     <string name="settings_search_results_section">Kết quả</string>
     <string name="settings_advanced_section_startup">Khởi động</string>
     <string name="settings_advanced_section_diagnostics">Chẩn đoán</string>

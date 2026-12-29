@@ -142,6 +142,7 @@ private object ProfileSelectionSpacing {
     val ScreenPaddingHorizontal = KovelyxTheme.spacing.huge
     val ScreenPaddingVertical = KovelyxTheme.spacing.xxxl
     val HeadingToSubheading = KovelyxTheme.spacing.md
+    val HeadingToGrid = 44.dp
     val GridItemGap = 28.dp
     val CompactGridItemGap = KovelyxTheme.spacing.md
     val CardWidth = 152.dp
@@ -944,52 +945,56 @@ private fun ProfileSelectionMainContent(
     onProfileLongPress: (UserProfile) -> Unit,
     onAddProfileClick: () -> Unit
 ) {
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .padding(
                 horizontal = ProfileSelectionSpacing.ScreenPaddingHorizontal,
                 vertical = ProfileSelectionSpacing.ScreenPaddingVertical
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally
+            )
     ) {
-        Text(
-            text = screenTitle,
-            color = KovelyxTheme.colors.TextPrimary,
-            fontSize = 44.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.5).sp
-        )
+        // The title and the profiles form one group in the exact centre of the screen.
+        Column(
+            modifier = Modifier.align(Alignment.Center).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = screenTitle,
+                color = KovelyxTheme.colors.TextPrimary,
+                fontSize = 44.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.5).sp
+            )
 
-        Spacer(modifier = Modifier.height(ProfileSelectionSpacing.HeadingToSubheading))
+            Spacer(modifier = Modifier.height(ProfileSelectionSpacing.HeadingToSubheading))
 
-        Text(
-            text = screenSubtitle,
-            color = KovelyxTheme.colors.TextSecondary,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Medium
-        )
+            Text(
+                text = screenSubtitle,
+                color = KovelyxTheme.colors.TextSecondary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Medium
+            )
 
-        Spacer(modifier = Modifier.weight(1f, fill = true))
+            Spacer(modifier = Modifier.height(ProfileSelectionSpacing.HeadingToGrid))
 
-        ProfileGrid(
-            profiles = profiles,
-            activeProfileId = activeProfileId,
-            isManagementMode = isManagementMode,
-            canAddProfile = canAddProfile,
-            profilePinEnabled = profilePinEnabled,
-            avatarImageUrlsById = avatarImageUrlsById,
-            profileThemes = profileThemes,
-            onProfileFocused = onProfileFocused,
-            onProfileSelected = onProfileSelected,
-            onProfileLongPress = onProfileLongPress,
-            onAddProfileClick = onAddProfileClick
-        )
-
-        Spacer(modifier = Modifier.weight(1f, fill = true))
+            ProfileGrid(
+                profiles = profiles,
+                activeProfileId = activeProfileId,
+                isManagementMode = isManagementMode,
+                canAddProfile = canAddProfile,
+                profilePinEnabled = profilePinEnabled,
+                avatarImageUrlsById = avatarImageUrlsById,
+                profileThemes = profileThemes,
+                onProfileFocused = onProfileFocused,
+                onProfileSelected = onProfileSelected,
+                onProfileLongPress = onProfileLongPress,
+                onAddProfileClick = onAddProfileClick
+            )
+        }
 
         Text(
             text = screenHint,
+            modifier = Modifier.align(Alignment.BottomCenter),
             color = KovelyxTheme.colors.TextTertiary.copy(alpha = 0.9f),
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium

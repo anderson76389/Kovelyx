@@ -542,7 +542,7 @@
     <string name="compose_settings_root_trakt_description">Otvori zaslon za povezivanje s Traktom</string>
     <string name="compose_settings_root_tracking_description">Povežite pružatelje usluga praćenja i odaberite koji pokreće vašu Medijateku i Nastavi gledati.</string>
     <string name="settings_search_empty">Nema pronađenih postavki.</string>
-    <string name="settings_search_placeholder">Pretražite postavke...</string>
+    <string name="settings_search_placeholder">Pretražite postavke</string>
     <string name="settings_search_results_section">Rezultati</string>
     <string name="settings_advanced_section_startup">Pokretanje</string>
     <string name="settings_advanced_section_diagnostics">Dijagnostika</string>

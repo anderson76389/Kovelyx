@@ -454,7 +454,7 @@
     <string name="compose_settings_root_switch_profile_title">Mudar de perfil</string>
     <string name="compose_settings_root_trakt_description">Abrir página de ligação ao Trakt</string>
     <string name="settings_search_empty">Nenhuma definição encontrada.</string>
-    <string name="settings_search_placeholder">Pesquisar definições...</string>
+    <string name="settings_search_placeholder">Pesquisar definições</string>
     <string name="settings_search_results_section">Resultados</string>
     <string name="settings_advanced_section_startup">Arranque</string>
     <string name="settings_advanced_section_cache">Cache</string>
