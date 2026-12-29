@@ -6,6 +6,9 @@ import com.kovelyx.app.features.debrid.DebridProviders
 internal interface CloudLibraryProviderApi {
     val provider: DebridProvider
 
+    /** True when the last listing left items out for now; a later refresh adds them. */
+    val hasPendingItems: Boolean get() = false
+
     suspend fun listItems(apiKey: String): Result<List<CloudLibraryItem>>
 
     suspend fun resolvePlayback(

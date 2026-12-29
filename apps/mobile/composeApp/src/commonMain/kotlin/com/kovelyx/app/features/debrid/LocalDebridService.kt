@@ -31,10 +31,12 @@ internal object LocalDebridService {
     ): Map<String, LocalDebridCachedItem>? =
         try {
             val response = TorboxApiClient.checkCached(apiKey = apiKey, hashes = hashes)
-            if (!response.isSuccessful || response.body?.success == false) {
+            val body = response.body
+            // An unreadable answer means "unknown", never "not available".
+            if (!response.isSuccessful || body == null || body.success == false) {
                 null
             } else {
-                response.body?.data.orEmpty().mapKeys { it.key.lowercase() }.mapValues { (_, value) ->
+                body.data.orEmpty().mapKeys { it.key.lowercase() }.mapValues { (_, value) ->
                     LocalDebridCachedItem(
                         name = value.name,
                         size = value.size,

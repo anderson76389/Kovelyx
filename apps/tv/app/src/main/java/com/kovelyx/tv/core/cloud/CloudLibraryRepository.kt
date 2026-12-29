@@ -34,6 +34,10 @@ class CloudLibraryRepository @Inject constructor(
 ) {
     private val providerApis: List<CloudLibraryProviderApi> = listOf(allDebridApi, realDebridApi, torboxApi, premiumizeApi)
 
+    fun hasPendingItems(state: CloudLibraryUiState): Boolean = state.providers.any { provider ->
+        providerApis.any { it.provider.id == provider.provider.id && it.hasPendingItems }
+    }
+
     suspend fun refresh(): CloudLibraryUiState {
         val settings = dataStore.settings.first()
         if (!settings.cloudLibraryEnabled) {
