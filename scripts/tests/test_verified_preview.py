@@ -79,6 +79,31 @@ class VerifiedPreviewTests(unittest.TestCase):
         self.assertIn("(WINDOWS, LINUX, FUNCTIONAL, FRENCH)", publisher)
         self.assertIn('verify_linux_artifacts(root / "linux", tag)', publisher)
 
+    def test_every_release_build_also_starts_the_required_checks(self):
+        # publish-verified-preview.py waits for these four workflows on the same commit.
+        # A path that starts the build but not a check would block the release.
+        workflows = Path(__file__).resolve().parents[2] / ".github/workflows"
+
+        def push_paths(name):
+            lines = (workflows / name).read_text().splitlines()
+            start = lines.index("    paths:", lines.index("  push:")) + 1
+            paths = []
+            for line in lines[start:]:
+                if not line.startswith("      "):
+                    break
+                if line.startswith("      - "):
+                    paths.append(line[8:].strip("'\""))
+            return paths
+
+        release_paths = push_paths("build.yml")
+        self.assertIn("shared/**", release_paths)
+        for name in ("windows.yml", "linux.yml", "functional-verification.yml", "validate-french.yml"):
+            covered = push_paths(name)
+            for path in release_paths:
+                with self.subTest(workflow=name, path=path):
+                    self.assertTrue(any(path == rule or rule.endswith("/**") and path.startswith(rule[:-2])
+                                        for rule in covered))
+
     def test_real_optimized_workflow_jobs_match_the_publication_gate(self):
         import re
         workflow = (Path(__file__).resolve().parents[2] / ".github/workflows/build.yml").read_text()

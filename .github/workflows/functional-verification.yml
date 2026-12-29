@@ -4,6 +4,9 @@ on:
   push:
     branches: [main, fix/cloudflare-network-status-and-settings]
     paths:
+      - '.github/workflows/linux.yml'
+      - '.github/workflows/publish-signed-android.yml'
+      - '.github/workflows/publish-unified-preview.yml'
       - 'shared/**'
       - 'apps/**'
       - 'vendor/engine/**'

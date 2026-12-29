@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
     paths:
+      - '.github/workflows/publish-signed-android.yml'
+      - '.github/workflows/publish-unified-preview.yml'
+      - 'shared/**'
       - 'apps/desktop/**'
       - 'apps/mobile/**'
       - 'apps/tv/**'
@@ -25,6 +28,7 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - 'shared/**'
       - 'apps/desktop/**'
       - 'apps/mobile/**'
       - 'apps/tv/**'
