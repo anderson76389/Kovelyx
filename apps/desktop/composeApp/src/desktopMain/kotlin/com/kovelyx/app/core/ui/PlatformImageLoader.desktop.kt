@@ -1,6 +1,7 @@
 package com.kovelyx.app.core.ui
 
 import coil3.ImageLoader
+import coil3.map.Mapper
 import coil3.memory.MemoryCache
 import coil3.request.crossfade
 import java.lang.ref.WeakReference
@@ -34,6 +35,9 @@ internal actual fun ImageLoader.Builder.configurePlatformImageLoader(): ImageLoa
             .maxSizeBytes(desktopImageMemoryCacheBytes(DesktopPerformance.lowPower))
             .build().also { posterCache = WeakReference(it) }
     }.components {
+        // Every image, including the backdrop shown while a video opens.
+        if (DesktopPerformance.lowPower) add(Mapper<String, String> { url, _ -> lowPowerBackdropUrl(url) })
         add(SkiaGifDecoder.Factory())
+        add(SmoothPhotoDecoder.Factory())
     }
 }
