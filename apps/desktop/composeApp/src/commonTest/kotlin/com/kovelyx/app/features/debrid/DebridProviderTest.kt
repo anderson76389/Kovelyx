@@ -35,12 +35,12 @@ class DebridProviderTest {
     }
 
     @Test
-    fun `real debrid is visible and resolves torrents without claiming cache or cloud support`() {
+    fun `real debrid is visible and resolves torrents and lists its cloud without claiming a cache check`() {
         assertTrue(DebridProviders.RealDebrid.authMethod == DebridProviderAuthMethod.ApiKey)
         assertTrue(DebridProviders.RealDebrid.visibleInUi)
         assertTrue(DebridProviders.RealDebrid.supports(DebridProviderCapability.ClientResolve))
         assertFalse(DebridProviders.RealDebrid.supports(DebridProviderCapability.LocalTorrentCacheCheck))
         assertTrue(DebridProviders.RealDebrid.supports(DebridProviderCapability.LocalTorrentResolve))
-        assertFalse(DebridProviders.RealDebrid.supports(DebridProviderCapability.CloudLibrary))
+        assertTrue(DebridProviders.RealDebrid.supports(DebridProviderCapability.CloudLibrary))
     }
 }

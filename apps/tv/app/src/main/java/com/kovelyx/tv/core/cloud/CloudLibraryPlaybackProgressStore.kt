@@ -65,7 +65,7 @@ class CloudLibraryPlaybackProgressStore @Inject constructor(
     }
 
     private fun progressKey(item: CloudLibraryItem, file: CloudLibraryFile): String {
-        val identity = if (item.providerId == "alldebrid")
+        val identity = if (item.providerId == "alldebrid" || item.providerId == "realdebrid")
             "${profileManager.activeProfileId.value}\u0000${item.stableKey}\u0000${file.stableKey}"
         else "${item.stableKey}\u0000${file.stableKey}"
         return Base64.encodeToString(

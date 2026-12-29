@@ -3,7 +3,11 @@ package com.kovelyx.app.features.debrid
 import com.kovelyx.app.features.streams.StreamClientResolve
 import com.kovelyx.app.features.streams.StreamItem
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlin.time.Instant
 
 internal interface DebridProviderApi {
     val provider: DebridProvider
@@ -46,6 +50,12 @@ internal data class DebridDeviceAuthorization(
     val intervalSeconds: Int,
     val expiresAt: String?,
 )
+
+/** A code kept from an earlier visit is reused only while its known expiry is still ahead. */
+internal fun DebridDeviceAuthorization.hasExpired(nowMs: Long): Boolean {
+    val expiry = expiresAt?.let { value -> runCatching { Instant.parse(value).toEpochMilliseconds() }.getOrNull() }
+    return expiry == null || expiry <= nowMs
+}
 
 internal sealed interface DebridDeviceAuthorizationTokenResult {
     data class Authorized(val accessToken: String) : DebridDeviceAuthorizationTokenResult
@@ -127,7 +137,7 @@ private class TorboxDebridProviderApi(
 
             DirectDebridResolveResult.Success(
                 url = url,
-                filename = file.displayName().takeIf { it.isNotBlank() },
+                filename = file.displayName().substringAfterLast('/').takeIf { it.isNotBlank() },
                 videoSize = file.size,
             )
         } catch (error: Exception) {
@@ -216,7 +226,10 @@ private class RealDebridProviderApi(
                 ?: return add.toFailureForAdd()
             var resolved = false
             try {
-                val infoBefore = RealDebridApiClient.getTorrentInfo(apiKey, torrentId)
+                val infoBefore = realDebridSettledInfo(
+                    fetch = { RealDebridApiClient.getTorrentInfo(apiKey, torrentId) },
+                    isPending = { it.body?.status.equals("magnet_conversion", ignoreCase = true) },
+                )
                 if (!infoBefore.isSuccessful) {
                     return DirectDebridResolveResult.Stale
                 }
@@ -233,9 +246,15 @@ private class RealDebridProviderApi(
                     return DirectDebridResolveResult.Stale
                 }
 
-                val infoAfter = RealDebridApiClient.getTorrentInfo(apiKey, torrentId)
+                val infoAfter = realDebridSettledInfo(
+                    fetch = { RealDebridApiClient.getTorrentInfo(apiKey, torrentId) },
+                    isPending = { isRealDebridSettling(it.body?.status) },
+                )
                 if (!infoAfter.isSuccessful) {
                     return DirectDebridResolveResult.Stale
+                }
+                if (isRealDebridDownloading(infoAfter.body?.status)) {
+                    return DirectDebridResolveResult.NotCached
                 }
                 val link = infoAfter.body?.firstDownloadLink()
                     ?: return DirectDebridResolveResult.Stale
@@ -254,7 +273,10 @@ private class RealDebridProviderApi(
                 )
             } finally {
                 if (!resolved) {
-                    runCatching { RealDebridApiClient.deleteTorrent(apiKey, torrentId) }
+                    // Also when playback was cancelled, otherwise the torrent stays in the account.
+                    withContext(NonCancellable) {
+                        runCatching { RealDebridApiClient.deleteTorrent(apiKey, torrentId) }
+                    }
                 }
             }
         } catch (error: Exception) {
@@ -405,10 +427,10 @@ private fun String.toTrackerUrlOrNull(): String? {
     return value.removePrefix("tracker:").trim().takeIf { it.isNotBlank() }
 }
 
-private fun DebridApiResponse<TorboxEnvelopeDto<TorboxCreateTorrentDataDto>>.toFailureForCreate(): DirectDebridResolveResult =
-    when (status) {
-        401, 403 -> DirectDebridResolveResult.Error
-        409 -> DirectDebridResolveResult.NotCached
+internal fun DebridApiResponse<TorboxEnvelopeDto<TorboxCreateTorrentDataDto>>.toFailureForCreate(): DirectDebridResolveResult =
+    when {
+        status == 401 || status == 403 -> DirectDebridResolveResult.Error
+        status == 409 || rawBody.contains("cached", ignoreCase = true) -> DirectDebridResolveResult.NotCached
         else -> DirectDebridResolveResult.Stale
     }
 
@@ -417,6 +439,26 @@ private fun DebridApiResponse<RealDebridAddTorrentDto>.toFailureForAdd(): Direct
         401, 403 -> DirectDebridResolveResult.Error
         else -> DirectDebridResolveResult.Stale
     }
+
+private const val REAL_DEBRID_INFO_ATTEMPTS = 5
+private const val REAL_DEBRID_INFO_DELAY_MS = 700L
+
+/** Real-Debrid converts the magnet and prepares cached files asynchronously: allow it a few seconds. */
+internal suspend fun <T> realDebridSettledInfo(fetch: suspend () -> T, isPending: (T) -> Boolean): T {
+    var info = fetch()
+    repeat(REAL_DEBRID_INFO_ATTEMPTS - 1) {
+        if (!isPending(info)) return info
+        delay(REAL_DEBRID_INFO_DELAY_MS)
+        info = fetch()
+    }
+    return info
+}
+
+internal fun isRealDebridSettling(status: String?): Boolean =
+    status?.lowercase() in setOf("waiting_files_selection", "queued", "compressing", "uploading")
+
+internal fun isRealDebridDownloading(status: String?): Boolean =
+    status?.lowercase() in setOf("queued", "downloading", "compressing", "uploading")
 
 private fun RealDebridTorrentInfoDto.firstDownloadLink(): String? {
     if (!status.equals("downloaded", ignoreCase = true)) return null

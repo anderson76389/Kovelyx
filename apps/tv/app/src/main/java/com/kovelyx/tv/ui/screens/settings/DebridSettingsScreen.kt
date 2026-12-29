@@ -83,6 +83,8 @@ import com.kovelyx.tv.domain.model.DebridStreamSortKey
 import com.kovelyx.tv.domain.model.DebridStreamVisualTag
 import com.kovelyx.tv.ui.components.KovelyxDialog
 import com.kovelyx.tv.ui.screens.addon.QrCodeOverlay
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
@@ -415,6 +417,8 @@ fun DebridSettingsContent(
             onDismiss = { activeStreamPicker = null }
         )
         DebridStreamPicker.MAX_PER_RESOLUTION -> DebridMaxResultsDialog(
+            title = stringResource(R.string.debrid_stream_per_resolution_limit_title),
+            options = listOf(0, 1, 2, 3, 5),
             selectedValue = uiState.streamPreferences.maxPerResolution,
             onSelected = { value ->
                 viewModel.setStreamPreferences(uiState.streamPreferences.copy(maxPerResolution = value))
@@ -423,6 +427,8 @@ fun DebridSettingsContent(
             onDismiss = { activeStreamPicker = null }
         )
         DebridStreamPicker.MAX_PER_QUALITY -> DebridMaxResultsDialog(
+            title = stringResource(R.string.debrid_stream_per_quality_limit_title),
+            options = listOf(0, 1, 2, 3, 5),
             selectedValue = uiState.streamPreferences.maxPerQuality,
             onSelected = { value ->
                 viewModel.setStreamPreferences(uiState.streamPreferences.copy(maxPerQuality = value))
@@ -789,12 +795,12 @@ private fun DebridResolverProviderDialog(
 private fun DebridMaxResultsDialog(
     selectedValue: Int,
     onSelected: (Int) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    title: String = stringResource(R.string.debrid_stream_max_results_title),
+    options: List<Int> = listOf(0, 5, 10, 20, 50)
 ) {
-    val options = listOf(0, 5, 10, 20, 50)
-
     SettingsSingleChoiceDialog(
-        title = stringResource(R.string.debrid_stream_max_results_title),
+        title = title,
         options = options.map { value ->
             SettingsPickerOption(value, streamMaxResultsLabel(value))
         },
@@ -1227,6 +1233,7 @@ private fun DebridDeviceAuthDialog(
     var isStarting by remember(provider.id, restartNonce, isConnected) { mutableStateOf(!isConnected) }
     var isPolling by remember(provider.id, restartNonce, isConnected) { mutableStateOf(false) }
     var statusMessage by remember(provider.id, restartNonce, isConnected) { mutableStateOf<String?>(null) }
+    var hasEnded by remember(provider.id, restartNonce, isConnected) { mutableStateOf(false) }
 
     val startingMessage = stringResource(R.string.debrid_device_auth_starting)
     val waitingMessage = stringResource(R.string.debrid_device_auth_waiting)
@@ -1264,6 +1271,7 @@ private fun DebridDeviceAuthDialog(
     LaunchedEffect(session?.deviceCode, restartNonce, isConnected) {
         if (isConnected) return@LaunchedEffect
         val activeSession = session ?: return@LaunchedEffect
+        val pollDeadline = TimeSource.Monotonic.markNow() + 15.minutes
         while (true) {
             delay(activeSession.intervalSeconds.coerceAtLeast(1) * 1_000L)
             isPolling = true
@@ -1271,10 +1279,11 @@ private fun DebridDeviceAuthDialog(
                 viewModel.redeemDeviceAuthorization(provider.id, activeSession.deviceCode)
             }.getOrElse { error ->
                 if (error is CancellationException) throw error
-                if (error.isCancelledHttpRequest()) {
-                    DebridDeviceAuthorizationTokenResult.Pending
-                } else {
+                // A lost connection is usually brief: keep waiting for the approval, within the code's lifetime.
+                if (pollDeadline.hasPassedNow()) {
                     DebridDeviceAuthorizationTokenResult.Failed(null)
+                } else {
+                    DebridDeviceAuthorizationTokenResult.Pending
                 }
             }
             isPolling = false
@@ -1289,14 +1298,17 @@ private fun DebridDeviceAuthDialog(
                 }
                 DebridDeviceAuthorizationTokenResult.Expired -> {
                     statusMessage = expiredMessage
+                    hasEnded = true
                     return@LaunchedEffect
                 }
                 is DebridDeviceAuthorizationTokenResult.Failed -> {
                     statusMessage = result.message.toDeviceAuthStatusMessage(failedMessage)
+                    hasEnded = true
                     return@LaunchedEffect
                 }
                 DebridDeviceAuthorizationTokenResult.Unsupported -> {
                     statusMessage = failedMessage
+                    hasEnded = true
                     return@LaunchedEffect
                 }
             }
@@ -1400,7 +1412,7 @@ private fun DebridDeviceAuthDialog(
                     primary = true
                 )
             }
-            if (!isConnected && !isStarting && session == null) {
+            if (!isConnected && !isStarting && (session == null || hasEnded)) {
                 SettingsDialogActionButton(
                     text = stringResource(R.string.action_retry),
                     onClick = { restartNonce += 1 }
@@ -1435,14 +1447,6 @@ private fun DebridDeviceAuthCodes(
             textAlign = TextAlign.Center
         )
     }
-}
-
-private fun Throwable.isCancelledHttpRequest(): Boolean {
-    val text = listOfNotNull(message, toString())
-        .joinToString(" ")
-        .lowercase()
-    return "code=-999" in text ||
-        ("nsurlerrordomain" in text && ("cancelled" in text || "canceled" in text))
 }
 
 private fun String?.toDeviceAuthStatusMessage(fallback: String): String {

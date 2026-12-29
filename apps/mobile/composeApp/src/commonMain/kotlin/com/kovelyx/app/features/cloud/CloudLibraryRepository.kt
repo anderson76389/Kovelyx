@@ -6,6 +6,9 @@ import com.kovelyx.app.features.debrid.DebridServiceCredential
 import com.kovelyx.app.features.debrid.DebridSettingsRepository
 import com.kovelyx.app.features.debrid.supports
 import com.kovelyx.app.features.profiles.ProfileRepository
+import com.kovelyx.debrid.DebridFailure
+import com.kovelyx.debrid.debridFailure
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +21,9 @@ import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.cloud_library_playback_disabled
 import nuvio.composeapp.generated.resources.cloud_library_provider_unavailable
+import nuvio.composeapp.generated.resources.debrid_key_refused
+import nuvio.composeapp.generated.resources.debrid_premium_required
+import nuvio.composeapp.generated.resources.debrid_service_unreachable
 import org.jetbrains.compose.resources.getString
 
 internal class CloudLibraryStore(
@@ -51,9 +57,10 @@ internal class CloudLibraryStore(
                         )
                     },
                     onFailure = { error ->
+                        if (error is CancellationException) throw error
                         CloudLibraryProviderState(
                             provider = credential.provider,
-                            errorMessage = error.message,
+                            errorMessage = error.toCloudLibraryMessage(),
                         )
                     },
                 )
@@ -89,6 +96,16 @@ internal class CloudLibraryStore(
             file = file,
         )
     }
+}
+
+// Item IDs of these services only mean something for the account that listed them.
+private val accountScopedProviderIds = setOf(DebridProviders.ALL_DEBRID_ID, DebridProviders.REAL_DEBRID_ID)
+
+/** Always a readable sentence: a blank message would show a failed account as an empty library. */
+private suspend fun Throwable.toCloudLibraryMessage(): String = when (debridFailure()) {
+    DebridFailure.KeyRejected -> getString(Res.string.debrid_key_refused)
+    DebridFailure.PremiumRequired -> getString(Res.string.debrid_premium_required)
+    DebridFailure.Unavailable -> getString(Res.string.debrid_service_unreachable)
 }
 
 object CloudLibraryRepository {
@@ -237,30 +254,12 @@ object CloudLibraryRepository {
         if (!connection.enabled) {
             return CloudLibraryPlaybackResult.Failed(getString(Res.string.cloud_library_playback_disabled))
         }
-        if (item.providerId == DebridProviders.ALL_DEBRID_ID && loadedContext != connection) {
+        if (item.providerId in accountScopedProviderIds && loadedContext != connection) {
             return CloudLibraryPlaybackResult.MissingCredentials
         }
         val result = store.resolvePlayback(item, file)
         if (connectionContext() != connection) return CloudLibraryPlaybackResult.MissingCredentials
-        if (result is CloudLibraryPlaybackResult.Success && item.providerId != DebridProviders.ALL_DEBRID_ID) {
-            rememberResolvedPlaybackUrl(item = item, file = file, url = result.url)
-        }
         return result
-    }
-
-    private fun rememberResolvedPlaybackUrl(
-        item: CloudLibraryItem,
-        file: CloudLibraryFile,
-        url: String,
-    ) {
-        if (url.isBlank()) return
-        _uiState.update { current ->
-            current.withResolvedPlaybackUrl(
-                item = item,
-                file = file,
-                url = url,
-            )
-        }
     }
 
     private fun connectionContext(): CloudConnectionContext {
@@ -313,36 +312,4 @@ internal fun CloudLibraryUiState.findPlaybackTargetForProgress(
     val singleItem = matchingItems.singleOrNull() ?: return null
     val singleFile = singleItem.playableFiles.singleOrNull() ?: return null
     return CloudLibraryPlaybackTarget(item = singleItem, file = singleFile)
-}
-
-internal fun CloudLibraryUiState.withResolvedPlaybackUrl(
-    item: CloudLibraryItem,
-    file: CloudLibraryFile,
-    url: String,
-): CloudLibraryUiState {
-    val normalizedUrl = url.trim().takeIf { it.isNotBlank() } ?: return this
-    val targetItemKey = item.stableKey
-    val targetFileKey = file.stableKey
-    var didUpdate = false
-    val updatedProviders = providers.map { providerState ->
-        if (providerState.providerId != item.providerId) return@map providerState
-        val updatedItems = providerState.items.map { candidateItem ->
-            if (candidateItem.stableKey != targetItemKey) return@map candidateItem
-            val updatedFiles = candidateItem.files.map { candidateFile ->
-                if (candidateFile.stableKey != targetFileKey) {
-                    candidateFile
-                } else {
-                    didUpdate = true
-                    candidateFile.copy(playbackUrl = normalizedUrl)
-                }
-            }
-            candidateItem.copy(files = updatedFiles)
-        }
-        providerState.copy(items = updatedItems)
-    }
-    return if (didUpdate) {
-        copy(providers = updatedProviders)
-    } else {
-        this
-    }
 }

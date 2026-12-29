@@ -1296,7 +1296,7 @@
     <string name="streams_size">TAMANHO %1$s</string>
     <string name="streams_torrent_not_supported">Este tipo de stream não é suportado</string>
     <string name="debrid_missing_api_key">Liga uma conta nas Definições.</string>
-    <string name="debrid_not_cached">Não guardado em cache no Torbox.</string>
+    <string name="debrid_not_cached">Não está em cache neste serviço.</string>
     <string name="debrid_stream_stale">Este link expirou. A atualizar os resultados.</string>
     <string name="debrid_resolve_failed">Não foi possível abrir este link.</string>
     <string name="external_player_failed">Não foi possível abrir o leitor externo</string>

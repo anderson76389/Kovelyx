@@ -35,8 +35,7 @@ class AllDebridService @Inject constructor(
         val resolve = stream.clientResolve ?: return DirectDebridResolveResult.Error
         val key = settings.settings.first().apiKeyFor(DebridProviders.ALL_DEBRID_ID)
         if (key.isBlank()) return DirectDebridResolveResult.MissingApiKey
-        val magnet = resolve.magnetUri?.takeIf { it.isNotBlank() }
-            ?: resolve.infoHash?.takeIf { it.isNotBlank() }?.let { "magnet:?xt=urn:btih:$it" }
+        val magnet = DebridMagnetBuilder.fromResolve(resolve)
             ?: return DirectDebridResolveResult.Stale
         return try {
             val files = client.files(key, magnet)

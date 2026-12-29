@@ -31,8 +31,7 @@ class TorboxDirectDebridResolver @Inject constructor(
         val resolve = stream.clientResolve ?: return DirectDebridResolveResult.Error
         val apiKey = dataStore.settings.first().torboxApiKey.trim()
         if (apiKey.isBlank()) return DirectDebridResolveResult.MissingApiKey
-        val magnet = resolve.magnetUri?.takeIf { it.isNotBlank() }
-            ?: buildMagnetUri(resolve)
+        val magnet = DebridMagnetBuilder.fromResolve(resolve)
             ?: return DirectDebridResolveResult.Stale
         val authorization = "Bearer $apiKey"
 
@@ -98,24 +97,11 @@ class TorboxDirectDebridResolver @Inject constructor(
     }
 
     private fun Response<com.kovelyx.tv.data.remote.dto.TorboxEnvelopeDto<TorboxCreateTorrentDataDto>>.toFailureForCreate(): DirectDebridResolveResult {
-        return when (code()) {
-            401, 403 -> DirectDebridResolveResult.Error
-            409 -> DirectDebridResolveResult.NotCached
+        val answer = listOfNotNull(body()?.error, body()?.detail, errorBody()?.string()).joinToString(" ")
+        return when {
+            code() == 401 || code() == 403 -> DirectDebridResolveResult.Error
+            code() == 409 || answer.contains("cached", ignoreCase = true) -> DirectDebridResolveResult.NotCached
             else -> DirectDebridResolveResult.Stale
-        }
-    }
-
-    private fun buildMagnetUri(resolve: StreamClientResolve): String? {
-        val hash = resolve.infoHash?.takeIf { it.isNotBlank() } ?: return null
-        return buildString {
-            append("magnet:?xt=urn:btih:")
-            append(hash)
-            resolve.sources
-                ?.filter { it.isNotBlank() }
-                ?.forEach { source ->
-                    append("&tr=")
-                    append(java.net.URLEncoder.encode(source, "UTF-8"))
-                }
         }
     }
 

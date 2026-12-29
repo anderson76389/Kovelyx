@@ -2,6 +2,9 @@ package com.kovelyx.debrid
 
 import kotlinx.serialization.json.*
 
+/** Large season packs and accounts exceed the default 1 MiB limit of the app's HTTP helper. */
+const val ALL_DEBRID_MAX_RESPONSE_BYTES = 16 * 1024 * 1024
+
 data class DebridHttpReply(val status: Int, val body: String)
 fun interface AllDebridTransport {
     suspend fun request(endpoint: String, apiKey: String, fields: List<Pair<String, String>>): DebridHttpReply
@@ -24,10 +27,11 @@ class AllDebridClient(private val transport: AllDebridTransport) {
     private suspend fun call(endpoint: String, key: String, fields: List<Pair<String, String>> = emptyList()): JsonObject {
         require(key.isNotBlank()) { "Missing AllDebrid key" }
         val reply = transport.request(endpoint, key.trim(), fields)
-        require(reply.body.length <= 2_000_000) { "AllDebrid response too large" }
+        require(reply.body.length <= ALL_DEBRID_MAX_RESPONSE_BYTES) { "AllDebrid response too large" }
         val root = Json.parseToJsonElement(reply.body).jsonObject
-        check(reply.status in 200..299 && root["status"]?.jsonPrimitive?.content == "success") {
-            "AllDebrid: " + ((root["error"] as? JsonObject)?.get("code") as? JsonPrimitive)?.content.orEmpty().take(80)
+        if (reply.status !in 200..299 || root["status"]?.jsonPrimitive?.content != "success") {
+            val code = ((root["error"] as? JsonObject)?.get("code") as? JsonPrimitive)?.contentOrNull.orEmpty()
+            throw DebridServiceException(reply.status, code.take(80))
         }
         return root["data"]?.jsonObject ?: error("Missing AllDebrid response data")
     }

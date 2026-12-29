@@ -13,6 +13,7 @@ internal fun createAllDebridClient(baseUrl: String = "https://api.alldebrid.com/
                 else "$baseUrl$endpoint",
             headers = mapOf("Authorization" to "Bearer $key", "Content-Type" to "application/x-www-form-urlencoded"),
             body = fields.joinToString("&") { (name, value) -> "${encodeFormValue(name)}=${encodeFormValue(value)}" },
+            maxResponseBodyBytes = ALL_DEBRID_MAX_RESPONSE_BYTES,
         )
         DebridHttpReply(response.status, response.body)
     })

@@ -1765,7 +1765,7 @@
     <string name="debrid_resolving_stream">Resolving debrid stream</string>
     <string name="debrid_stale_stream">This Debrid result expired. Refreshing streams.</string>
     <string name="debrid_missing_api_key">Add a Debrid API key in Settings.</string>
-    <string name="debrid_not_cached">Not cached on this service.</string>
+    <string name="debrid_not_cached">Not ready on this service yet. Choose another source.</string>
     <string name="debrid_resolution_failed">Could not resolve this Debrid stream.</string>
     <string name="youtube_resolving_stream">Loading YouTube video</string>
     <string name="youtube_resolution_failed">Could not load this YouTube video.</string>
@@ -3396,4 +3396,7 @@
     <string name="profile_fixed_startup_description">Open %1$s directly on this device. A PIN is still required for protected profiles.</string>
     <string name="profile_last_startup_enable">Open last used profile</string>
     <string name="profile_last_startup_disable">Stop opening last used profile</string>
+    <string name="debrid_key_refused">The service refused this key. Check it, or allow this device from your account.</string>
+    <string name="debrid_premium_required">This service requires an active premium subscription.</string>
+    <string name="debrid_service_unreachable">The service is not responding. Check your connection and try again.</string>
 </resources>

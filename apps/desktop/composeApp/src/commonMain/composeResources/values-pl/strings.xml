@@ -1247,7 +1247,7 @@
     <string name="streams_size">ROZMIAR %1$s</string>
     <string name="streams_torrent_not_supported">Ten typ strumienia nie jest obsługiwany</string>
     <string name="debrid_missing_api_key">Dodaj klucz API Debrid w Ustawieniach.</string>
-    <string name="debrid_not_cached">Nie zapisano w pamięci podręcznej Torbox.</string>
+    <string name="debrid_not_cached">Nie jest w pamięci podręcznej tej usługi.</string>
     <string name="debrid_stream_stale">Ten wynik Debrid wygasł. Odświeżanie strumieni.</string>
     <string name="debrid_resolve_failed">Nie udało się rozwiązać tego strumienia Debrid.</string>
     <string name="external_player_failed">Nie udało się otworzyć zewnętrznego odtwarzacza</string>

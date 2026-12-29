@@ -579,7 +579,7 @@ fun LibraryScreen(
                         height = 260.dp
                     )
                 }
-            } else if (uiState.visibleCloudItems.isEmpty()) {
+            } else if (uiState.visibleCloudItems.isEmpty() && uiState.cloudLibrary.providers.none { it.errorMessage != null }) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     EmptyScreenState(
                         title = stringResource(R.string.cloud_library_empty_title),
@@ -588,6 +588,20 @@ fun LibraryScreen(
                         height = 260.dp
                     )
                 }
+            }
+
+            // An account that failed to load must not look like an empty library.
+            items(
+                items = uiState.cloudLibrary.providers.filter { it.errorMessage != null },
+                key = { "cloud_error_${it.providerId}" },
+                span = { GridItemSpan(maxLineSpan) }
+            ) { failed ->
+                EmptyScreenState(
+                    title = stringResource(R.string.cloud_library_load_failed, failed.providerName),
+                    subtitle = failed.errorMessage.orEmpty(),
+                    icon = Icons.Default.BookmarkBorder,
+                    height = 260.dp
+                )
             }
 
             items(

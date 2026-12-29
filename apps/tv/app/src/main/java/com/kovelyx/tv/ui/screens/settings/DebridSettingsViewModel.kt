@@ -5,6 +5,9 @@ import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kovelyx.tv.BuildConfig
+import com.kovelyx.debrid.DebridFailure
+import com.kovelyx.debrid.DebridServiceException
+import com.kovelyx.debrid.debridFailure
 import com.kovelyx.tv.R
 import com.kovelyx.tv.core.debrid.DebridDeviceAuthorization
 import com.kovelyx.tv.core.debrid.DebridDeviceAuthorizationTokenResult
@@ -31,6 +34,7 @@ import com.kovelyx.tv.domain.model.DebridStreamPreferences
 import com.kovelyx.tv.domain.model.DebridStreamSortMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -218,42 +222,43 @@ class DebridSettingsViewModel @Inject constructor(
         }
         viewModelScope.launch {
             _validating.value = true
-            val valid = validateProviderApiKey(providerId, trimmed)
+            val error = providerApiKeyError(providerId, trimmed)
             _validating.value = false
-            if (valid) {
+            if (error == null) {
                 dataStore.setProviderApiKey(providerId, trimmed)
                 onSuccess()
             } else {
-                _validationError.tryEmit(context.getString(R.string.debrid_key_invalid))
+                _validationError.tryEmit(context.getString(error))
             }
         }
     }
 
-    private suspend fun validateProviderApiKey(providerId: String, apiKey: String): Boolean {
+    /** Null when the service accepts the key, otherwise the reason to show. */
+    private suspend fun providerApiKeyError(providerId: String, apiKey: String): Int? {
         return try {
-            when (DebridProviders.byId(providerId)?.id) {
+            val accepted = when (DebridProviders.byId(providerId)?.id) {
                 DebridProviders.ALL_DEBRID_ID -> allDebridService.validate(apiKey)
-                DebridProviders.REAL_DEBRID_ID -> {
-                    val response = realDebridApi.getUser("Bearer $apiKey")
-                    response.body()?.close()
-                    response.errorBody()?.close()
-                    response.isSuccessful
-                }
-                DebridProviders.TORBOX_ID -> {
-                    val response = torboxApi.getUser("Bearer $apiKey")
-                    response.body()?.close()
-                    response.errorBody()?.close()
-                    response.isSuccessful
-                }
-                DebridProviders.PREMIUMIZE_ID -> {
-                    val response = premiumizeApi.accountInfo("Bearer $apiKey")
-                    response.errorBody()?.close()
-                    response.isSuccessful && !response.body()?.status.equals("error", ignoreCase = true)
-                }
+                DebridProviders.REAL_DEBRID_ID -> realDebridApi.getUser("Bearer $apiKey").acceptsCredential()
+                DebridProviders.TORBOX_ID -> torboxApi.getUser("Bearer $apiKey").acceptsCredential()
                 else -> false
             }
+            if (accepted) null else R.string.debrid_key_invalid
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Exception) {
-            false
+            if (error.debridFailure() == DebridFailure.KeyRejected) R.string.debrid_key_invalid
+            else R.string.debrid_service_unreachable
+        }
+    }
+
+    /** Only 401 and 403 reject the key; an outage or a rate limit must not be reported as a wrong key. */
+    private fun retrofit2.Response<okhttp3.ResponseBody>.acceptsCredential(): Boolean {
+        body()?.close()
+        errorBody()?.close()
+        return when {
+            isSuccessful -> true
+            code() == 401 || code() == 403 -> false
+            else -> throw DebridServiceException(code(), "")
         }
     }
 

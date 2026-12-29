@@ -1693,7 +1693,7 @@
     <string name="streams_size">DUNG LƯỢNG %1$s</string>
     <string name="streams_torrent_not_supported">Loại luồng này không được hỗ trợ</string>
     <string name="debrid_missing_api_key">Vui lòng kết nối tài khoản trong Cài đặt</string>
-    <string name="debrid_not_cached">Chưa được lưu vào bộ nhớ đệm TorBox</string>
+    <string name="debrid_not_cached">Chưa được lưu sẵn trên dịch vụ này.</string>
     <string name="debrid_stream_stale">Liên kết đã hết hạn, đang làm mới</string>
     <string name="debrid_resolve_failed">Không thể mở liên kết này</string>
     <string name="external_player_failed">Không thể mở trình phát bên ngoài</string>

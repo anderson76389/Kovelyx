@@ -31,7 +31,9 @@ internal fun <T> selectDebridFile(
         if (matches.isNotEmpty()) return matches.singleOrNull()
     }
 
-    if (names.isNotEmpty() || episodePattern != null) return null
+    // A renamed film is still the film when the torrent holds a single video.
+    if (names.isNotEmpty() && episodePattern == null) return playable.singleOrNull()
+    if (episodePattern != null) return null
 
     resolve.fileIdx?.let { index ->
         return files.getOrNull(index)?.takeIf(isPlayable)

@@ -48,6 +48,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kovelyx.app.features.debrid.DEBRID_PREPARE_INSTANT_PLAYBACK_DEFAULT_LIMIT
+import com.kovelyx.app.features.debrid.hasExpired
+import com.kovelyx.app.features.streams.epochMs
+import com.kovelyx.app.features.debrid.DebridCredentialCheck
 import com.kovelyx.app.features.debrid.DebridCredentialValidator
 import com.kovelyx.app.features.debrid.DebridDeviceAuthorization
 import com.kovelyx.app.features.debrid.DebridDeviceAuthorizationTokenResult
@@ -78,6 +81,8 @@ import kotlinx.coroutines.delay
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import nuvio.composeapp.generated.resources.debrid_service_unreachable
+import nuvio.composeapp.generated.resources.settings_debrid_get_key
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_cancel
 import nuvio.composeapp.generated.resources.action_clear
@@ -728,7 +733,7 @@ private fun DebridStreamPreferenceDialog(
             onDismiss = onDismiss,
         )
         DebridStreamPicker.MAX_PER_RESOLUTION -> DebridIntChoiceDialog(
-            title = stringResource(Res.string.settings_debrid_max_results),
+            title = stringResource(Res.string.settings_debrid_per_resolution_limit),
             selectedValue = preferences.maxPerResolution,
             options = listOf(0, 1, 2, 3, 5),
             label = { streamMaxResultsLabel(it) },
@@ -736,7 +741,7 @@ private fun DebridStreamPreferenceDialog(
             onDismiss = onDismiss,
         )
         DebridStreamPicker.MAX_PER_QUALITY -> DebridIntChoiceDialog(
-            title = stringResource(Res.string.settings_debrid_max_results),
+            title = stringResource(Res.string.settings_debrid_per_quality_limit),
             selectedValue = preferences.maxPerQuality,
             options = listOf(0, 1, 2, 3, 5),
             label = { streamMaxResultsLabel(it) },
@@ -1285,6 +1290,7 @@ private fun DebridDeviceAuthDialog(
     var isStarting by remember(provider.id, restartNonce, isConnected) { mutableStateOf(!isConnected) }
     var isPolling by remember(provider.id, restartNonce, isConnected) { mutableStateOf(false) }
     var statusMessage by remember(provider.id, restartNonce, isConnected) { mutableStateOf<String?>(null) }
+    var hasEnded by remember(provider.id, restartNonce, isConnected) { mutableStateOf(false) }
 
     val startingMessage = stringResource(Res.string.settings_debrid_device_auth_starting)
     val waitingMessage = stringResource(Res.string.settings_debrid_device_auth_waiting)
@@ -1375,18 +1381,21 @@ private fun DebridDeviceAuthDialog(
                 DebridDeviceAuthorizationTokenResult.Expired -> {
                     clearPendingDeviceAuthorization(provider.id)
                     statusMessage = expiredMessage
+                    hasEnded = true
                     return@LaunchedEffect
                 }
 
                 is DebridDeviceAuthorizationTokenResult.Failed -> {
                     clearPendingDeviceAuthorization(provider.id)
                     statusMessage = result.message.toDeviceAuthStatusMessage(failedMessage)
+                    hasEnded = true
                     return@LaunchedEffect
                 }
 
                 DebridDeviceAuthorizationTokenResult.Unsupported -> {
                     clearPendingDeviceAuthorization(provider.id)
                     statusMessage = failedMessage
+                    hasEnded = true
                     return@LaunchedEffect
                 }
             }
@@ -1489,7 +1498,7 @@ private fun DebridDeviceAuthDialog(
                     style = DialogButtonStyle.Destructive,
                 )
             }
-            if (!isConnected && !isStarting && session == null) {
+            if (!isConnected && !isStarting && (session == null || hasEnded)) {
                 DialogButton(
                     text = stringResource(Res.string.action_retry),
                     onClick = {
@@ -1498,7 +1507,7 @@ private fun DebridDeviceAuthDialog(
                     },
                 )
             }
-            if (!isConnected) session?.let { activeSession ->
+            if (!isConnected && !hasEnded) session?.let { activeSession ->
                 DialogButton(
                     text = stringResource(Res.string.settings_debrid_device_auth_open),
                     onClick = {
@@ -1528,7 +1537,7 @@ private fun loadPendingDeviceAuthorization(providerId: String): DebridDeviceAuth
                 debridDeviceAuthorizationJson.decodeFromString<DebridDeviceAuthorization>(payload)
             }.getOrNull()
         }
-        ?.takeIf { it.providerId == providerId }
+        ?.takeIf { it.providerId == providerId && !it.hasExpired(epochMs()) }
 
 private fun savePendingDeviceAuthorization(session: DebridDeviceAuthorization) {
     DebridSettingsStorage.savePendingDeviceAuthorization(
@@ -1569,24 +1578,26 @@ private fun DebridApiKeyDialog(
 ) {
     val scope = rememberCoroutineScope()
     var draft by rememberSaveable(currentValue) { mutableStateOf(currentValue) }
-    var isValidating by rememberSaveable(providerId) { mutableStateOf(false) }
+    // Not saveable: a rotation cancels the check and would leave the dialog locked.
+    var isValidating by remember(providerId) { mutableStateOf(false) }
     var validationMessage by rememberSaveable(providerId, currentValue) { mutableStateOf<String?>(null) }
     val normalizedDraft = draft.trim()
     val invalidMessage = stringResource(Res.string.settings_debrid_key_invalid)
+    val unreachableMessage = stringResource(Res.string.debrid_service_unreachable)
+    val uriHandler = LocalUriHandler.current
     val saveAndDismiss: () -> Unit = {
         scope.launch {
             isValidating = true
             validationMessage = null
-            val valid = normalizedDraft.isNotBlank() && runCatching {
-                DebridCredentialValidator.validateProvider(providerId, normalizedDraft)
-            }.getOrDefault(false)
-            if (valid) {
-                onSave(normalizedDraft)
-                isValidating = false
-                onDismiss()
-            } else {
-                validationMessage = invalidMessage
-                isValidating = false
+            val check = DebridCredentialValidator.checkProvider(providerId, normalizedDraft)
+            isValidating = false
+            when (check) {
+                DebridCredentialCheck.Valid -> {
+                    onSave(normalizedDraft)
+                    onDismiss()
+                }
+                DebridCredentialCheck.Rejected -> validationMessage = invalidMessage
+                DebridCredentialCheck.Unreachable -> validationMessage = unreachableMessage
             }
         }
     }
@@ -1600,6 +1611,14 @@ private fun DebridApiKeyDialog(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        debridApiKeyPageUrl(providerId)?.let { url ->
+            Text(
+                text = stringResource(Res.string.settings_debrid_get_key),
+                modifier = Modifier.clickable { runCatching { uriHandler.openUri(url) } },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
         OutlinedTextField(
             value = draft,
             onValueChange = {
@@ -1650,6 +1669,13 @@ private fun DebridApiKeyDialog(
         }
     }
 }
+
+private fun debridApiKeyPageUrl(providerId: String): String? =
+    when (providerId) {
+        DebridProviders.ALL_DEBRID_ID -> "https://alldebrid.com/apikeys/"
+        DebridProviders.REAL_DEBRID_ID -> "https://real-debrid.com/apitoken"
+        else -> null
+    }
 
 private fun maskDebridApiKey(key: String, notSetLabel: String): String {
     val trimmed = key.trim()

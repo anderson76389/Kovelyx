@@ -1,5 +1,12 @@
 package com.kovelyx.app.features.debrid
 
+import com.kovelyx.debrid.DebridFailure
+import com.kovelyx.debrid.DebridHttpReply
+import com.kovelyx.debrid.DebridServiceException
+import com.kovelyx.debrid.RealDebridCloudClient
+import com.kovelyx.debrid.RealDebridTransport
+import com.kovelyx.debrid.debridFailure
+import kotlinx.coroutines.CancellationException
 import com.kovelyx.app.features.addons.RawHttpResponse
 import com.kovelyx.app.features.addons.DefaultRawHttpResponseMaxBytes
 import com.kovelyx.app.features.addons.httpRequestRaw
@@ -52,7 +59,7 @@ internal object TorboxApiClient {
         )
 
     suspend fun validateApiKey(apiKey: String): Boolean =
-        getUser(apiKey.trim()).status in 200..299
+        getUser(apiKey.trim()).acceptsCredential()
 
     private suspend fun getUser(apiKey: String): RawHttpResponse =
         httpRequestRaw(
@@ -90,7 +97,7 @@ internal object TorboxApiClient {
     }
 
     suspend fun createTorrent(apiKey: String, magnet: String): DebridApiResponse<TorboxEnvelopeDto<TorboxCreateTorrentDataDto>> {
-        val boundary = "NuvioDebrid${magnet.hashCode().toUInt()}"
+        val boundary = "KovelyxDebrid${magnet.hashCode().toUInt()}"
         val body = multipartFormBody(
             boundary = boundary,
             "magnet" to magnet,
@@ -282,7 +289,7 @@ internal object RealDebridApiClient {
             url = "$BASE_URL/user",
             headers = authHeaders(apiKey.trim()),
             body = "",
-        ).status in 200..299
+        ).acceptsCredential()
 
     suspend fun addMagnet(apiKey: String, magnet: String): DebridApiResponse<RealDebridAddTorrentDto> =
         formRequest(
@@ -542,13 +549,47 @@ internal object PremiumizeApiClient {
         get() = status.equals("success", ignoreCase = true)
 }
 
+/** Only 401 and 403 reject the key; an outage or a rate limit must not be reported as a wrong key. */
+private fun RawHttpResponse.acceptsCredential(): Boolean = when (status) {
+    in 200..299 -> true
+    401, 403 -> false
+    else -> throw DebridServiceException(status, "")
+}
+
+internal fun createRealDebridCloudClient(
+    baseUrl: String = "https://api.real-debrid.com/rest/1.0/",
+): RealDebridCloudClient = RealDebridCloudClient(RealDebridTransport { method, path, key, fields ->
+    val response = httpRequestRaw(
+        method = method,
+        url = "$baseUrl$path",
+        headers = mapOf("Authorization" to "Bearer $key", "Accept" to "application/json") +
+            if (fields.isEmpty()) emptyMap() else mapOf("Content-Type" to "application/x-www-form-urlencoded"),
+        body = fields.joinToString("&") { (name, value) -> "${encodeFormValue(name)}=${encodeFormValue(value)}" },
+        maxResponseBodyBytes = 16 * 1024 * 1024,
+    )
+    DebridHttpReply(response.status, response.body)
+})
+
+enum class DebridCredentialCheck { Valid, Rejected, Unreachable }
+
 object DebridCredentialValidator {
-    suspend fun validateProvider(providerId: String, apiKey: String): Boolean {
+    suspend fun checkProvider(providerId: String, apiKey: String): DebridCredentialCheck {
+        val api = DebridProviderApis.apiFor(providerId)
         val normalized = apiKey.trim()
-        if (normalized.isBlank()) return false
-        return DebridProviderApis.apiFor(providerId)?.validateApiKey(normalized) == true
+        if (api == null || normalized.isBlank()) return DebridCredentialCheck.Rejected
+        return checkDebridCredential { api.validateApiKey(normalized) }
     }
 }
+
+internal suspend fun checkDebridCredential(validate: suspend () -> Boolean): DebridCredentialCheck =
+    try {
+        if (validate()) DebridCredentialCheck.Valid else DebridCredentialCheck.Rejected
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        if (error.debridFailure() == DebridFailure.KeyRejected) DebridCredentialCheck.Rejected
+        else DebridCredentialCheck.Unreachable
+    }
 
 internal suspend fun fetchTorboxCloudPages(
     fetchPage: suspend (offset: Int, limit: Int) -> DebridApiResponse<TorboxEnvelopeDto<List<TorboxCloudItemDto>>>,

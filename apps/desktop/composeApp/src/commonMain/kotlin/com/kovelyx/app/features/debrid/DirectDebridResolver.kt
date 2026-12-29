@@ -280,7 +280,7 @@ private class LocalDebridAddonStreamResolver(
 
             DirectDebridResolveResult.Success(
                 url = url,
-                filename = file.displayName().takeIf { it.isNotBlank() }
+                filename = file.displayName().substringAfterLast('/').takeIf { it.isNotBlank() }
                     ?: stream.behaviorHints.filename?.takeIf { it.isNotBlank() },
                 videoSize = file.size ?: stream.behaviorHints.videoSize,
             )
@@ -352,13 +352,6 @@ private fun StreamItem.toResolveMetadata(season: Int?, episode: Int?, providerId
         service = providerId,
         isCached = debridCacheStatus?.state == StreamDebridCacheState.CACHED,
     )
-
-private fun DebridApiResponse<TorboxEnvelopeDto<TorboxCreateTorrentDataDto>>.toFailureForCreate(): DirectDebridResolveResult =
-    when (status) {
-        401, 403 -> DirectDebridResolveResult.Error
-        409 -> DirectDebridResolveResult.NotCached
-        else -> DirectDebridResolveResult.Stale
-    }
 
 private fun String.stableFingerprint(): String {
     val hash = fold(1125899906842597L) { acc, char -> (acc * 31L) + char.code }

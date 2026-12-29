@@ -1698,7 +1698,7 @@
     <string name="streams_size">SIZE %1$s</string>
     <string name="streams_torrent_not_supported">This stream type is not supported</string>
     <string name="debrid_missing_api_key">Connect an account in Settings.</string>
-    <string name="debrid_not_cached">Not cached on Torbox.</string>
+    <string name="debrid_not_cached">Not ready on this service yet. Choose another source.</string>
     <string name="debrid_stream_stale">This link expired. Refreshing results.</string>
     <string name="debrid_resolve_failed">Could not open this link.</string>
     <string name="external_player_failed">Couldn&apos;t open external player</string>
@@ -2470,4 +2470,8 @@
     <string name="library_watched_filter_unwatched">Unwatched</string>
     <string name="settings_fixed_startup_profile">Fixed startup profile</string>
     <string name="settings_fixed_startup_profile_description">Open %1$s directly on this device, even after switching profiles. A PIN is still required for protected profiles.</string>
+    <string name="debrid_key_refused">The service refused this key. Check it, or allow this device from your account.</string>
+    <string name="debrid_premium_required">This service requires an active premium subscription.</string>
+    <string name="debrid_service_unreachable">The service is not responding. Check your connection and try again.</string>
+    <string name="settings_debrid_get_key">Get my key</string>
 </resources>

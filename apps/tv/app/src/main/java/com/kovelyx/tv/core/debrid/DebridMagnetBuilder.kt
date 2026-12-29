@@ -1,6 +1,7 @@
 package com.kovelyx.tv.core.debrid
 
 import com.kovelyx.tv.domain.model.Stream
+import com.kovelyx.tv.domain.model.StreamClientResolve
 import java.net.URLEncoder
 
 object DebridMagnetBuilder {
@@ -18,6 +19,22 @@ object DebridMagnetBuilder {
                     append(encode(filename))
                 }
             stream.sources.orEmpty()
+                .mapNotNull { source -> source.trackerUrlOrNull() }
+                .distinct()
+                .forEach { tracker ->
+                    append("&tr=")
+                    append(encode(tracker))
+                }
+        }
+    }
+
+    fun fromResolve(resolve: StreamClientResolve): String? {
+        resolve.magnetUri?.takeIf { it.isNotBlank() }?.let { return it }
+        val hash = resolve.infoHash?.trim()?.takeIf { it.isNotBlank() } ?: return null
+        return buildString {
+            append("magnet:?xt=urn:btih:")
+            append(hash)
+            resolve.sources.orEmpty()
                 .mapNotNull { source -> source.trackerUrlOrNull() }
                 .distinct()
                 .forEach { tracker ->

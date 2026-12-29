@@ -2595,7 +2595,7 @@
     <string name="debrid_device_auth_missing_configuration">Cette méthode de connexion n’est pas configurée dans cette version.</string>
     <string name="debrid_device_auth_expired">Ce code a expiré. Réessayez.</string>
     <string name="debrid_key_invalid">Impossible de valider cette clé API.</string>
-    <string name="debrid_not_cached">Non mis en cache sur ce service.</string>
+    <string name="debrid_not_cached">Pas encore prêt sur ce service. Choisissez une autre source.</string>
 
     <!-- Badges addons -->
     <string name="addons_badge_disabled">Désactivé</string>
@@ -3487,4 +3487,7 @@
     <string name="profile_fixed_startup_description">Ouvrir directement %1$s sur cet appareil. Le code PIN reste obligatoire si le profil est protégé.</string>
     <string name="profile_last_startup_enable">Reprendre le dernier profil utilisé</string>
     <string name="profile_last_startup_disable">Ne plus reprendre le dernier profil</string>
+    <string name="debrid_key_refused">Le service a refusé cette clé. Vérifiez-la, ou autorisez cet appareil depuis votre compte.</string>
+    <string name="debrid_premium_required">Ce service demande un abonnement premium actif.</string>
+    <string name="debrid_service_unreachable">Le service ne répond pas. Vérifiez votre connexion et réessayez.</string>
 </resources>
