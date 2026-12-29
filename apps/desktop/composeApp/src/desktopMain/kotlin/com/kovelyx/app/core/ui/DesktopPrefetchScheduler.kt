@@ -25,6 +25,8 @@ internal class DesktopPrefetchScheduler(
 ) : PlatformPrefetchScheduler {
     private val highPriority = ArrayDeque<PlatformPrefetchRequest>()
     private val lowPriority = ArrayDeque<PlatformPrefetchRequest>()
+    private val followUps = ArrayDeque<() -> Unit>()
+    private var inSlice = false
     private var posted = false
     private var budgetNanos = SliceNanos
     private var sliceEndNanos = 0L
@@ -43,6 +45,11 @@ internal class DesktopPrefetchScheduler(
         postSlice()
     }
 
+    /** Runs [work] now, or in a later slice when an item is being prepared ahead of time. */
+    fun runAfterPreparation(work: () -> Unit) {
+        if (inSlice) followUps.addLast(work) else work()
+    }
+
     private fun postSlice() {
         if (posted) return
         posted = true
@@ -54,12 +61,19 @@ internal class DesktopPrefetchScheduler(
         val start = nanoTime()
         sliceEndNanos = start + budgetNanos
         var outOfTime = false
-        while (!outOfTime) {
-            val queue = if (highPriority.isNotEmpty()) highPriority else lowPriority
-            val request = queue.firstOrNull() ?: break
-            val hasMoreWork = with(request) { scope.execute() }
-            if (hasMoreWork) outOfTime = true else queue.remove(request)
-            if (nanoTime() >= sliceEndNanos) outOfTime = true
+        while (followUps.isNotEmpty() && nanoTime() < sliceEndNanos) followUps.removeFirst()()
+        if (nanoTime() >= sliceEndNanos) outOfTime = true
+        inSlice = true
+        try {
+            while (!outOfTime) {
+                val queue = if (highPriority.isNotEmpty()) highPriority else lowPriority
+                val request = queue.firstOrNull() ?: break
+                val hasMoreWork = with(request) { scope.execute() }
+                if (hasMoreWork) outOfTime = true else queue.remove(request)
+                if (nanoTime() >= sliceEndNanos) outOfTime = true
+            }
+        } finally {
+            inSlice = false
         }
         // A request that refuses a slice expects to need longer than it: offer more next time, so
         // that a slow PC still makes progress instead of asking again forever.
@@ -68,7 +82,7 @@ internal class DesktopPrefetchScheduler(
         } else {
             SliceNanos
         }
-        if (highPriority.isNotEmpty() || lowPriority.isNotEmpty()) postSlice()
+        if (followUps.isNotEmpty() || highPriority.isNotEmpty() || lowPriority.isNotEmpty()) postSlice()
     }
 
     private companion object {
@@ -77,7 +91,7 @@ internal class DesktopPrefetchScheduler(
     }
 }
 
-private val desktopPrefetchScheduler = DesktopPrefetchScheduler()
+internal val desktopPrefetchScheduler = DesktopPrefetchScheduler()
 
 @Composable
 internal fun ProvideDesktopPrefetch(content: @Composable () -> Unit) {

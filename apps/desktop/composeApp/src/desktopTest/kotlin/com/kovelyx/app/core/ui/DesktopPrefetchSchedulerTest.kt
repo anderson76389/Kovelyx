@@ -38,6 +38,23 @@ class DesktopPrefetchSchedulerTest {
         assertTrue(posted.isEmpty())
     }
 
+    @Test fun `work started by a prepared item waits for its own slice`() {
+        val order = mutableListOf<String>()
+        scheduler.runAfterPreparation { order += "on screen" }
+        scheduler.scheduleLowPriorityPrefetch(request {
+            repeat(3) { scheduler.runAfterPreparation { order += "image"; now += 3_000_000L } }
+            order += "row"
+            false
+        })
+        posted.removeFirst().run()
+        assertEquals(listOf("on screen", "row"), order)
+        posted.removeFirst().run()
+        assertEquals(listOf("on screen", "row", "image", "image"), order)
+        posted.removeFirst().run()
+        assertEquals(5, order.size)
+        assertTrue(posted.isEmpty())
+    }
+
     @Test fun `urgent rows go first`() {
         val order = mutableListOf<String>()
         scheduler.scheduleLowPriorityPrefetch(request { order += "low"; false })

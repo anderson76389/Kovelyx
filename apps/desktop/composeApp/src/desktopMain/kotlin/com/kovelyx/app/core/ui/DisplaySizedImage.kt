@@ -73,14 +73,20 @@ internal class DisplaySizeResolver(private val maxPx: Int) : SizeResolver, Layou
 
     fun onConstraints(constraints: Constraints) {
         if (constraints.maxWidth == 0 || constraints.maxHeight == 0) return
-        if (!constraints.hasBoundedWidth && !constraints.hasBoundedHeight) {
-            measured.value = Size(maxPx, maxPx)
-            return
+        val size = if (!constraints.hasBoundedWidth && !constraints.hasBoundedHeight) {
+            Size(maxPx, maxPx)
+        } else {
+            Size(
+                width = if (constraints.hasBoundedWidth) capped(constraints.maxWidth) else Dimension.Undefined,
+                height = if (constraints.hasBoundedHeight) capped(constraints.maxHeight) else Dimension.Undefined,
+            )
         }
-        measured.value = Size(
-            width = if (constraints.hasBoundedWidth) capped(constraints.maxWidth) else Dimension.Undefined,
-            height = if (constraints.hasBoundedHeight) capped(constraints.maxHeight) else Dimension.Undefined,
-        )
+        if (measured.value == null) {
+            // The first size starts the request at once, inside this layout pass.
+            desktopPrefetchScheduler.runAfterPreparation { measured.value = size }
+        } else {
+            measured.value = size
+        }
     }
 
     private fun capped(px: Int): Dimension = Dimension(px.coerceAtMost(maxPx))

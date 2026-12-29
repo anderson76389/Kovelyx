@@ -9,14 +9,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -90,6 +88,8 @@ import com.kovelyx.app.features.watchprogress.buildContinueWatchingEpisodeSubtit
 import com.kovelyx.app.features.watchprogress.continueWatchingEntries
 import com.kovelyx.app.features.watchprogress.toContinueWatchingItem
 import com.kovelyx.app.features.watchprogress.toUpNextContinueWatchingItem
+import com.kovelyx.app.core.ui.rememberShelfListState
+import com.kovelyx.app.core.ui.rememberShelfPageListState
 import com.kovelyx.app.core.ui.DisintegrationRequest
 import com.kovelyx.app.core.poster.withCustomPosterUrls
 import com.kovelyx.app.features.watching.application.WatchingState
@@ -149,9 +149,9 @@ fun HomeScreen(
     val addonsUiState by AddonRepository.uiState.collectAsStateWithLifecycle()
     val homeUiState by HomeRepository.uiState.collectAsStateWithLifecycle()
     val homeSettingsUiState by HomeCatalogSettingsRepository.uiState.collectAsStateWithLifecycle()
-    val homeListState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val continueWatchingListState = rememberLazyListState()
-    val upcomingListState = rememberLazyListState()
+    val homeListState = rememberShelfPageListState()
+    val continueWatchingListState = rememberShelfListState()
+    val upcomingListState = rememberShelfListState()
     ScreenActivityEffect(homeListState, continueWatchingListState, upcomingListState) { active ->
         if (!active) {
             homeListState.stopScroll(MutatePriority.PreventUserInput)
