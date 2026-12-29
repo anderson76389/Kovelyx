@@ -41,3 +41,24 @@ Inclure également les outils de compilation C/C++, packaging Windows/Linux, Kot
 - Mesurer CPU/RAM/PSS à froid, après 30 minutes et après 10 heures de lecture du même média légal local, avec pauses et changements d'épisodes. Une mesure de 30 minutes ne valide pas dix heures.
 - Tester les trois comptes distincts et leurs sessions, plus la disponibilité réelle des fournisseurs d'épisodes. Le banc D1 local mesure le contrat et l'isolation, jamais les quotas du compte Cloudflare.
 - Conserver commit, versions, SHA-256, date, résultats et échecs avec les archives. Ne pas publier de jetons ou données de compte.
+
+## Archive durable publiée par GitHub
+
+Le workflow `.github/workflows/build-library-vault.yml` compile les applications, archive les bibliothèques téléchargées, les restaure dans un dossier vide puis recompile. Pour Android mobile, Android TV et Linux, cette deuxième compilation se fait sans aucun réseau. Pour Windows, seul Gradle est mis hors ligne. Après fusion dans `main`, le résultat est publié dans une Release `build-vault-vN`, exclue du nettoyage automatique et jamais remplacée. Une nouvelle archive est créée quand un fichier `libs.versions.toml` ou une version de Gradle change.
+
+Restauration sous Linux (remplacer `linux` par `windows` et utiliser Git Bash sous Windows) :
+
+    cat Kovelyx-bibliotheques-linux.tar.gz.partie* > dependencies.tar.gz
+    mkdir coffre && mv dependencies.tar.gz coffre/ && cp Kovelyx-bibliotheques-linux.sha256 coffre/dependencies.sha256
+    python scripts/build-dependency-vault.py restore coffre restauration
+    export GRADLE_USER_HOME="$PWD/restauration/gradle-home" GITHUB_ACTIONS=true
+
+`GITHUB_ACTIONS=true` est nécessaire : Gradle retrouve ses bibliothèques seulement si les mêmes dépôts sont déclarés. Sous Linux, ajouter `-I scripts/tests/offline-maven-mirror.init.gradle` et `--offline` ; les commandes exactes sont dans `scripts/tests/offline-all-builds.sh`.
+
+Sous Windows, extraire `toolchains/wix311-binaries` et donner son dossier dans la variable `WIX_PATH`, et `toolchains/webview2` dans l’option `-Pnuvio.webview2.dir`. Le moteur MPV vient de l’archive `native-vault-v1`.
+
+**Absents de l’archive :** le SDK Android de Google, dont la licence ne permet pas la redistribution, Visual Studio et les paquets système Linux. Garder une copie privée du dossier du SDK Android. Les clés de signature ne sont jamais incluses.
+
+## Media3 (ExoPlayer)
+
+Media3 est conservé dans `third_party/maven`, compilé et avec ses sources. Les applications Android n’utilisent que cette copie : voir [third_party/README.md](../third_party/README.md).
