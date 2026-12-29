@@ -23,6 +23,10 @@ La [v1.1.1167](https://github.com/anderson76389/Kovelyx/releases/tag/v1.1.1167) 
 
 La [publication automatique](../scripts/publish-verified-preview.py) vérifie la provenance des quatre applications, les signatures Android et les empreintes des fichiers. Le [nettoyage](../scripts/prune-releases.py) conserve les quatre premières publications et les quatre plus récentes, ainsi que la version de transition et le coffre de dépendances natives. Les tags Git sont conservés.
 
+## Notes de version
+
+Le bouton d’information de la bannière affiche le texte de la version publiée. Ce texte contient seulement les nouveautés depuis la version précédente. Il reprend la liste placée sous une ligne « Nouveautés : » dans le message du commit fusionné, sinon le titre de ce commit. Les changements limités aux guides, aux tests ou à GitHub Actions n’y figurent pas.
+
 ## Maintenance du site et des versions
 
 Le [site de téléchargement](./index.html) recherche les fichiers publiés sur GitHub. Une compilation réussie peut encore être en attente de publication. Les archives de test de GitHub Actions ont une date d’expiration.
