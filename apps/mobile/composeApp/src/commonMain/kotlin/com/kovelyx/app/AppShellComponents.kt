@@ -1,5 +1,7 @@
 package com.kovelyx.app
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.kovelyx.app.core.ui.DisintegrationRequest
@@ -37,6 +40,7 @@ import com.kovelyx.app.features.settings.SettingsScreen
 import com.kovelyx.app.features.watchprogress.ContinueWatchingItem
 import com.kovelyx.app.navigation.AppRoute
 import com.kovelyx.app.navigation.KovelyxNavigator
+import com.kovelyx.maintenance.ui.WordmarkIntro
 import kotlinx.coroutines.flow.Flow
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.app_brand_name
@@ -217,11 +221,21 @@ internal fun AppLoadingContent(
                 .height(64.dp),
             animated = true,
         )
-        KovelyxLoadingIndicator(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .offset(y = 84.dp),
+        // The indicator only appears once the launch animation is over, and stays put afterwards.
+        val introFinished = WordmarkIntro.finished
+        val indicatorAlpha by animateFloatAsState(
+            targetValue = if (introFinished) 1f else 0f,
+            animationSpec = tween(400),
+            label = "loading_indicator",
         )
+        if (introFinished) {
+            KovelyxLoadingIndicator(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .offset(y = 84.dp)
+                    .graphicsLayer { alpha = indicatorAlpha },
+            )
+        }
     }
 }
 

@@ -8,6 +8,7 @@ import androidx.compose.ui.res.painterResource
 import com.kovelyx.maintenance.ui.AnimatedWordmark
 import com.kovelyx.tv.ui.theme.KovelyxTheme
 import com.kovelyx.tv.ui.theme.brandWordmarkResource
+import com.kovelyx.tv.ui.theme.wordmarkColors
 
 @Composable
 fun BrandWordmark(
@@ -18,9 +19,15 @@ fun BrandWordmark(
     drawableOverride: Int? = null,
     animated: Boolean = false
 ) {
-    val painter = painterResource(id = drawableOverride ?: KovelyxTheme.currentTheme.brandWordmarkResource)
+    val drawable = drawableOverride ?: KovelyxTheme.currentTheme.brandWordmarkResource
+    val painter = painterResource(id = drawable)
     if (animated) {
-        AnimatedWordmark(painter = painter, contentDescription = contentDescription, modifier = modifier)
+        AnimatedWordmark(
+            painter = painter,
+            colors = wordmarkColors(drawable),
+            contentDescription = contentDescription,
+            modifier = modifier
+        )
         return
     }
     Image(

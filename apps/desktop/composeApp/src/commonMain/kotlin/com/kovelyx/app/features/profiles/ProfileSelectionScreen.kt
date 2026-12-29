@@ -207,7 +207,7 @@ fun ProfileSelectionScreen(
 
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     MemberBrandWordmark(
-                        height = if (isTabletLayout) 56.dp else 42.dp,
+                        height = if (isDesktop) 48.dp else if (isTabletLayout) 56.dp else 42.dp,
                         modifier = Modifier.graphicsLayer {
                             alpha = titleAlpha.value
                             translationY = titleOffset.value

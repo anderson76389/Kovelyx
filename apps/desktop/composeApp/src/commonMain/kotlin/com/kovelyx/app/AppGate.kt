@@ -19,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,7 +32,6 @@ import com.kovelyx.app.core.sync.ProfileSettingsSync
 import com.kovelyx.app.core.sync.SyncManager
 import com.kovelyx.app.core.ui.NativeProfileSwitcherController
 import com.kovelyx.app.core.ui.NativeTabBridge
-import com.kovelyx.app.core.ui.KovelyxLoadingIndicator
 import com.kovelyx.app.core.ui.KovelyxTokens
 import com.kovelyx.app.core.ui.PlatformBackHandler
 import com.kovelyx.app.core.ui.nuvio
@@ -66,6 +64,7 @@ import com.kovelyx.app.features.watchprogress.ContinueWatchingPreferencesReposit
 import com.kovelyx.app.features.watchprogress.ContinueWatchingEnrichmentCache
 import com.kovelyx.app.features.watchprogress.WatchProgressRepository
 import com.kovelyx.app.navigation.AppRoute
+import com.kovelyx.maintenance.ui.WordmarkIntro
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -446,15 +445,16 @@ internal fun AppGate(
     }
 
     val profileOverlayVisible =
-        gateScreen == AppGateScreen.ProfileSelection.name || profileSelectionLoading
+        (gateScreen == AppGateScreen.ProfileSelection.name && !WordmarkIntro.playing) || profileSelectionLoading
     val profileOverlayState = remember {
         MutableTransitionState(profileOverlayVisible)
     }
     profileOverlayState.targetState = profileOverlayVisible
+    // The launch animation starts with the app and always plays to its end.
     val launchOverlayVisible =
-        !renderMainContent &&
-            gateScreen == AppGateScreen.Main.name &&
-            !externalMainContentReady
+        gateScreen == AppGateScreen.Loading.name ||
+            WordmarkIntro.playing ||
+            (!renderMainContent && gateScreen == AppGateScreen.Main.name && !externalMainContentReady)
     val launchOverlayState = remember {
         MutableTransitionState(launchOverlayVisible)
     }
@@ -500,10 +500,7 @@ internal fun AppGate(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(MaterialTheme.nuvio.colors.background),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        KovelyxLoadingIndicator()
-                    }
+                    )
                 }
                 AppGateScreen.Auth.name -> {
                     // Public release metadata is independent of authentication.

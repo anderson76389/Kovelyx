@@ -29,6 +29,7 @@ internal fun AppBrandWordmark(
     if (animated) {
         AnimatedWordmark(
             painter = painter,
+            colors = icon?.wordmarkColors ?: MaterialTheme.appTheme.wordmarkColors(state.selected),
             contentDescription = contentDescription,
             modifier = modifier,
         )
