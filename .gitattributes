@@ -3,3 +3,5 @@
 *.cmake text eol=lf
 *.sh text eol=lf
 *.py text eol=lf
+# Bibliothèques Media3 : mêmes octets partout, sinon les empreintes changent.
+third_party/** -text
