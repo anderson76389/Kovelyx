@@ -61,7 +61,10 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun ServerOptionsMenuHost(
     viewModel: ServerConnectionViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    anchor: @Composable (activeServer: ServerConfiguration, open: () -> Unit) -> Unit = { _, open ->
+        ServerOptionsIconButton(onClick = open)
+    }
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var expanded by remember { mutableStateOf(false) }
@@ -86,24 +89,7 @@ internal fun ServerOptionsMenuHost(
     }
 
     Box(modifier = modifier) {
-        IconButton(
-            onClick = { expanded = true },
-            modifier = Modifier.size(48.dp),
-            colors = IconButtonDefaults.colors(
-                containerColor = Color.Transparent,
-                focusedContainerColor = Color.Transparent,
-                contentColor = KovelyxTheme.colors.TextSecondary,
-                focusedContentColor = KovelyxTheme.colors.FocusRing
-            ),
-            scale = IconButtonDefaults.scale(focusedScale = 1.12f),
-            shape = IconButtonDefaults.shape(shape = CircleShape)
-        ) {
-            Icon(
-                imageVector = Icons.Default.MoreVert,
-                contentDescription = stringResource(R.string.server_options_content_description),
-                modifier = Modifier.size(24.dp)
-            )
-        }
+        anchor(uiState.activeServer) { expanded = true }
 
         DropdownMenu(
             expanded = expanded,
@@ -169,6 +155,28 @@ internal fun ServerOptionsMenuHost(
                     showOfficialConfirmation = false
                 }
             }
+        )
+    }
+}
+
+@Composable
+private fun ServerOptionsIconButton(onClick: () -> Unit) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(48.dp),
+        colors = IconButtonDefaults.colors(
+            containerColor = Color.Transparent,
+            focusedContainerColor = Color.Transparent,
+            contentColor = KovelyxTheme.colors.TextSecondary,
+            focusedContentColor = KovelyxTheme.colors.FocusRing
+        ),
+        scale = IconButtonDefaults.scale(focusedScale = 1.12f),
+        shape = IconButtonDefaults.shape(shape = CircleShape)
+    ) {
+        Icon(
+            imageVector = Icons.Default.MoreVert,
+            contentDescription = stringResource(R.string.server_options_content_description),
+            modifier = Modifier.size(24.dp)
         )
     }
 }

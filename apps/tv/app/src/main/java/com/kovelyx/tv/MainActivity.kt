@@ -443,7 +443,8 @@ open class MainActivity : ComponentActivity() {
             }
             var profilePinStates by remember(authState, profiles) { mutableStateOf<Map<Int, Boolean>?>(null) }
 
-            LaunchedEffect(authState, profiles) {
+            val sessionVerified by com.kovelyx.tv.core.auth.CloudflareTvAccountClient.sessionVerified.collectAsState()
+            LaunchedEffect(authState, profiles, sessionVerified) {
                 if (authState is AuthState.FullAccount) {
                     profileSyncService.pullProfileLockStates()
                         .onSuccess { profilePinStates = it }
@@ -1306,6 +1307,7 @@ open class MainActivity : ComponentActivity() {
         ambientIdleController.dismiss()
         if (::jankStats.isInitialized) jankStats.isTrackingEnabled = true
         memberAccessRepository.refreshIfStale()
+        authManager.requestSessionCheck()
         lifecycleScope.launch {
             deviceSessionRegistration.requestForegroundRegistration()
             startupSyncService.requestForegroundSync()

@@ -28,24 +28,44 @@ class ServerDiscoveryPolicyTest {
         ).forEach { assertFalse(ServerDiscoveryPolicy.isOfficial(it), it) }
     }
 
+    private fun document(url: String) = """
+        {
+          "version": 1,
+          "service": "kovelyx",
+          "self_hosted": true,
+          "backend_url": "$url",
+          "publishable_key": "local-test-key",
+          "capabilities": { "email_password_auth": true }
+        }
+    """.trimIndent()
+
     @Test
     fun maliciousDiscoveryDocumentCannotPointBackToRetiredBackend() {
-        val payload = """
-            {
-              "version": 1,
-              "service": "kovelyx",
-              "self_hosted": true,
-              "backend_url": "https://api-two.nuvioapp.space",
-              "publishable_key": "local-test-key",
-              "capabilities": { "email_password_auth": true }
-            }
-        """.trimIndent()
         val error = assertFailsWith<ServerDiscoveryException> {
             ServerDiscoveryPolicy.parse(
                 "https://independent.example/.well-known/kovelyx",
-                payload
+                document("https://api-two.nuvioapp.space"),
             )
         }
         assertEquals(ServerDiscoveryFailure.OfficialServer, error.failure)
+    }
+
+    @Test
+    fun `account servers must use HTTPS`() {
+        val typed = assertFailsWith<ServerDiscoveryException> {
+            ServerDiscoveryPolicy.discoveryUrl("http://192.168.1.10:8788")
+        }
+        assertEquals(ServerDiscoveryFailure.InsecureServer, typed.failure)
+        val announced = assertFailsWith<ServerDiscoveryException> {
+            ServerDiscoveryPolicy.parse(
+                "https://selfhosted.example/.well-known/kovelyx",
+                document("http://my-own-server.example"),
+            )
+        }
+        assertEquals(ServerDiscoveryFailure.InsecureServer, announced.failure)
+        assertEquals(
+            "https://comptes.example.org/.well-known/kovelyx",
+            ServerDiscoveryPolicy.discoveryUrl("comptes.example.org"),
+        )
     }
 }

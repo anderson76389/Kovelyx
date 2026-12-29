@@ -403,13 +403,34 @@ internal fun AppGate(
         }
     }
 
-    LaunchedEffect((authState as? AuthState.Authenticated)?.userId) {
+    val sessionVerified by com.kovelyx.app.core.cloud.CloudflareAccountClient.sessionVerified
+        .collectAsStateWithLifecycle()
+    var openedWithoutServer by remember { mutableStateOf(false) }
+
+    LaunchedEffect(networkStatusUiState.condition) {
+        if (ownsAppRuntime && networkStatusUiState.condition == NetworkCondition.Online) {
+            AuthRepository.requestSessionCheck()
+        }
+    }
+
+    LaunchedEffect((authState as? AuthState.Authenticated)?.userId, sessionVerified) {
         val authenticatedState = authState as? AuthState.Authenticated ?: return@LaunchedEffect
         if (authenticatedState.isAnonymous ||
             com.kovelyx.app.core.cloud.CloudflareAccountClient.currentSession?.userId != authenticatedState.userId
         ) return@LaunchedEffect
         ProfileRepository.ensureLoaded(authenticatedState.userId)
+        if (!sessionVerified) {
+            // Keep the local copy until the account server confirms this session.
+            openedWithoutServer = true
+            return@LaunchedEffect
+        }
         ProfileRepository.pullProfiles()
+        if (openedWithoutServer) {
+            openedWithoutServer = false
+            if (ownsAppRuntime && gateScreen == AppGateScreen.Main.name) {
+                SyncManager.pullAllForProfile(ProfileRepository.activeProfileId)
+            }
+        }
     }
 
     LaunchedEffect(

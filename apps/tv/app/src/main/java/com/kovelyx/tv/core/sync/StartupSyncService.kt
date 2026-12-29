@@ -103,6 +103,14 @@ class StartupSyncService @Inject constructor(
     private var pendingResyncIncludesProfileSettings: Boolean = false
 
     init {
+        // The local copy was opened without the server: exchange changes once it is back.
+        scope.launch {
+            CloudflareTvAccountClient.sessionVerified.collect { verified ->
+                if (verified && authManager.authState.value is AuthState.FullAccount) {
+                    cloudflareSync.request(profileManager.activeProfileId.value)
+                }
+            }
+        }
         scope.launch {
             authManager.authState.collect { state ->
                 when (state) {

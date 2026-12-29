@@ -2,16 +2,22 @@ package com.kovelyx.app.core.auth
 
 import co.touchlab.kermit.Logger
 import com.kovelyx.app.core.cloud.CloudflareAccountClient
+import com.kovelyx.app.core.cloud.SessionCheck
+import com.kovelyx.app.core.cloud.sessionRecheckDelayMs
 import com.kovelyx.app.core.storage.LocalAccountDataCleaner
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 
@@ -49,6 +55,28 @@ object AuthRepository {
                     userId = restored.userId, email = restored.email, isAnonymous = false,
                 )
             }
+            if (restored != null) verifySessionWhenServerReturns()
+        }
+    }
+
+    private val sessionCheckRequests = Channel<Unit>(Channel.CONFLATED)
+
+    /** Check a session opened offline now instead of waiting for the next scheduled attempt. */
+    fun requestSessionCheck() {
+        if (!CloudflareAccountClient.sessionVerified.value) sessionCheckRequests.trySend(Unit)
+    }
+
+    /** Runs inside [sessionStatusJob], which sign-in, sign-out and a server switch cancel. */
+    private suspend fun verifySessionWhenServerReturns() {
+        var attempt = 0
+        while (!CloudflareAccountClient.sessionVerified.value) {
+            withTimeoutOrNull(sessionRecheckDelayMs(attempt++)) { sessionCheckRequests.receive() }
+            val outcome = CloudflareAccountClient.recheckSession()
+            currentCoroutineContext().ensureActive()
+            if (outcome == SessionCheck.Rejected) {
+                _state.value = AuthState.Unauthenticated
+                return
+            }
         }
     }
 
@@ -82,13 +110,13 @@ object AuthRepository {
         sessionStatusJob = null
         if (CloudflareAccountClient.enabled) {
             // Always discard credentials locally before any network request.
-            val token = CloudflareAccountClient.currentSession?.bearerToken
+            val previous = CloudflareAccountClient.currentSession
             CloudflareAccountClient.clearLocalSession()
             AuthStorage.clearAnonymousUserId()
             _state.value = AuthState.Unauthenticated
-            if (!token.isNullOrBlank()) scope.launch {
+            if (previous != null) scope.launch {
                 try {
-                    CloudflareAccountClient.revokePreviousSession(token)
+                    CloudflareAccountClient.revokePreviousSession(previous)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {

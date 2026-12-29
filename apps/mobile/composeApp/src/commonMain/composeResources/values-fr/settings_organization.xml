@@ -60,4 +60,9 @@
     <string name="kovelyx_subtitle_outline_width">Épaisseur du contour</string>
     <string name="kovelyx_subtitle_reset_appearance">Rétablir l’apparence par défaut</string>
     <string name="kovelyx_subtitle_preview_sample">Un exemple de sous-titre</string>
+    <string name="settings_account_server">Serveur de comptes</string>
+    <string name="settings_account_server_default">Serveur Kovelyx intégré</string>
+    <string name="settings_account_server_description">Votre compte, vos profils et la synchronisation utilisent ce serveur. En changer vous déconnecte ici et ne copie rien : votre compte doit déjà exister sur le nouveau serveur.</string>
+    <string name="settings_account_status_offline">Connecté, serveur injoignable</string>
+    <string name="server_error_https_required">Ce serveur doit utiliser une adresse sécurisée commençant par https://.</string>
 </resources>

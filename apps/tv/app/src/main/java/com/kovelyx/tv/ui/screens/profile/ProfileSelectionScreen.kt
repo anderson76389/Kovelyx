@@ -517,8 +517,11 @@ fun ProfileSelectionScreen(
                                                 context.getString(R.string.profile_pin_invalid)
                                             }
                                         }
-                                    }.onFailure {
-                                        pinOverlayError = context.getString(R.string.profile_pin_verify_error)
+                                    }.onFailure { error ->
+                                        pinOverlayError = context.getString(
+                                            if (error is com.kovelyx.tv.core.sync.ProfilePinNeedsServerException) R.string.profile_pin_needs_server
+                                            else R.string.profile_pin_verify_error
+                                        )
                                     }
                                 }
                             }

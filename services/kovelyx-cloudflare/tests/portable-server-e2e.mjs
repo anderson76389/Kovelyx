@@ -57,6 +57,10 @@ test("portable Better Auth and profile sync survive restart",{timeout:90000},asy
     await start();
     assert.equal((await call("/ready")).data.profilePinSchema,1);
     assert.equal((await call("/health")).data.provider,"SQLite portable");
+    const discovery=await call("/.well-known/kovelyx");
+    assert.equal(discovery.status,200,"The applications must be able to discover this server");
+    assert.equal(discovery.data.service,"kovelyx");
+    assert.equal(discovery.data.backend_url,base);
     assert.equal((await call("/v1/profiles")).status,401);
     const email="kv-"+randomUUID()+"@example.test",password="Kovelyx-"+randomUUID()+"!";
     const signup=await call("/api/auth/sign-up/email","POST",{email,name:"Portable",password});
