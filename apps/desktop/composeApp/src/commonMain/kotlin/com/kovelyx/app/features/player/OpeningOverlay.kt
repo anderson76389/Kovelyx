@@ -35,6 +35,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.kovelyx.app.core.ui.bakedScrim
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -102,16 +104,18 @@ internal fun OpeningOverlay(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colorStops = arrayOf(
-                                0f to Color.Black.copy(alpha = 0.3f),
-                                0.35f to Color.Black.copy(alpha = 0.6f),
-                                0.7f to Color.Black.copy(alpha = 0.8f),
-                                1f to Color.Black.copy(alpha = 0.9f),
+                    .bakedScrim(IntSize(constraints.maxWidth, constraints.maxHeight)) {
+                        drawRect(
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0f to Color.Black.copy(alpha = 0.3f),
+                                    0.35f to Color.Black.copy(alpha = 0.6f),
+                                    0.7f to Color.Black.copy(alpha = 0.8f),
+                                    1f to Color.Black.copy(alpha = 0.9f),
+                                ),
                             ),
-                        ),
-                    ),
+                        )
+                    },
             )
         }
 

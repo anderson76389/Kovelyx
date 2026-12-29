@@ -73,6 +73,7 @@ import com.kovelyx.app.core.format.formatReleaseDateForDisplay
 import com.kovelyx.app.core.ui.KovelyxAsyncImage
 import com.kovelyx.app.core.ui.NuvioPosterWatchedOverlay
 import com.kovelyx.app.core.ui.KovelyxTokens
+import com.kovelyx.app.core.ui.PosterCardStyleUiState
 import com.kovelyx.app.core.ui.PosterZoomOverlayCoordinator
 import com.kovelyx.app.core.ui.nuvio
 import com.kovelyx.app.core.ui.rememberPosterCardStyleUiState
@@ -137,8 +138,40 @@ internal fun HomePosterHoverPreview(
     }
 
     val anchorInteractionSource = remember { MutableInteractionSource() }
-    val previewInteractionSource = remember { MutableInteractionSource() }
     val anchorHovered by anchorInteractionSource.collectIsHoveredAsState()
+    // The preview needs about twenty states and effects. Build them for the poster under the
+    // pointer only, not for each poster that scrolls into view.
+    var previewNeeded by remember(item.type, item.id) { mutableStateOf(false) }
+    if (anchorHovered && !previewNeeded) previewNeeded = true
+
+    Box(modifier = modifier) {
+        content(Modifier.hoverable(anchorInteractionSource))
+        if (previewNeeded) {
+            HomePosterHoverPreviewHost(
+                item = item,
+                isWatched = isWatched,
+                onClick = onClick,
+                onLongClick = onLongClick,
+                anchorHovered = anchorHovered,
+                posterCardStyle = posterCardStyle,
+                trailerPlaybackEnabled = trailerPlaybackEnabled,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun HomePosterHoverPreviewHost(
+    item: MetaPreview,
+    isWatched: Boolean,
+    onClick: (() -> Unit)?,
+    onLongClick: (() -> Unit)?,
+    anchorHovered: Boolean,
+    posterCardStyle: PosterCardStyleUiState,
+    trailerPlaybackEnabled: Boolean,
+) {
+    val previewInteractionSource = remember { MutableInteractionSource() }
     val previewHovered by previewInteractionSource.collectIsHoveredAsState()
     var previewVisible by remember(item.type, item.id) { mutableStateOf(false) }
     var popupMounted by remember(item.type, item.id) { mutableStateOf(false) }
@@ -277,65 +310,61 @@ internal fun HomePosterHoverPreview(
         }
     }
 
-    Box(modifier = modifier) {
-        content(Modifier.hoverable(anchorInteractionSource))
-
-        if (popupMounted) {
-            Popup(
-                popupPositionProvider = positionProvider,
-                properties = PopupProperties(focusable = false),
+    if (popupMounted) {
+        Popup(
+            popupPositionProvider = positionProvider,
+            properties = PopupProperties(focusable = false),
+        ) {
+            AnimatedVisibility(
+                visible = previewVisible,
+                enter = fadeIn(
+                    animationSpec = tween(
+                        durationMillis = HoverPreviewEnterDurationMillis,
+                        easing = KovelyxTokens.Motion.decelerate,
+                    ),
+                ) + scaleIn(
+                    animationSpec = tween(
+                        durationMillis = HoverPreviewEnterDurationMillis,
+                        easing = KovelyxTokens.Motion.emphasized,
+                    ),
+                    initialScale = 0.9f,
+                ) + slideInVertically(
+                    animationSpec = tween(
+                        durationMillis = HoverPreviewEnterDurationMillis,
+                        easing = KovelyxTokens.Motion.decelerate,
+                    ),
+                    initialOffsetY = { height -> height / 18 },
+                ),
+                exit = fadeOut(
+                    animationSpec = tween(HoverPreviewExitDurationMillis),
+                ) + scaleOut(
+                    animationSpec = tween(HoverPreviewExitDurationMillis),
+                    targetScale = 0.97f,
+                ) + slideOutVertically(
+                    animationSpec = tween(HoverPreviewExitDurationMillis),
+                    targetOffsetY = { height -> height / 32 },
+                ),
             ) {
-                AnimatedVisibility(
-                    visible = previewVisible,
-                    enter = fadeIn(
-                        animationSpec = tween(
-                            durationMillis = HoverPreviewEnterDurationMillis,
-                            easing = KovelyxTokens.Motion.decelerate,
-                        ),
-                    ) + scaleIn(
-                        animationSpec = tween(
-                            durationMillis = HoverPreviewEnterDurationMillis,
-                            easing = KovelyxTokens.Motion.emphasized,
-                        ),
-                        initialScale = 0.9f,
-                    ) + slideInVertically(
-                        animationSpec = tween(
-                            durationMillis = HoverPreviewEnterDurationMillis,
-                            easing = KovelyxTokens.Motion.decelerate,
-                        ),
-                        initialOffsetY = { height -> height / 18 },
-                    ),
-                    exit = fadeOut(
-                        animationSpec = tween(HoverPreviewExitDurationMillis),
-                    ) + scaleOut(
-                        animationSpec = tween(HoverPreviewExitDurationMillis),
-                        targetScale = 0.97f,
-                    ) + slideOutVertically(
-                        animationSpec = tween(HoverPreviewExitDurationMillis),
-                        targetOffsetY = { height -> height / 32 },
-                    ),
-                ) {
-                    HomePosterPreviewCard(
-                        item = item,
-                        isWatched = isWatched,
-                        isSaved = previewIsSaved,
-                        trailerEnabled = trailerPlaybackEnabled,
-                        trailerSoundEnabled = posterCardStyle.hoverPreviewTrailerSoundEnabled,
-                        trailerStartSeconds = posterCardStyle.hoverPreviewTrailerStartSeconds,
-                        trailerPlaybackSource = trailerPlaybackSource,
-                        modifier = Modifier
-                            .hoverable(previewInteractionSource)
-                            .onPointerEvent(PointerEventType.Scroll) {
-                                previewDismissedByScroll = true
-                                previewVisible = false
-                                popupMounted = false
-                            },
-                        onClick = onClick,
-                        onLongClick = onLongClick,
-                        onWatchedClick = onWatchedClick,
-                        onSaveClick = onSaveClick,
-                    )
-                }
+                HomePosterPreviewCard(
+                    item = item,
+                    isWatched = isWatched,
+                    isSaved = previewIsSaved,
+                    trailerEnabled = trailerPlaybackEnabled,
+                    trailerSoundEnabled = posterCardStyle.hoverPreviewTrailerSoundEnabled,
+                    trailerStartSeconds = posterCardStyle.hoverPreviewTrailerStartSeconds,
+                    trailerPlaybackSource = trailerPlaybackSource,
+                    modifier = Modifier
+                        .hoverable(previewInteractionSource)
+                        .onPointerEvent(PointerEventType.Scroll) {
+                            previewDismissedByScroll = true
+                            previewVisible = false
+                            popupMounted = false
+                        },
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                    onWatchedClick = onWatchedClick,
+                    onSaveClick = onSaveClick,
+                )
             }
         }
     }

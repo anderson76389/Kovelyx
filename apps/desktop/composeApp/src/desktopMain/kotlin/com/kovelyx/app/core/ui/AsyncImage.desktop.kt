@@ -49,6 +49,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val MinCustomDownscaleRatio = 1.08f
+// Images are decoded close to their drawn size, where bicubic filtering reads 16 pixels
+// instead of 4 without a visible gain. Medium also uses mipmaps when an image is reduced.
+private val DefaultFilterQuality = FilterQuality.Medium
 private const val MaxScaledBitmapPixels = 1_250_000L
 
 private val IsWindowsDesktop: Boolean =
@@ -118,7 +121,7 @@ internal actual fun KovelyxAsyncImage(
         androidx.compose.foundation.Image(
             bitmap = animatedFrame, contentDescription = contentDescription, modifier = modifier,
             alignment = alignment, contentScale = contentScale, alpha = alpha,
-            colorFilter = colorFilter, filterQuality = filterQuality ?: FilterQuality.High,
+            colorFilter = colorFilter, filterQuality = filterQuality ?: DefaultFilterQuality,
         )
         return
     }
@@ -187,7 +190,7 @@ internal actual fun KovelyxAsyncImage(
         contentScale = contentScale,
         alpha = alpha,
         colorFilter = colorFilter,
-        filterQuality = filterQuality ?: FilterQuality.High,
+        filterQuality = filterQuality ?: DefaultFilterQuality,
         clipToBounds = clipToBounds,
     )
 }
@@ -293,7 +296,7 @@ internal class ScaledBitmapPainter(
         }
     }
 
-    private fun DrawScope.drawSource(drawSize: IntSize, quality: FilterQuality = FilterQuality.High) {
+    private fun DrawScope.drawSource(drawSize: IntSize, quality: FilterQuality = DefaultFilterQuality) {
         drawImage(
             image = image,
             srcOffset = IntOffset.Zero,
@@ -355,6 +358,8 @@ internal class ScaledBitmapPainter(
             FilterMipmap(FilterMode.LINEAR, MipmapMode.LINEAR),
             false,
         )
+        // Compose copies a mutable bitmap, and the GPU uploads it again, each time it is recorded.
+        bitmap.setImmutable()
         return bitmap.asComposeImageBitmap()
     }
 }

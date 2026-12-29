@@ -63,7 +63,7 @@ internal fun DesktopNavigationBar(
         label = "desktop_nav_labels",
     )
     val surfaceColor by animateColorAsState(
-        targetValue = if (isFrosted) Color(0xFF1C1C1E).copy(alpha = 0.30f) else Color(0xFF0F0F11).copy(alpha = 0.20f),
+        targetValue = if (isFrosted) Color(0xFF1C1C1E).copy(alpha = if (FullWindowEffects.simplified) 0.86f else 0.30f) else Color(0xFF0F0F11).copy(alpha = 0.20f),
         animationSpec = tween(320, easing = FastOutSlowInEasing),
         label = "desktop_nav_surface",
     )
@@ -106,7 +106,7 @@ internal fun DesktopNavigationBar(
                 modifier = Modifier.matchParentSize()
                     .clip(RoundedCornerShape(50))
                     .then(
-                        if (isFrosted && hazeState != null) {
+                        if (isFrosted && hazeState != null && !FullWindowEffects.simplified) {
                             Modifier.hazeEffect(state = hazeState) { blurRadius = 14.dp }
                         } else {
                             Modifier
