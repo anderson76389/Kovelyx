@@ -8,7 +8,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Favorite
@@ -79,8 +78,6 @@ import nuvio.composeapp.generated.resources.settings_org_root_system
 import nuvio.composeapp.generated.resources.settings_org_sources_title
 import nuvio.composeapp.generated.resources.settings_org_integrations_title
 import nuvio.composeapp.generated.resources.settings_org_section_updates
-import nuvio.composeapp.generated.resources.updates_debug_test_title
-import nuvio.composeapp.generated.resources.updates_debug_test_description
 import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.settingsRootContent(
@@ -96,7 +93,6 @@ internal fun LazyListScope.settingsRootContent(
     onSupportersContributorsClick: () -> Unit,
     onLicensesAttributionsClick: () -> Unit,
     onCheckForUpdatesClick: (() -> Unit)? = null,
-    onTestUpdateBannerClick: (() -> Unit)? = null,
     onAccountClick: () -> Unit,
     onSwitchProfileClick: (() -> Unit)? = null,
     showNotificationsEntry: Boolean = true,
@@ -121,7 +117,7 @@ internal fun LazyListScope.settingsRootContent(
                             isTablet = isTablet,
                             onClick = onSwitchProfileClick,
                         )
-                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsGroupDivider(isTablet = isTablet, afterIcon = true)
                     }
                     SettingsNavigationRow(
                         title = stringResource(Res.string.compose_settings_page_account),
@@ -145,7 +141,7 @@ internal fun LazyListScope.settingsRootContent(
                         isTablet = isTablet,
                         onClick = onAppearanceClick,
                     )
-                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsGroupDivider(isTablet = isTablet, afterIcon = true)
                     SettingsNavigationRow(
                         title = stringResource(Res.string.settings_nav_layout_title),
                         description = stringResource(Res.string.settings_nav_layout_description),
@@ -168,7 +164,7 @@ internal fun LazyListScope.settingsRootContent(
                         isTablet = isTablet,
                         onClick = onContentDiscoveryClick,
                     )
-                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsGroupDivider(isTablet = isTablet, afterIcon = true)
                     SettingsNavigationRow(
                         title = stringResource(Res.string.compose_settings_page_playback),
                         description = stringResource(Res.string.settings_playback_subtitle),
@@ -191,7 +187,7 @@ internal fun LazyListScope.settingsRootContent(
                         isTablet = isTablet,
                         onClick = onIntegrationsClick,
                     )
-                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsGroupDivider(isTablet = isTablet, afterIcon = true)
                     SettingsNavigationRow(
                         title = stringResource(Res.string.compose_settings_page_tracking),
                         description = stringResource(Res.string.compose_settings_root_tracking_description),
@@ -215,7 +211,7 @@ internal fun LazyListScope.settingsRootContent(
                             isTablet = isTablet,
                             onClick = onNotificationsClick,
                         )
-                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsGroupDivider(isTablet = isTablet, afterIcon = true)
                     }
                     SettingsNavigationRow(
                         title = stringResource(Res.string.compose_settings_page_advanced),
@@ -225,23 +221,13 @@ internal fun LazyListScope.settingsRootContent(
                         onClick = onAdvancedClick,
                     )
                     if (onCheckForUpdatesClick != null) {
-                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsGroupDivider(isTablet = isTablet, afterIcon = true)
                         SettingsNavigationRow(
                             title = stringResource(Res.string.compose_settings_root_check_updates_title),
                             description = stringResource(Res.string.compose_settings_root_check_updates_description),
                             icon = Icons.Rounded.CloudDownload,
                             isTablet = isTablet,
                             onClick = onCheckForUpdatesClick,
-                        )
-                    }
-                    if (onTestUpdateBannerClick != null) {
-                        SettingsGroupDivider(isTablet = isTablet)
-                        SettingsNavigationRow(
-                            title = stringResource(Res.string.updates_debug_test_title),
-                            description = stringResource(Res.string.updates_debug_test_description),
-                            icon = Icons.Rounded.BugReport,
-                            isTablet = isTablet,
-                            onClick = onTestUpdateBannerClick,
                         )
                     }
                 }
@@ -261,7 +247,7 @@ internal fun LazyListScope.settingsRootContent(
                             isTablet = isTablet,
                             onClick = onSupportersContributorsClick,
                         )
-                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsGroupDivider(isTablet = isTablet, afterIcon = true)
                     }
                     SettingsNavigationRow(
                         title = stringResource(Res.string.compose_settings_page_licenses_attributions),

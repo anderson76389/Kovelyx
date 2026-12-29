@@ -165,7 +165,6 @@ import com.kovelyx.app.features.tracking.TrackingMembershipApplyResult
 import com.kovelyx.app.features.tracking.TrackingProviderId
 import com.kovelyx.app.features.tracking.toggleTrackingLibraryMembership
 import com.kovelyx.app.features.updater.AppUpdaterHost
-import com.kovelyx.app.features.updater.AppUpdaterPlatform
 import com.kovelyx.app.features.updater.rememberAppUpdaterController
 import com.kovelyx.app.features.watched.WatchedRepository
 import com.kovelyx.app.features.watching.application.WatchingActions
@@ -1468,13 +1467,6 @@ internal fun MainAppContent(
                                 } else {
                                     null
                                 },
-                                onTestUpdateBannerClick = if (
-                                    AppFeaturePolicy.inAppUpdaterEnabled && AppUpdaterPlatform.isDebugBuild
-                                ) {
-                                    appUpdaterController::showDebugTestUpdate
-                                } else {
-                                    null
-                                },
                                 onCollectionsSettingsClick = { navController.navigate(CollectionsRoute(collectionsTitle)) },
                                 onFolderClick = { collectionId, folderId ->
                                     val folderTitle = CollectionRepository.collections.value
@@ -1640,9 +1632,6 @@ internal fun MainAppContent(
                         onCheckForUpdates = if (AppFeaturePolicy.inAppUpdaterEnabled) {
                             { appUpdaterController.checkForUpdates(force = true, showNoUpdateFeedback = true) }
                         } else null,
-                        onTestUpdateBanner = if (
-                            AppFeaturePolicy.inAppUpdaterEnabled && AppUpdaterPlatform.isDebugBuild
-                        ) appUpdaterController::showDebugTestUpdate else null,
                     )
                 }
                 entry<DownloadsRoute> { route ->

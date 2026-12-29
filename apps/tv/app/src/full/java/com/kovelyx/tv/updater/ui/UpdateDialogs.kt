@@ -71,7 +71,7 @@ internal fun UpdateReleaseNotesDialog(
     KovelyxDialog(
         onDismiss = onDismiss,
         title = stringResource(R.string.update_release_notes),
-        subtitle = update.title,
+        subtitle = "Kovelyx ${update.tag.removePrefix("v")}",
         width = 680.dp,
         suppressFirstKeyUp = false
     ) {

@@ -43,7 +43,6 @@ internal fun SettingsRootDestination(
     useNativeNavigation: Boolean,
     collectionsTitle: String,
     onCheckForUpdates: (() -> Unit)?,
-    onTestUpdateBanner: (() -> Unit)?,
 ) {
     SettingsScreen(
         modifier = Modifier.fillMaxSize(),
@@ -55,7 +54,6 @@ internal fun SettingsRootDestination(
             navController.navigate(CollectionsRoute(collectionsTitle))
         },
         onCheckForUpdatesClick = onCheckForUpdates,
-        onTestUpdateBannerClick = onTestUpdateBanner,
     )
 }
 

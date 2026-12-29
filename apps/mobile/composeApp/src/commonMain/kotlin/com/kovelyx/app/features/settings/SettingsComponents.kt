@@ -103,11 +103,14 @@ internal fun SettingsGroup(
     }
 }
 
+/** Aligned with the row text: under the icon column only when [afterIcon] is set. */
 @Composable
-internal fun SettingsGroupDivider(isTablet: Boolean) {
+internal fun SettingsGroupDivider(isTablet: Boolean, afterIcon: Boolean = false) {
     val tokens = MaterialTheme.nuvio
+    val rowPadding = if (isTablet) 20.dp else 16.dp
+    val iconColumn = if (isTablet) 58.dp else 50.dp
     HorizontalDivider(
-        modifier = Modifier.padding(start = if (isTablet) KovelyxTokens.Space.s80 - KovelyxTokens.Space.s2 else KovelyxTokens.Space.s64 + KovelyxTokens.Space.s2),
+        modifier = Modifier.padding(start = if (afterIcon) rowPadding + iconColumn else rowPadding),
         thickness = tokens.borders.hairline,
         color = tokens.colors.borderSubtle,
     )

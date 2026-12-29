@@ -392,7 +392,7 @@
 
     <string name="about_title">Sobre</string>
     <string name="about_subtitle">Informações, atualizações e termos legais</string>
-    <string name="about_made_with_love">Feito com ❤️ por Tapframe e amigos</string>
+    <string name="about_made_with_love">Feito com ❤️ por Makoff e amigos</string>
     <string name="about_version">Versão %1$s</string>
     <string name="about_update_banner_title">Banner de atualização automática</string>
     <string name="about_update_banner_subtitle">Exibir um banner quando uma nova versão estiver disponível</string>
@@ -414,9 +414,9 @@
     <string name="about_licenses_attributions_subtitle">Fontes de dados, agradecimentos e licenças Android</string>
     <string name="licenses_attributions_title">Licenças e Atribuições</string>
     <string name="licenses_attributions_subtitle">Provedores de dados, créditos de serviços e licenças de reprodução Android usadas pelo Nuvio TV.</string>
-    <string name="licenses_attributions_section_app">LICENÇA DO APP</string>
+    <string name="licenses_attributions_section_app">Licença do app</string>
     <string name="licenses_attributions_section_data">DADOS e SERVIÇOS</string>
-    <string name="licenses_attributions_section_playback">LICENÇAS DE REPRODUÇÃO ANDROID</string>
+    <string name="licenses_attributions_section_playback">Licenças de reprodução Android</string>
     <string name="licenses_attributions_nuvio_title">Nuvio TV</string>
     <string name="licenses_attributions_nuvio_body">Código-fonte e os termos de licença estão disponíveis no repositório do projeto. Licenciado sob a GNU General Public License v3.0.</string>
     <string name="licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>

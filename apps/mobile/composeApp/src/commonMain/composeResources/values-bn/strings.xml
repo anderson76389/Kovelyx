@@ -337,7 +337,7 @@
     <string name="collections_pinned">পিন করা</string>
     <string name="collections_tab_all">সব</string>
     <string name="collections_your_collections">আপনার কালেকশনগুলি</string>
-    <string name="compose_about_made_with">Tapframe এবং বন্ধুদের দ্বারা ❤️ দিয়ে তৈরি</string>
+    <string name="compose_about_made_with">Makoff এবং বন্ধুদের দ্বারা ❤️ দিয়ে তৈরি</string>
     <string name="compose_about_version_format">সংস্করণ %1$s (%2$s)</string>
     <string name="compose_action_off">বন্ধ</string>
     <string name="compose_action_on">চালু</string>
@@ -1674,9 +1674,6 @@
     <string name="updates_download_empty_body">খালি ডাউনলোড বডি</string>
     <string name="updates_download_file_missing">ডাউনলোড করা আপডেট ফাইল অনুপস্থিত।</string>
     <string name="updates_downloading_progress">ডাউনলোড হচ্ছে %1$d%</string>
-    <string name="updates_debug_test_complete">ব্যানার পরীক্ষা সম্পূর্ণ</string>
-    <string name="updates_debug_test_description">ব্যানার এবং সিমুলেটেড ডাউনলোড অগ্রগতির পূর্বরূপ দেখুন।</string>
-    <string name="updates_debug_test_title">পরীক্ষা আপডেট ব্যানার</string>
     <string name="updates_install_failed">ইনস্টলেশন শুরু করা যায়নি</string>
     <string name="updates_latest_version">আপনি সর্বশেষ সংস্করণ ব্যবহার করছেন।</string>
     <string name="updates_message_allow_installs">Nuvio-এর জন্য অ্যাপ ইনস্টল চালু করুন, তারপরে ফিরে আসুন এবং চালিয়ে যান।</string>

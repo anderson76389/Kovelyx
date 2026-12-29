@@ -336,7 +336,7 @@
     <string name="collections_pinned">Pin شدہ</string>
     <string name="collections_tab_all">تمام</string>
     <string name="collections_your_collections">آپ کے کلیکشنز</string>
-    <string name="compose_about_made_with">Tapframe اور دوستوں نے ❤️ کے ساتھ بنایا</string>
+    <string name="compose_about_made_with">Makoff اور دوستوں نے ❤️ کے ساتھ بنایا</string>
     <string name="compose_about_version_format">ورژن %1$s (%2$s)</string>
     <string name="compose_action_off">بند</string>
     <string name="compose_action_on">چالو</string>
@@ -1672,9 +1672,6 @@
     <string name="updates_download_empty_body">ڈاؤن لوڈ کی Response body خالی ہے</string>
     <string name="updates_download_file_missing">ڈاؤن لوڈ کی گئی اپ ڈیٹ فائل موجود نہیں ہے۔</string>
     <string name="updates_downloading_progress">ڈاؤن لوڈ ہو رہا ہے: %1$d%</string>
-    <string name="updates_debug_test_complete">بینر کا ٹیسٹ مکمل ہو گیا</string>
-    <string name="updates_debug_test_description">بینر اور ڈاؤن لوڈ کی فرضی پیش رفت کا پیش منظر دیکھیں۔</string>
-    <string name="updates_debug_test_title">اپ ڈیٹ بینر ٹیسٹ کریں</string>
     <string name="updates_install_failed">انسٹالیشن شروع نہیں ہو سکی</string>
     <string name="updates_latest_version">آپ تازہ ترین ورژن استعمال کر رہے ہیں۔</string>
     <string name="updates_message_allow_installs">Nuvio کو ایپس انسٹال کرنے کی اجازت دیں، پھر واپس آ کر جاری رکھیں۔</string>

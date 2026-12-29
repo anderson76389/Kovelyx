@@ -1186,7 +1186,7 @@ internal fun LazyListScope.settingsSearchRootContent(
                 SettingsGroup(isTablet = isTablet) {
                     results.forEachIndexed { index, entry ->
                         if (index > 0) {
-                            SettingsGroupDivider(isTablet = isTablet)
+                            SettingsGroupDivider(isTablet = isTablet, afterIcon = true)
                         }
                         SettingsNavigationRow(
                             title = entry.title,

@@ -336,7 +336,7 @@
 
     <string name="about_title">Относно</string>
     <string name="about_subtitle">Информация за приложението, актуализации и правни връзки</string>
-    <string name="about_made_with_love">Направено с ❤️ от Tapframe и приятели</string>
+    <string name="about_made_with_love">Направено с ❤️ от Makoff и приятели</string>
     <string name="about_version">Версия %1$s</string>
     <string name="about_check_updates">Провери за актуализации</string>
     <string name="about_check_updates_subtitle">Изтегли най-новата версия</string>
@@ -348,9 +348,9 @@
     <string name="about_licenses_attributions_subtitle">Източници на данни, благодарности и Android лицензи</string>
     <string name="licenses_attributions_title">Лицензи и атрибути</string>
     <string name="licenses_attributions_subtitle">Доставчици на данни, кредити за услуги и Android лицензи за възпроизвеждане, използвани от Nuvio TV.</string>
-    <string name="licenses_attributions_section_app">ЛИЦЕНЗ НА ПРИЛОЖЕНИЕТО</string>
-    <string name="licenses_attributions_section_data">ДАННИ И УСЛУГИ</string>
-    <string name="licenses_attributions_section_playback">ANDROID ЛИЦЕНЗИ ЗА ВЪЗПРОИЗВЕЖДАНЕ</string>
+    <string name="licenses_attributions_section_app">Лиценз на приложението</string>
+    <string name="licenses_attributions_section_data">Данни и услуги</string>
+    <string name="licenses_attributions_section_playback">Android лицензи за възпроизвеждане</string>
     <string name="licenses_attributions_nuvio_title">Nuvio TV</string>
     <string name="licenses_attributions_nuvio_body">Изходният код и условията на лиценза са достъпни в хранилището на проекта. Лицензиран под GNU General Public License v3.0.</string>
     <string name="licenses_attributions_tmdb_title">The Movie Database (TMDB)</string>

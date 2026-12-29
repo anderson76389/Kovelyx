@@ -12,7 +12,6 @@ import kotlinx.coroutines.CoroutineStart
 import kotlin.time.TimeSource
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,7 +42,6 @@ data class AppUpdaterUiState(
     val showDialog: Boolean = false,
     val showUnknownSourcesDialog: Boolean = false,
     val errorMessage: String? = null,
-    val isDebugTest: Boolean = false,
 )
 
 class AppUpdaterController internal constructor(
@@ -64,17 +62,13 @@ class AppUpdaterController internal constructor(
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             preferences.channel.collect { channel ->
                 if (channel != _uiState.value.updateChannel) {
-                    val wasSimulatedPreview = _uiState.value.isDebugTest
                     updateCheckJob?.cancel()
                     downloadJob?.cancel()
                     _uiState.value.downloadedApkPath?.let(AppUpdaterPlatform::deleteDownloadedApk)
                     _uiState.value = AppUpdaterUiState(updateChannel = channel)
                     // Les APK de préversion sont identifiés comme Debug,
                     // mais doivent eux aussi rechercher leurs vraies Releases.
-                    // Conserver le mode simulation isolé des requêtes réelles.
-                    if (!wasSimulatedPreview) {
-                        checkForUpdates(force = true, showNoUpdateFeedback = false)
-                    }
+                    checkForUpdates(force = true, showNoUpdateFeedback = false)
                 }
             }
         }
@@ -118,7 +112,6 @@ class AppUpdaterController internal constructor(
                     isChecking = true,
                     errorMessage = null,
                     showUnknownSourcesDialog = false,
-                    isDebugTest = false,
                 )
             }
 
@@ -207,10 +200,6 @@ class AppUpdaterController internal constructor(
     fun downloadUpdate() {
         if (_uiState.value.isDownloading) return
         val update = _uiState.value.update ?: return
-        if (_uiState.value.isDebugTest) {
-            runDebugDownloadTest()
-            return
-        }
 
         val previousDownload = downloadJob
         previousDownload?.cancel()
@@ -293,60 +282,6 @@ class AppUpdaterController internal constructor(
             installDownloadedUpdate()
         } else {
             AppUpdaterPlatform.openUnknownSourcesSettings()
-        }
-    }
-
-    fun showDebugTestUpdate() {
-        if (!AppUpdaterPlatform.isDebugBuild || !AppUpdaterPlatform.isSupported) return
-
-        updateCheckJob?.cancel()
-        downloadJob?.cancel()
-        _uiState.value = AppUpdaterUiState(
-            updateChannel = preferences.channel.value,
-            update = AppUpdate(
-                tag = "9.9.9",
-                title = "Kovelyx 9.9.9 — aperçu de mise à jour",
-                notes = """
-                    Aperçu local du système de mise à jour Kovelyx.
-
-                    - La bannière déplace le contenu de l'application vers le bas.
-                    - La progression du téléchargement apparaît dans la bannière.
-                    - Les notes de version sont accessibles depuis le bouton d'information.
-                    - Il s'agit d'un test simulé, sans téléchargement ni installation réelle.
-                """.trimIndent(),
-                releaseUrl = null,
-                assetName = "Kovelyx-debug-preview.apk",
-                assetUrl = "debug://update-preview",
-                assetSizeBytes = 185L * 1024L * 1024L,
-            ),
-            isUpdateAvailable = true,
-            showDialog = true,
-            isDebugTest = true,
-        )
-    }
-
-    private fun runDebugDownloadTest() {
-        downloadJob = scope.launch {
-            _uiState.update { state ->
-                state.copy(
-                    isDownloading = true,
-                    downloadProgress = 0f,
-                    errorMessage = null,
-                )
-            }
-
-            for (step in 1..100) {
-                delay(35)
-                _uiState.update { state -> state.copy(downloadProgress = step / 100f) }
-            }
-
-            _uiState.update { state ->
-                state.copy(
-                    isDownloading = false,
-                    isUpdateAvailable = false,
-                    downloadProgress = 1f,
-                )
-            }
         }
     }
 }

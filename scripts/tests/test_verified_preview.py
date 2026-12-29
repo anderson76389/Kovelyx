@@ -14,6 +14,23 @@ SPEC.loader.exec_module(PREVIEW)
 
 
 class VerifiedPreviewTests(unittest.TestCase):
+    def test_release_notes_only_list_the_news_of_the_version(self):
+        notes = PREVIEW.release_notes([
+            ("Titre technique (#240)\n\nNouveautés :\n- Paramètres mieux rangés\n- Notes de version\n  plus courtes\n\n- autre liste\n",
+             ["apps/mobile/a.kt"]),
+            ("Animer le logo (#233)\n\n- détail interne\n", ["apps/tv/b.kt", "docs/x.md"]),
+            ("Présenter Kovelyx dans le README (#229)", ["README.md", "docs/index.html"]),
+        ])
+        self.assertEqual("- Paramètres mieux rangés\n- Notes de version plus courtes\n- Animer le logo\n", notes)
+        self.assertEqual(PREVIEW.FALLBACK_NOTES, PREVIEW.release_notes([("CI", [".github/workflows/a.yml"])]))
+
+    def test_release_notes_start_from_the_last_published_version(self):
+        releases = [{"tag_name": "v1.1.1390", "draft": True}, {"tag_name": "v1.1.1389"},
+                    {"tag_name": "v1.1.1388"}, {"tag_name": "native-vault"}, {"tag_name": "v1.1.999"}]
+        with patch.object(PREVIEW, "is_ancestor", side_effect=lambda tag, sha: tag != "v1.1.1389"):
+            self.assertEqual("v1.1.1388", PREVIEW.previous_published_tag(releases, "a" * 40, "v1.1.1391"))
+            self.assertIsNone(PREVIEW.previous_published_tag([], "a" * 40, "v1.1.1391"))
+
     def test_catalogue_access_release_requires_private_live_server(self):
         ready = {
             "service": "Kovelyx Cloud", "provider": "Cloudflare D1",

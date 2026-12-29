@@ -322,7 +322,7 @@
     <string name="collections_pinned">مثبّتة</string>
     <string name="collections_tab_all">الكل</string>
     <string name="collections_your_collections">مجموعاتك</string>
-    <string name="compose_about_made_with">صنع بكل ❤️ بواسطة Tapframe والأصدقاء</string>
+    <string name="compose_about_made_with">صنع بكل ❤️ بواسطة Makoff والأصدقاء</string>
     <string name="compose_about_version_format">الإصدار %1$s (%2$s)</string>
     <string name="compose_action_off">معطل</string>
     <string name="compose_action_on">مفعل</string>
@@ -1511,9 +1511,6 @@
     <string name="updates_download_empty_body">محتوى التنزيل فارغ</string>
     <string name="updates_download_file_missing">ملف التحديث الذي تم تنزيله مفقود.</string>
     <string name="updates_downloading_progress">جارٍ التنزيل %1$d%</string>
-    <string name="updates_debug_test_complete">اكتمل اختبار الشريط</string>
-    <string name="updates_debug_test_description">معاينة شريط التحديث ومحاكاة تقدم التنزيل.</string>
-    <string name="updates_debug_test_title">اختبار شريط التحديث</string>
     <string name="updates_install_failed">تعذر بدء التثبيت</string>
     <string name="updates_latest_version">أنت تستخدم أحدث إصدار.</string>
     <string name="updates_message_allow_installs">اسمح لـ Nuvio بتثبيت التطبيقات، ثم ارجع وتابع.</string>

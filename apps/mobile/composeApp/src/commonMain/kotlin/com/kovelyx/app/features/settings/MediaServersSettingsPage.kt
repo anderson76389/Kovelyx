@@ -64,7 +64,7 @@ internal fun LazyListScope.mediaServersSettingsContent(
                     )
                 }
                 uiState.connections.forEachIndexed { index, connection ->
-                    if (index > 0) SettingsGroupDivider(isTablet = isTablet)
+                    if (index > 0) SettingsGroupDivider(isTablet = isTablet, afterIcon = true)
                     SettingsNavigationRow(
                         title = connection.name,
                         description = connection.statusText(uiState.failures[connection.id]),
@@ -83,7 +83,7 @@ internal fun LazyListScope.mediaServersSettingsContent(
         ) {
             SettingsGroup(isTablet = isTablet) {
                 ServerProviders.registered.forEachIndexed { index, provider ->
-                    if (index > 0) SettingsGroupDivider(isTablet = isTablet)
+                    if (index > 0) SettingsGroupDivider(isTablet = isTablet, afterIcon = true)
                     SettingsNavigationRow(
                         title = provider.displayName,
                         description = stringResource(Res.string.servers_add_description, provider.displayName),
