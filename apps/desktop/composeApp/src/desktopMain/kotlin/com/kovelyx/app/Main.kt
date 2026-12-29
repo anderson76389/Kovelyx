@@ -22,6 +22,7 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import androidx.compose.ui.unit.dp
+import com.kovelyx.app.core.ui.DesktopHomeWarmup
 import com.kovelyx.app.core.ui.DesktopPerformance
 import com.kovelyx.app.core.ui.FullWindowEffects
 import com.kovelyx.app.core.ui.ProvideDesktopPrefetch
@@ -265,6 +266,10 @@ fun main(args: Array<String>) {
             }
             LaunchedEffect(window) {
                 com.kovelyx.app.features.updater.AppUpdaterPlatform.onWindowReady()
+            }
+            LaunchedEffect(window) {
+                delay(300L) // let the first screen appear before using the disk
+                DesktopHomeWarmup.start()
             }
             LaunchedEffect(window) {
                 applyNativeDesktopWindowChrome(window)
