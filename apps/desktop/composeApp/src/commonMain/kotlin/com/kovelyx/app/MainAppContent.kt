@@ -199,6 +199,7 @@ import com.kovelyx.app.core.ui.AppPresenceState
 import com.kovelyx.app.core.ui.PresenceSnapshot
 import androidx.compose.ui.ExperimentalComposeUiApi
 import com.kovelyx.app.features.player.dispatchNavigationBack
+import com.kovelyx.maintenance.ui.WordmarkIntro
 
 @OptIn(ExperimentalSharedTransitionApi::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -1498,6 +1499,7 @@ internal fun MainAppContent(
                         },
                         onTabSelected = ::handleRootTabClick,
                         onProfileSelected = { profile ->
+                            WordmarkIntro.replay()
                             profileSwitchLoading = true
                             NativeTabBridge.publishTabBarVisible(false)
                             activateTab(AppScreenTab.Home)

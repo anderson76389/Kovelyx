@@ -68,8 +68,8 @@ import com.kovelyx.app.isDesktop
 import com.kovelyx.app.core.ui.KovelyxAsyncImage as AsyncImage
 import com.kovelyx.app.core.ui.KovelyxBackButton
 import com.kovelyx.app.core.ui.KovelyxToastHost
+import com.kovelyx.app.core.ui.nuvioSafeBottomPadding
 import com.kovelyx.app.features.membership.CosmeticEntitlement
-import com.kovelyx.app.features.settings.MemberBrandWordmark
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
@@ -205,18 +205,6 @@ fun ProfileSelectionScreen(
             ) {
                 Spacer(modifier = Modifier.height(if (isDesktop || isTabletLayout) 0.dp else 60.dp))
 
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    MemberBrandWordmark(
-                        height = if (isDesktop) 48.dp else if (isTabletLayout) 56.dp else 42.dp,
-                        modifier = Modifier.graphicsLayer {
-                            alpha = titleAlpha.value
-                            translationY = titleOffset.value
-                        },
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(if (isTabletLayout) 22.dp else 18.dp))
-
                 Text(
                     text = stringResource(Res.string.profile_who_is_watching),
                     style = MaterialTheme.typography.headlineLarge.copy(
@@ -349,7 +337,7 @@ fun ProfileSelectionScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(if (isTabletLayout) 0.dp else 32.dp))
+                Spacer(modifier = Modifier.height(if (isTabletLayout) 0.dp else nuvioSafeBottomPadding(32.dp)))
             }
         }
 

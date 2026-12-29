@@ -63,8 +63,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.kovelyx.app.core.ui.KovelyxBackButton
 import com.kovelyx.app.core.ui.KovelyxToastHost
+import com.kovelyx.app.core.ui.nuvioSafeBottomPadding
 import com.kovelyx.app.features.membership.CosmeticEntitlement
-import com.kovelyx.app.features.settings.MemberBrandWordmark
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.*
@@ -181,16 +181,6 @@ fun ProfileSelectionScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Spacer(modifier = Modifier.height(if (isTabletLayout) 0.dp else 60.dp))
-
-                MemberBrandWordmark(
-                    height = if (isTabletLayout) 56.dp else 42.dp,
-                    modifier = Modifier.graphicsLayer {
-                        alpha = titleAlpha.value
-                        translationY = titleOffset.value
-                    },
-                )
-
-                Spacer(modifier = Modifier.height(if (isTabletLayout) 22.dp else 18.dp))
 
                 Text(
                     text = stringResource(Res.string.profile_who_is_watching),
@@ -321,7 +311,7 @@ fun ProfileSelectionScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(if (isTabletLayout) 0.dp else 32.dp))
+                Spacer(modifier = Modifier.height(if (isTabletLayout) 0.dp else nuvioSafeBottomPadding(32.dp)))
             }
         }
 
