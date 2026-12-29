@@ -4,13 +4,13 @@
 set -euo pipefail
 source_root="$1"
 mode="$2"
-: "${GRADLE_USER_HOME:?}" "${VAULT_JVM:?}"
+: "${GRADLE_USER_HOME:?}" "${VAULT_JVM:?}" "${VAULT_JDKS:?}"
 # Les mêmes dépôts Gradle doivent être déclarés avant et après la restauration.
 test "${GITHUB_ACTIONS:-}" = true
 
 common=(-I "$source_root/scripts/tests/offline-maven-mirror.init.gradle"
   --no-daemon --max-workers=2 --no-build-cache --no-configuration-cache
-  -Pkotlin.compiler.execution.strategy=in-process "-Dorg.gradle.jvmargs=$VAULT_JVM")
+  -Pkotlin.compiler.execution.strategy=in-process "-Dorg.gradle.jvmargs=$VAULT_JVM" "$VAULT_JDKS")
 if [ "$mode" = offline ]; then
   test -z "$(ip route show default)"
   common+=(--offline --rerun-tasks)

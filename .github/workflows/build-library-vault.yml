@@ -26,6 +26,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
   VAULT_JVM: '-Xmx5g -XX:MaxMetaspaceSize=1g'
+  # Java 17 et 21 installés par setup-java, à indiquer explicitement à Gradle.
+  VAULT_JDKS: '-Porg.gradle.java.installations.fromEnv=JAVA_HOME_17_X64,JAVA_HOME_21_X64'
 jobs:
   linux:
     name: Android mobile, Android TV et Linux
@@ -47,7 +49,10 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          # La dernière version listée devient celle par défaut.
+          java-version: |
+            17
+            21
       - name: Libérer de la place
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL
@@ -127,7 +132,10 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          # La dernière version listée devient celle par défaut.
+          java-version: |
+            17
+            21
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -146,6 +154,7 @@ jobs:
           $files = [ordered]@{
             'webview2.nupkg' = 'https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.2739.15'
             'wix311-binaries.zip' = 'https://github.com/wixtoolset/wix3/releases/download/wix3112rtm/wix311-binaries.zip'
+            'jdk17-windows-x64.zip' = 'https://api.adoptium.net/v3/binary/latest/17/ga/windows/x64/jdk/hotspot/normal/eclipse'
             'jdk21-windows-x64.zip' = 'https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jdk/hotspot/normal/eclipse'
           }
           foreach ($name in $files.Keys) { Invoke-WebRequest -Uri $files[$name] -OutFile (Join-Path $tools $name) }
@@ -159,7 +168,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $env:GRADLE_USER_HOME = Join-Path $env:RUNNER_TEMP 'gradle-home'
-          & apps/desktop/gradlew.bat -p vendor/engine/platform/jvm jar --no-daemon
+          & apps/desktop/gradlew.bat -p vendor/engine/platform/jvm jar --no-daemon $env:VAULT_JDKS
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $vs = & 'C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe' -latest -products '*' -property installationPath
           $vsdev = Join-Path $vs 'Common7/Tools/VsDevCmd.bat'
@@ -168,7 +177,7 @@ jobs:
             '@echo off',
             "call `"$vsdev`" -arch=x64 -host_arch=x64",
             'if errorlevel 1 exit /b 1',
-            "call .\gradlew.bat %* --no-daemon --max-workers=2 --stacktrace `"-Pnuvio.webview2.dir=$env:WEBVIEW_DIR`" `"-Dorg.gradle.jvmargs=$env:VAULT_JVM`"",
+            "call .\gradlew.bat %* --no-daemon --max-workers=2 --stacktrace `"$env:VAULT_JDKS`" `"-Pnuvio.webview2.dir=$env:WEBVIEW_DIR`" `"-Dorg.gradle.jvmargs=$env:VAULT_JVM`"",
             'exit /b %errorlevel%'
           ) | Set-Content -Path $batch -Encoding ASCII
           "VAULT_BATCH=$batch" >> $env:GITHUB_ENV
