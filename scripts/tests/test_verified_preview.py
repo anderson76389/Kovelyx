@@ -151,6 +151,15 @@ class VerifiedPreviewTests(unittest.TestCase):
             self.assertIn("POST", command.call_args.args)
             self.assertIn("sha=" + sha, command.call_args.args)
 
+    def test_a_tag_not_visible_yet_after_creation_is_read_again(self):
+        sha = "a" * 40
+        not_found = PREVIEW.subprocess.CalledProcessError(1, "gh")
+        found = {"object": {"type": "commit", "sha": sha}}
+        with patch.object(PREVIEW.subprocess, "run", return_value=SimpleNamespace(returncode=1)), \
+             patch.object(PREVIEW, "gh"), patch.object(PREVIEW.time, "sleep"), \
+             patch.object(PREVIEW, "api", side_effect=[not_found, not_found, found]):
+            PREVIEW.ensure_tag("v1.1.1392", sha)
+
     def test_an_existing_tag_cannot_be_repointed_to_different_code(self):
         with patch.object(PREVIEW.subprocess, "run", return_value=SimpleNamespace(returncode=0)), \
              patch.object(PREVIEW, "gh") as command, \
