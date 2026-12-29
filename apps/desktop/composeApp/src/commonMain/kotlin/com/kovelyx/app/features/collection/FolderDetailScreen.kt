@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.kovelyx.app.core.ui.BlurredBackdrop
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -124,16 +125,16 @@ fun FolderDetailScreen(
             .background(MaterialTheme.colorScheme.background),
     ) {
         if (coverImageUrl != null) {
-            AsyncImage(
+            BlurredBackdrop(
                 model = coverImageUrl,
                 contentDescription = null,
+                blurRadius = 28.dp,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
                         scaleX = 1.06f
                         scaleY = 1.06f
-                    }
-                    .blur(28.dp),
+                    },
                 contentScale = ContentScale.Crop,
                 alpha = 0.72f,
             )

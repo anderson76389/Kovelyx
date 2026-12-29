@@ -22,6 +22,9 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import androidx.compose.ui.unit.dp
+import com.kovelyx.app.core.ui.DesktopPerformance
+import com.kovelyx.app.core.ui.FullWindowEffects
+import com.kovelyx.app.core.ui.ProvideDesktopPrefetch
 import com.kovelyx.app.core.build.KovelyxIntegrationCredentials
 import com.kovelyx.app.core.storage.DesktopStorage
 import com.kovelyx.app.core.deeplink.handleAppUrl
@@ -254,6 +257,13 @@ fun main(args: Array<String>) {
             }
 
             LaunchedEffect(window) {
+                // A PC without a usable graphics driver draws everything on the processor.
+                delay(1_000L)
+                if (DesktopPerformance.lowPower || window.renderApi.name.startsWith("SOFTWARE")) {
+                    FullWindowEffects.simplified = true
+                }
+            }
+            LaunchedEffect(window) {
                 com.kovelyx.app.features.updater.AppUpdaterPlatform.onWindowReady()
             }
             LaunchedEffect(window) {
@@ -332,10 +342,12 @@ fun main(args: Array<String>) {
             if (smokePlayerUrl == null) {
                 ProvideDesktopWindowInsets(isFullscreen = windowState.placement == WindowPlacement.Fullscreen) {
                     var appReady by remember { mutableStateOf(false) }
-                    App(
-                        onAppReady = { ready -> appReady = ready },
-                        desktopOverlay = { DesktopCollectionImportPrompt(isAppReady = appReady) },
-                    )
+                    ProvideDesktopPrefetch {
+                        App(
+                            onAppReady = { ready -> appReady = ready },
+                            desktopOverlay = { DesktopCollectionImportPrompt(isAppReady = appReady) },
+                        )
+                    }
                 }
             } else {
                 // Explicit CI smoke mode only: report actual surface progress from

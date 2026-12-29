@@ -50,6 +50,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.kovelyx.app.core.ui.BlurredBackdrop
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -487,12 +488,11 @@ private fun MobileStreamsLayout(
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         if (backgroundMode == StreamBackgroundMode.Cinematic && heroArtwork != null) {
-            AsyncImage(
+            BlurredBackdrop(
                 model = heroArtwork,
                 contentDescription = null,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .blur(22.dp),
+                blurRadius = 22.dp,
+                modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
             )
             Box(

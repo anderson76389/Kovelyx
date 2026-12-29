@@ -43,6 +43,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.FilterQuality
+import com.kovelyx.app.core.ui.FullWindowEffects
+import com.kovelyx.app.core.ui.bakedScrim
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -200,7 +207,8 @@ fun HomeHeroSection(
                 userScrollEnabled = false,
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = 0.01f },
+                    // Only its scroll position is used; the slides are drawn below.
+                    .drawWithContent {},
             ) {
                 Box(modifier = Modifier.fillMaxSize())
             }
@@ -256,10 +264,12 @@ private fun HeroBackgroundLayers(
         pagerState = pagerState,
         itemCount = items.size,
         includePagerNeighbors = includePagerNeighbors,
+        // Load and decode the next backdrop while nothing moves, not during the transition.
+        preloadNext = desktopFrame,
     )
 
     val backgroundMotionStrength = if (desktopFrame) layout.backgroundMotionStrength else 1f
-    layerPages.forEach { page ->
+    layerPages.forEach { page -> key(page) {
         val item = items[page % items.size]
         val imageUrl = item.banner ?: item.poster
         val backgroundModifier = if (desktopFrame) {
@@ -279,7 +289,9 @@ private fun HeroBackgroundLayers(
                 .graphicsLayer {
                     val pageOffset = heroPageOffset(pagerState, page)
                     val scrollOffsetPx = heroScrollOffsetPx(listState, heroHeightPx)
-                    val scrollScale = if (desktopFrame) {
+                    val scrollScale = if (desktopFrame && FullWindowEffects.simplified) {
+                        1f
+                    } else if (desktopFrame) {
                         1f + (heroBackgroundScrollScale(scrollOffsetPx) - 1f) * backgroundMotionStrength
                     } else {
                         heroBackgroundScrollScale(scrollOffsetPx)
@@ -292,9 +304,22 @@ private fun HeroBackgroundLayers(
                     } else {
                         heroBackgroundScrollTranslationY(scrollOffsetPx)
                     }
+                    if (desktopFrame) {
+                        // On whole pixels an unscaled backdrop is copied instead of filtered.
+                        translationX = translationX.roundToInt().toFloat()
+                        translationY = translationY.roundToInt().toFloat()
+                    }
                     val baseScale = if (desktopFrame) 1f else HERO_BACKGROUND_SCALE
                     scaleX = baseScale * scrollScale
                     scaleY = baseScale * scrollScale
+                    // One image, nothing overlaps: fading its own pixels avoids a full-size
+                    // offscreen buffer for each slide.
+                    if (desktopFrame) compositingStrategy = CompositingStrategy.ModulateAlpha
+                }
+                .drawWithContent {
+                    // Desktop applies ModulateAlpha while recording, so record again on each step.
+                    if (desktopFrame) heroPageOffset(pagerState, page)
+                    drawContent()
                 },
             alignment = when {
                 desktopFrame -> BiasAlignment(
@@ -305,9 +330,13 @@ private fun HeroBackgroundLayers(
                 else -> Alignment.Center
             },
             contentScale = ContentScale.Crop,
+            // The hero already clips; a clip here would be a nested layer that ignores the fade.
+            clipToBounds = !desktopFrame,
+            // Decoded at its drawn size: bilinear is enough and much cheaper over a full window.
+            filterQuality = if (desktopFrame) FilterQuality.Low else null,
             desktopImageScaling = KovelyxDesktopImageScaling.Disabled,
         )
-    }
+    } }
 }
 
 @Composable
@@ -325,7 +354,7 @@ private fun HeroContentLayers(
         includePagerNeighbors = includePagerNeighbors,
     )
 
-    layerPages.forEach { page ->
+    layerPages.forEach { page -> key(page) {
         Box(
             modifier = Modifier.graphicsLayer {
                 val pageOffset = heroPageOffset(pagerState, page)
@@ -340,7 +369,7 @@ private fun HeroContentLayers(
                 onItemClick = onItemClick,
             )
         }
-    }
+    } }
 }
 
 @Composable
@@ -348,32 +377,47 @@ private fun rememberHeroLayerPages(
     pagerState: PagerState,
     itemCount: Int,
     includePagerNeighbors: Boolean,
+    preloadNext: Boolean = false,
 ): List<Int> {
     if (itemCount <= 0) return emptyList()
 
     val currentPage = pagerState.currentPage
-    val includeNeighbors = includePagerNeighbors || pagerState.isScrollInProgress
-    return remember(currentPage, includeNeighbors, itemCount) {
+    // Only the two slides of an automatic transition are visible. Building a third one halfway
+    // through, when currentPage changes, would drop a frame.
+    val animatedPages = if (pagerState.isScrollInProgress && !includePagerNeighbors) {
+        pagerState.settledPage to pagerState.targetPage
+    } else {
+        null
+    }
+    return remember(currentPage, animatedPages, includePagerNeighbors, preloadNext, itemCount) {
         heroLayerPages(
             currentPage = currentPage,
             pageCount = pagerState.pageCount,
-            includeNeighbors = includeNeighbors,
+            includeNeighbors = includePagerNeighbors,
+            animatedPages = animatedPages,
+            preloadNext = preloadNext,
         )
     }
 }
 
-private fun heroLayerPages(
+/** Pages to compose, bottom to top; [currentPage] is always last. */
+internal fun heroLayerPages(
     currentPage: Int,
     pageCount: Int,
     includeNeighbors: Boolean,
+    animatedPages: Pair<Int, Int>? = null,
+    preloadNext: Boolean = false,
 ): List<Int> {
-    if (!includeNeighbors || pageCount == 1) return listOf(currentPage)
-
-    val neighbors = listOf(currentPage - 1, currentPage + 1)
+    val others = when {
+        includeNeighbors -> listOf(currentPage - 1, currentPage + 1)
+        animatedPages != null -> listOf(animatedPages.first, animatedPages.second)
+        preloadNext -> listOf(currentPage + 1)
+        else -> emptyList()
+    }
+    return others
         .map { page -> page.coerceIn(0, pageCount - 1) }
         .filter { page -> page != currentPage }
-        .distinct()
-    return neighbors + currentPage
+        .distinct() + currentPage
 }
 
 @Composable
@@ -391,7 +435,7 @@ private fun HeroDesktopContentLayers(
         includePagerNeighbors = includePagerNeighbors,
     )
 
-    layerPages.forEach { page ->
+    layerPages.forEach { page -> key(page) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -408,7 +452,7 @@ private fun HeroDesktopContentLayers(
                 onItemClick = onItemClick,
             )
         }
-    }
+    } }
 }
 
 @Composable
@@ -562,50 +606,52 @@ private fun DesktopHomeHeroFrame(
 
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(layout.topFadeHeight)
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            backgroundColor.copy(alpha = opacity.overlayHeavy),
-                            Color.Transparent,
-                        ),
-                    ),
-                ),
-        )
-
-        Box(
-            modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.horizontalGradient(
-                        colorStops = arrayOf(
-                            0.00f to backgroundColor.copy(alpha = 0.96f),
-                            0.08f to backgroundColor.copy(alpha = 0.90f),
-                            0.16f to backgroundColor.copy(alpha = 0.76f),
-                            0.26f to backgroundColor.copy(alpha = 0.54f),
-                            0.36f to backgroundColor.copy(alpha = 0.30f),
-                            0.46f to backgroundColor.copy(alpha = 0.12f),
-                            0.54f to Color.Transparent,
+                .bakedScrim(
+                    IntSize(heroWidthPx.roundToInt(), heroHeightPx.roundToInt()),
+                    backgroundColor,
+                    layout.topFadeHeight,
+                    layout.bottomFadeHeight,
+                ) {
+                    val topFade = layout.topFadeHeight.toPx()
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                backgroundColor.copy(alpha = opacity.overlayHeavy),
+                                Color.Transparent,
+                            ),
+                            endY = topFade,
                         ),
-                    ),
-                ),
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(layout.bottomFadeHeight)
-                .align(Alignment.BottomCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            backgroundColor.copy(alpha = 0f),
-                            backgroundColor,
+                        size = size.copy(height = topFade),
+                    )
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            colorStops = arrayOf(
+                                0.00f to backgroundColor.copy(alpha = 0.96f),
+                                0.08f to backgroundColor.copy(alpha = 0.90f),
+                                0.16f to backgroundColor.copy(alpha = 0.76f),
+                                0.26f to backgroundColor.copy(alpha = 0.54f),
+                                0.36f to backgroundColor.copy(alpha = 0.30f),
+                                0.46f to backgroundColor.copy(alpha = 0.12f),
+                                0.54f to Color.Transparent,
+                            ),
                         ),
-                    ),
-                ),
+                    )
+                    val bottomFade = layout.bottomFadeHeight.toPx()
+                    val bottomFadeTop = size.height - bottomFade
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                backgroundColor.copy(alpha = 0f),
+                                backgroundColor,
+                            ),
+                            startY = bottomFadeTop,
+                            endY = size.height,
+                        ),
+                        topLeft = Offset(0f, bottomFadeTop),
+                        size = size.copy(height = bottomFade),
+                    )
+                },
         )
 
         Box(

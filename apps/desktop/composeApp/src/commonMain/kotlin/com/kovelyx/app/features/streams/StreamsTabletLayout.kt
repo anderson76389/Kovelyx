@@ -32,6 +32,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import kotlin.math.roundToInt
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntSize
+import com.kovelyx.app.core.ui.KovelyxDesktopImageScaling
+import com.kovelyx.app.core.ui.bakedScrim
+import com.kovelyx.app.core.ui.BlurredBackdrop
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -113,7 +125,6 @@ internal fun TabletStreamsLayout(
         return
     }
 
-    val hazeState = rememberHazeState()
     val opacity = com.kovelyx.app.core.ui.KovelyxTokens.Opacity
     val tabletBackdrop = remember(background, poster) {
         background ?: poster
@@ -129,16 +140,20 @@ internal fun TabletStreamsLayout(
             runCatching { dominantColorState.updateFrom(painter) }
         }
     }
+    val wideFadeTargetColor = if (dominantColorEnabled) {
+        dominantBackdropBlendColor(dominantColorState.color, colorScheme.background)
+    } else {
+        colorScheme.background
+    }
     val wideFadeColor by animateColorAsState(
-        targetValue = if (dominantColorEnabled) {
-            dominantBackdropBlendColor(dominantColorState.color, colorScheme.background)
-        } else {
-            colorScheme.background
-        },
+        targetValue = wideFadeTargetColor,
         animationSpec = tween(durationMillis = 320),
         label = "stream_dominant_backdrop_color",
     )
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    var rootOffset by remember { mutableStateOf(Offset.Zero) }
+    var panelOffset by remember { mutableStateOf(Offset.Zero) }
+    BoxWithConstraints(modifier = modifier.fillMaxSize().onPlaced { rootOffset = it.positionInRoot() }) {
+        val rootSize = IntSize(constraints.maxWidth, constraints.maxHeight)
         val aspectRatio = maxWidth.value / maxHeight.value
         val isWideLayout = aspectRatio >= 2f
         val useWideArtworkFrame = aspectRatio > StandardDesktopViewportAspectRatio
@@ -159,11 +174,47 @@ internal fun TabletStreamsLayout(
             Modifier.fillMaxSize()
         }
 
+        val artworkScale = if (useWideArtworkFrame && !cropWideArtwork) ContentScale.Fit else ContentScale.Crop
+        val backdropColor = if (useWideArtworkFrame) wideFadeColor else colorScheme.background
+        val density = LocalDensity.current
+        val fadeSize = with(density) {
+            IntSize(
+                (if (useWideArtworkFrame) artworkWidth else maxWidth).roundToPx(),
+                maxHeight.roundToPx(),
+            )
+        }
+        // Painted once with the final color: following the 320 ms color animation would redo it
+        // for each frame.
+        val fade: DrawScope.() -> Unit = {
+            drawRect(
+                if (useWideArtworkFrame) {
+                    Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0.00f to Color.Transparent,
+                            0.14f to wideFadeTargetColor.copy(alpha = opacity.subtle),
+                            0.38f to wideFadeTargetColor.copy(alpha = opacity.overlayLight),
+                            0.66f to wideFadeTargetColor.copy(alpha = opacity.overlayHeavy),
+                            0.88f to wideFadeTargetColor.copy(alpha = 0.98f),
+                            1.00f to wideFadeTargetColor,
+                        ),
+                    )
+                } else {
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = 0.2f),
+                            Color.Black.copy(alpha = 0.4f),
+                            Color.Black.copy(alpha = 0.6f),
+                        ),
+                    )
+                },
+            )
+        }
+        val panelTint = Color.Black.copy(alpha = 0.36f)
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(if (useWideArtworkFrame) wideFadeColor else colorScheme.background)
-                .hazeSource(state = hazeState),
+                .background(backdropColor),
         ) {
             if (tabletBackdrop != null) {
                 AsyncImage(
@@ -171,42 +222,14 @@ internal fun TabletStreamsLayout(
                     contentDescription = null,
                     modifier = artworkModifier,
                     alignment = BiasAlignment(0f, DesktopBackdropVerticalBias),
-                    contentScale = if (useWideArtworkFrame && !cropWideArtwork) ContentScale.Fit else ContentScale.Crop,
+                    contentScale = artworkScale,
+                    // Decoded at its drawn size, so each frame copies it instead of resizing it.
+                    desktopImageScaling = KovelyxDesktopImageScaling.Disabled,
                     onSuccess = { state -> dominantBackdropPainter = state.painter },
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background),
                 )
             }
 
-            Box(
-                modifier = (if (useWideArtworkFrame) artworkModifier else Modifier.fillMaxSize())
-                    .background(
-                        if (useWideArtworkFrame) {
-                            Brush.horizontalGradient(
-                                colorStops = arrayOf(
-                                    0.00f to Color.Transparent,
-                                    0.14f to wideFadeColor.copy(alpha = opacity.subtle),
-                                    0.38f to wideFadeColor.copy(alpha = opacity.overlayLight),
-                                    0.66f to wideFadeColor.copy(alpha = opacity.overlayHeavy),
-                                    0.88f to wideFadeColor.copy(alpha = 0.98f),
-                                    1.00f to wideFadeColor,
-                                ),
-                            )
-                        } else {
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Black.copy(alpha = 0.2f),
-                                    Color.Black.copy(alpha = 0.4f),
-                                    Color.Black.copy(alpha = 0.6f),
-                                ),
-                            )
-                        },
-                    ),
-            )
+            Box(modifier = artworkModifier.bakedScrim(fadeSize, useWideArtworkFrame, wideFadeTargetColor, draw = fade))
         }
 
         Box(
@@ -248,12 +271,37 @@ internal fun TabletStreamsLayout(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(RoundedCornerShape(24.dp))
-                    .hazeEffect(state = hazeState) {
-                        inputScale = HazeInputScale.Fixed(0.66f)
-                        blurRadius = 56.dp
-                    }
-                    .background(Color.Black.copy(alpha = 0.36f)),
+                    .onPlaced { panelOffset = it.positionInRoot() - rootOffset },
             ) {
+                // Same picture as behind the panel, blurred once. A live blur was recomputed for
+                // each frame, for as long as the sources were loading.
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(Constraints.fixed(rootSize.width, rootSize.height))
+                            layout(constraints.maxWidth, constraints.maxHeight) {
+                                placeable.place(-panelOffset.x.roundToInt(), -panelOffset.y.roundToInt())
+                            }
+                        }
+                        .background(panelTint.compositeOver(backdropColor)),
+                ) {
+                    if (tabletBackdrop != null) {
+                        BlurredBackdrop(
+                            model = originalTmdbImageUrl(tabletBackdrop),
+                            contentDescription = null,
+                            blurRadius = 56.dp,
+                            modifier = artworkModifier,
+                            alignment = BiasAlignment(0f, DesktopBackdropVerticalBias),
+                            contentScale = artworkScale,
+                            overlayKey = useWideArtworkFrame to wideFadeTargetColor,
+                            overlay = {
+                                fade()
+                                drawRect(panelTint)
+                            },
+                        )
+                    }
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxSize()

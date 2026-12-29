@@ -2,12 +2,17 @@ package com.kovelyx.app.core.ui
 
 import coil3.ImageLoader
 import coil3.memory.MemoryCache
+import coil3.request.crossfade
 import java.lang.ref.WeakReference
 
 // Coil retains decoded (uncompressed) poster bitmaps off-heap on desktop.
 // Previously 256 MiB of posters could coexist with Skia and video buffers.
 // Bound the *image* cache to 96 MiB; never cap the whole JVM or player.
 internal const val DesktopImageMemoryCacheBytes = 96L * 1024 * 1024
+
+// A small PC decodes smaller posters (see DesktopPerformance), so half is enough there.
+internal fun desktopImageMemoryCacheBytes(lowPower: Boolean): Long =
+    if (lowPower) DesktopImageMemoryCacheBytes / 2 else DesktopImageMemoryCacheBytes
 
 internal const val PlaybackPosterCacheBytes = 24L * 1024 * 1024
 
@@ -22,9 +27,11 @@ internal fun trimDesktopPostersForPlayback() {
 internal actual val platformProvidesImageLoader: Boolean = false
 
 internal actual fun ImageLoader.Builder.configurePlatformImageLoader(): ImageLoader.Builder {
+    // The fade repaints the whole window for 200 ms after each poster that arrives.
+    if (DesktopPerformance.lowPower) crossfade(false)
     return memoryCache {
         MemoryCache.Builder()
-            .maxSizeBytes(DesktopImageMemoryCacheBytes)
+            .maxSizeBytes(desktopImageMemoryCacheBytes(DesktopPerformance.lowPower))
             .build().also { posterCache = WeakReference(it) }
     }.components {
         add(SkiaGifDecoder.Factory())
