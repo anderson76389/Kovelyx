@@ -177,6 +177,7 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import com.kovelyx.app.features.servers.ServerMatcher
 import com.kovelyx.app.features.servers.ServerRepository
+import com.kovelyx.maintenance.ui.WordmarkIntro
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -1464,6 +1465,7 @@ internal fun MainAppContent(
                         onTabSelected = ::handleRootTabClick,
                         onProfileSelected = { profile ->
                             if (profile.profileIndex != ProfileRepository.state.value.activeProfile?.profileIndex) {
+                                WordmarkIntro.replay()
                                 profileSwitchLoading = true
                                 NativeTabBridge.publishTabBarVisible(false)
                                 activateTab(AppScreenTab.Home)

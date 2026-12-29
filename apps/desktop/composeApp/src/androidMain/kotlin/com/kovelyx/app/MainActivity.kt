@@ -79,9 +79,10 @@ open class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
+        // The app draws to the bottom edge. The phone only lays its navigation bar over it.
         enableEdgeToEdge(
             navigationBarStyle = SystemBarStyle.dark(
-                scrim = 0xFF020404.toInt(),
+                scrim = android.graphics.Color.TRANSPARENT,
             ),
         )
         ThemeSettingsStorage.initialize(applicationContext)

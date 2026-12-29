@@ -15,7 +15,6 @@ import com.kovelyx.tv.ui.theme.KovelyxMotion
 
 import com.kovelyx.tv.ui.theme.KovelyxTheme
 import com.kovelyx.tv.ui.theme.ThemeColors
-import com.kovelyx.tv.ui.theme.brandWordmarkResource
 import com.kovelyx.tv.ui.theme.createFocusRingStyle
 
 import android.graphics.Rect
@@ -127,7 +126,6 @@ import com.kovelyx.tv.data.remote.cloudflare.ProfileBackgroundCatalogItem
 import com.kovelyx.tv.domain.model.UserProfile
 import com.kovelyx.tv.ui.components.AvatarPickerGrid
 import com.kovelyx.tv.ui.components.CustomProfileBackgroundImage
-import com.kovelyx.tv.ui.components.MemberBrandWordmark
 import com.kovelyx.tv.ui.components.KovelyxDialog
 import com.kovelyx.tv.ui.components.ProfileBackgroundImage
 import com.kovelyx.tv.ui.components.ProfileBackgroundPicker
@@ -143,8 +141,6 @@ import kotlinx.coroutines.delay
 private object ProfileSelectionSpacing {
     val ScreenPaddingHorizontal = KovelyxTheme.spacing.huge
     val ScreenPaddingVertical = KovelyxTheme.spacing.xxxl
-    val LogoHeight = 56.dp
-    val LogoToHeading = 28.dp
     val HeadingToSubheading = KovelyxTheme.spacing.md
     val GridItemGap = 28.dp
     val CompactGridItemGap = KovelyxTheme.spacing.md
@@ -288,11 +284,6 @@ fun ProfileSelectionScreen(
     }
     val focusedProfile = profiles.firstOrNull { it.id == focusedProfileId }
     val profileThemes by viewModel.profileThemes.collectAsState()
-    val focusedBrandWordmarkRes = remember(focusedProfileId, profileThemes) {
-        val pid = focusedProfileId ?: return@remember null
-        val theme = profileThemes[pid]
-        theme?.brandWordmarkResource
-    }
     val selectProfile: (UserProfile, Boolean) -> Unit = { profile, pinVerified ->
         if (!viewModel.isSelectingProfile) {
             onProfileClicked()
@@ -445,7 +436,6 @@ fun ProfileSelectionScreen(
                     canAddProfile = false,
                     profilePinEnabled = profilePinEnabled,
                     avatarImageUrlsById = avatarImageUrlsById,
-                    brandWordmarkRes = focusedBrandWordmarkRes,
                     profileThemes = profileThemes,
                     onProfileFocused = onProfileFocusedChange,
                     onProfileSelected = { profile ->
@@ -948,7 +938,6 @@ private fun ProfileSelectionMainContent(
     canAddProfile: Boolean,
     profilePinEnabled: Map<Int, Boolean>,
     avatarImageUrlsById: Map<String, String>,
-    brandWordmarkRes: Int? = null,
     profileThemes: Map<Int, com.kovelyx.tv.domain.model.AppTheme> = emptyMap(),
     onProfileFocused: (UserProfile?) -> Unit,
     onProfileSelected: (UserProfile) -> Unit,
@@ -964,14 +953,6 @@ private fun ProfileSelectionMainContent(
             ),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        MemberBrandWordmark(
-            height = ProfileSelectionSpacing.LogoHeight,
-            contentDescription = stringResource(R.string.cd_nuvio_logo),
-            drawableOverride = brandWordmarkRes
-        )
-
-        Spacer(modifier = Modifier.height(ProfileSelectionSpacing.LogoToHeading))
-
         Text(
             text = screenTitle,
             color = KovelyxTheme.colors.TextPrimary,

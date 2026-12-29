@@ -823,6 +823,7 @@ open class MainActivity : ComponentActivity() {
                         ProfileSelectionScreen(
                             initialUnlockProfileId = startupPinTarget?.id,
                             onProfileClicked = {
+                                if (startupSplashEnabled) WordmarkIntro.replay()
                                 splashTriggered = true
                             },
                             onProfileSelectionFailed = {
