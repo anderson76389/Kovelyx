@@ -2,6 +2,8 @@ package com.kovelyx.app.features.player.desktop
 
 import androidx.compose.ui.graphics.Color
 import co.touchlab.kermit.Logger
+import com.kovelyx.app.core.ui.DesktopPerformance
+import com.kovelyx.app.core.ui.lowPowerBackdropUrl
 import com.kovelyx.app.features.player.PlayerControlAddonSubtitleItem
 import com.kovelyx.app.features.player.PlayerControlEpisodeItem
 import com.kovelyx.app.features.player.PlayerControlFilterItem
@@ -1489,7 +1491,9 @@ private fun PlayerControlsState.toControlsJson(isFullscreen: Boolean): String =
         append(',')
         appendJsonField("showOpeningOverlay", showOpeningOverlay)
         append(',')
-        appendJsonField("openingArtwork", openingArtwork.orEmpty())
+        appendJsonField("lowPower", DesktopPerformance.lowPower)
+        append(',')
+        appendJsonField("openingArtwork", openingArtwork.orEmpty().let { if (DesktopPerformance.lowPower) lowPowerBackdropUrl(it) else it })
         append(',')
         appendJsonField("openingLogo", openingLogo.orEmpty())
         append(',')
