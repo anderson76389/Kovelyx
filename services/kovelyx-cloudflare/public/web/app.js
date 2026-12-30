@@ -1,6 +1,9 @@
 import {
   Account, AllDebrid, ApiError, compatibility, details, episodes, folderSources, loadSource, search, streamName, streams,
 } from "./core.js";
+import { adaptive, externalLink, start } from "./player.js";
+import { posterFor } from "./posters.js";
+import { applyAppearance, prefs, settingsPage } from "./settings.js";
 
 const vue = document.getElementById("vue");
 const barre = document.getElementById("barre");
@@ -27,24 +30,26 @@ function h(tag, props = {}, ...children) {
   node.append(...children.flat().filter(child => child !== null && child !== undefined && child !== false));
   return node;
 }
-const show = (...nodes) => { vue.replaceChildren(...nodes); };
+let stopPlayer = null;
+const show = (...nodes) => { stopPlayer?.(); stopPlayer = null; vue.replaceChildren(...nodes); };
 const wait = text => h("p", { class: "attente", role: "status" }, text);
 const failure = error => h("p", { class: "erreur", role: "alert" }, error instanceof ApiError ? error.message : "Une erreur inattendue est survenue. Rechargez la page.");
 function expired(error) {
   if (error.status !== 401) return false;
   forget(); signInPage("Votre session a expiré. Reconnectez-vous."); return true;
 }
-const picture = (url, fallback) => {
+/** Affiche, puis image d'origine si le service d'affiches n'a pas ce titre, puis texte. */
+const picture = (url, fallback, original) => {
   if (!url || !/^(https|blob):/.test(url)) return h("span", { class: "sansimage" }, fallback);
   const img = h("img", { src: url, alt: "", loading: "lazy", decoding: "async" });
-  img.addEventListener("error", () => img.replaceWith(h("span", { class: "sansimage" }, fallback)), { once: true });
+  img.addEventListener("error", () => img.replaceWith(picture(original !== url && original, fallback)), { once: true });
   return img;
 };
 
 /* ---------- Connexion ---------- */
 function forget() {
   for (const name of [TOKEN, DEBRID, PROFILE]) store(name, null);
-  account = session = null; profiles = [];
+  account = session = null; profiles = []; applyAppearance(null);
   history.replaceState(null, "", location.pathname);
 }
 async function signOut() { const old = account; forget(); signInPage(); await old?.signOut(); }
@@ -111,7 +116,7 @@ async function openProfile(profile) {
     session = { ...data, profile };
     // Un profil protégé redemande son code à chaque ouverture de la page.
     store(PROFILE, profile.pinEnabled ? null : profile.id, keepSignedIn());
-    header();
+    applyAppearance(session.theme); header();
     if (location.hash.length > 1) await route(); else location.hash = "#/";
   } catch (error) {
     if (mine === turn && !expired(error)) show(failure(error), h("button", { class: "bouton doux", onclick: profilePage }, "Retour aux profils"));
@@ -123,8 +128,8 @@ function header() {
     h("a", { href: "#/" }, h("img", { src: "./wordmark.svg", alt: "Kovelyx, accueil" })),
     h("form", { role: "search", onsubmit: event => { event.preventDefault(); if (input.value.trim()) location.hash = `#/recherche/${encodeURIComponent(input.value.trim())}`; } }, input),
     h("button", { class: "lien", onclick: () => { location.hash = "#/cloud"; } }, "Mon AllDebrid"),
-    h("button", { class: "lien", onclick: profilePage }, `Profil : ${session.profile.displayName}`),
-    h("button", { class: "lien", onclick: signOut }, "Se déconnecter"));
+    h("button", { class: "lien", onclick: () => { location.hash = "#/parametres/compte"; } }, "Paramètres"),
+    h("button", { class: "lien", onclick: profilePage }, `Profil : ${session.profile.displayName}`));
   barre.hidden = false;
 }
 
@@ -140,13 +145,17 @@ async function route() {
     else if (page === "episode") await episodePage(...args, alive);
     else if (page === "recherche") await searchPage(args[0], alive);
     else if (page === "cloud") await cloudPage(alive);
+    else if (page === "parametres") await settingsPage(args[0], {
+      h, show, session, account, failure, alive, profilePage, signOut, debridForm,
+      debridKey: () => stored(DEBRID), setDebridKey: value => store(DEBRID, value, keepSignedIn()),
+    });
     else homePage();
   } catch (error) { if (alive() && !expired(error)) show(failure(error)); }
 }
 addEventListener("hashchange", route);
 
-const titleTile = item => h("a", { class: "tuile", href: `#/titre/${item.type}/${encodeURIComponent(item.tmdbId ? `tmdb:${item.tmdbId}` : item.id)}` },
-  h("span", { class: "cadre" }, picture(item.poster, item.name)), item.name, h("small", {}, item.date.slice(0, 4)));
+const titleTile = (item, screen) => h("a", { class: "tuile", href: `#/titre/${item.type}/${encodeURIComponent(item.tmdbId ? `tmdb:${item.tmdbId}` : item.id)}` },
+  h("span", { class: "cadre" }, picture(posterFor(session.posters, screen, item), item.name, item.poster)), item.name, h("small", {}, item.date.slice(0, 4)));
 
 function homePage() {
   if (!session.collections.length) {
@@ -179,7 +188,7 @@ async function folderPage(collectionId, folderId, alive) {
       try {
         const result = await loadSource(session, sources[index], page);
         if (!alive() || mine !== current) return;
-        grid.append(...result.items.map(titleTile));
+        grid.append(...result.items.map(item => titleTile(item, "collections")));
         foot.replaceChildren(...(result.next ? [h("button", { class: "bouton doux", onclick: () => load(result.next) }, "Afficher la suite")]
           : grid.children.length ? [] : [h("p", { class: "vide" }, "Cette liste est vide.")]));
       } catch (error) { if (alive() && mine === current) foot.replaceChildren(failure(error)); }
@@ -192,7 +201,7 @@ async function folderPage(collectionId, folderId, alive) {
 async function searchPage(text, alive) {
   show(wait("Recherche…"));
   const items = await search(session, text);
-  if (alive()) show(h("h1", {}, `Résultats pour « ${text} »`), items.length ? h("div", { class: "grille" }, items.map(titleTile)) : h("p", { class: "vide" }, "Aucun titre trouvé."));
+  if (alive()) show(h("h1", {}, `Résultats pour « ${text} »`), items.length ? h("div", { class: "grille" }, items.map(item => titleTile(item, "search"))) : h("p", { class: "vide" }, "Aucun titre trouvé."));
 }
 
 const reference = (type, id) => /^tmdb:\d+$/.test(id) ? { type, tmdbId: Number(id.slice(5)) } : { type, id };
@@ -201,7 +210,7 @@ async function titlePage(type, id, alive) {
   const item = await details(session, reference(type, id));
   if (!alive()) return;
   const body = h("section", {});
-  show(h("section", { class: "fiche" }, item.poster ? h("img", { src: item.poster, alt: "" }) : h("span", {}),
+  show(h("section", { class: "fiche" }, h("div", { class: "affiche" }, picture(posterFor(session.posters, "details", item), item.name, item.poster)),
     h("div", {}, h("h1", {}, item.name),
       h("p", { class: "meta" }, [item.year, item.runtime && `${item.runtime} min`, item.rating ? `${item.rating.toFixed(1).replace(".", ",")} / 10` : null, item.genres.join(", ")].filter(Boolean).join(" · ")),
       h("p", {}, item.overview || "Pas de résumé en français."))), body);
@@ -236,19 +245,27 @@ async function episodePage(tmdbId, season, number, alive) {
 }
 
 /* ---------- Liens et lecture ---------- */
+function streamFit(stream) {
+  // Une page web ne peut pas envoyer les en-têtes que ces liens exigent.
+  if (stream.behaviorHints?.proxyHeaders?.request) return { level: 2, label: "Illisible ici : réservé à l'application" };
+  if (stream.url && adaptive(stream.url)) return { level: 1, label: "À essayer" };
+  return compatibility(`${streamName(stream)}\n${stream.name || ""} ${stream.title || stream.description || ""}`);
+}
 async function listStreams(body, item, episode, alive) {
   if (!item.imdbId) { body.append(failure(new ApiError("Ce titre n'a pas d'identifiant IMDb : les extensions ne peuvent pas le chercher."))); return; }
   if (!session.addons.length) { body.append(h("h2", {}, "Regarder"), h("p", { class: "vide" }, "Aucune extension par lien n'est active sur ce profil.")); return; }
   const id = episode ? `${item.imdbId}:${Number(episode.season)}:${Number(episode.number)}` : item.imdbId;
-  const status = h("div", {}, wait("Recherche des liens…")), list = h("ul", { class: "lignes" }), errors = h("div", {});
-  body.append(h("h2", {}, "Regarder"), status, list, errors);
+  const status = h("div", {}, wait("Recherche des liens…")), list = h("ul", { class: "lignes" }), errors = h("div", {}), hidden = h("p", { class: "vide" });
+  body.append(h("h2", {}, "Regarder"), status, list, hidden, errors);
   const found = [];
   await streams(session, item.type, id, result => {
     if (!alive()) return;
     if (result.error) { errors.append(h("p", { class: "vide" }, `${result.addon} : ${result.error}`)); return; }
-    for (const stream of result.streams) found.push({ stream, addon: result.addon, order: found.length, fit: compatibility(`${streamName(stream)}\n${stream.name || ""} ${stream.title || stream.description || ""}`) });
+    for (const stream of result.streams) found.push({ stream, addon: result.addon, order: found.length, fit: streamFit(stream) });
     found.sort((a, b) => a.fit.level - b.fit.level || a.order - b.order);
-    list.replaceChildren(...found.slice(0, 60).map(({ stream, addon, fit }) => h("li", {}, h("button", { class: "ligne", onclick: () => play(item, stream, episode) },
+    const visible = prefs.hideUnreadable && prefs.player === "interne" ? found.filter(entry => entry.fit.level < 2) : found;
+    hidden.textContent = visible.length < found.length ? `Liens illisibles masqués : ${found.length - visible.length}. Vous pouvez les afficher dans Paramètres, Lecture.` : "";
+    list.replaceChildren(...visible.slice(0, 60).map(({ stream, addon, fit }) => h("li", {}, h("button", { class: "ligne", onclick: () => play(item, stream, episode) },
       h("span", {}, [stream.name, stream.title || stream.description].filter(Boolean).join("\n") || addon), h("span", { class: `etat n${fit.level}` }, fit.label)))));
   });
   if (alive()) status.replaceChildren(found.length ? "" : h("p", { class: "vide" }, "Aucun lien trouvé."));
@@ -266,11 +283,27 @@ async function play(item, stream, episode) {
   } catch (error) { if (mine === turn) show(failure(error), h("button", { class: "bouton doux", onclick: route }, "Retour aux liens")); }
 }
 
-function playerPage(title, file) {
+function playerPage(title, file, engine = prefs.engine) {
   turn++;
-  const secure = file.url.startsWith("https://");
+  const secure = file.url.startsWith("https://"), external = prefs.player === "externe";
   const note = h("div", { role: "status" });
   const warn = text => note.replaceChildren(h("p", { class: "note" }, text));
+  const copy = h("button", { class: "bouton doux", onclick: async () => {
+    try { await navigator.clipboard.writeText(file.url); copy.textContent = "Lien copié"; } catch { copy.textContent = "Copie refusée par le navigateur"; }
+  } }, "Copier le lien");
+  const vlc = h("button", { class: `bouton${external ? "" : " doux"}`, onclick: () => {
+    const target = externalLink(title, file.url);
+    if (target.href) { location.href = target.href; return; }
+    const url = URL.createObjectURL(new Blob([target.file], { type: "audio/x-mpegurl" }));
+    h("a", { href: url, download: "kovelyx.m3u" }).click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } }, "Ouvrir dans VLC");
+  const back = h("button", { class: `bouton${external ? " doux" : ""}`, onclick: route }, "Retour");
+  const name = h("p", { class: "vide" }, file.name.split("\n")[0]);
+  if (external) {
+    show(h("section", { class: "lecteur" }, h("h1", {}, title), h("p", { class: "note" }, "Lecteur externe : VLC doit être installé sur cet appareil. Sur ordinateur, ouvrez le petit fichier téléchargé."),
+      h("div", { class: "actions" }, vlc, copy, back), name));
+    return;
+  }
   const video = h("video", { controls: true, autoplay: true, playsinline: true });
   // Certains navigateurs lisent l'image et ignorent en silence un son qu'ils ne connaissent pas.
   video.addEventListener("timeupdate", function check() {
@@ -278,18 +311,17 @@ function playerPage(title, file) {
     video.removeEventListener("timeupdate", check);
     if (video.webkitAudioDecodedByteCount === 0) warn("Le son de ce fichier ne semble pas lisible par ce navigateur. Essayez un autre lien, ou ouvrez-le dans VLC.");
   });
-  video.addEventListener("error", () => warn("Ce navigateur ne peut pas lire ce fichier. Essayez un autre lien, ou ouvrez-le dans VLC."));
-  const copy = h("button", { class: "bouton doux", onclick: async () => {
-    try { await navigator.clipboard.writeText(file.url); copy.textContent = "Lien copié"; } catch { copy.textContent = "Copie refusée par le navigateur"; }
-  } }, "Copier le lien");
-  // VLC s'ouvre avec un petit fichier de liste, sur tous les systèmes.
-  const vlc = h("button", { class: "bouton doux", onclick: () => {
-    const url = URL.createObjectURL(new Blob([`#EXTM3U\n#EXTINF:-1,${title.replace(/[\r\n]/g, " ")}\n${file.url.replace(/[\r\n]/g, "")}\n`], { type: "audio/x-mpegurl" }));
-    h("a", { href: url, download: "kovelyx.m3u" }).click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-  } }, "Ouvrir dans VLC");
-  show(h("section", { class: "lecteur" }, h("h1", {}, title), video, note,
-    h("div", { class: "actions" }, h("button", { class: "bouton", onclick: route }, "Retour"), vlc, copy), h("p", { class: "vide" }, file.name.split("\n")[0])));
-  if (secure) video.src = file.url; else warn("Ce lien n'est pas sécurisé (http) : le navigateur le bloque. Ouvrez-le dans VLC.");
+  const used = h("span", { class: "etat" });
+  const change = h("button", { class: "bouton doux" }, "Changer de moteur");
+  show(h("section", { class: "lecteur" }, h("h1", {}, title), video, note, h("div", { class: "actions" }, back, vlc, copy, change, used), name));
+  if (!secure) { warn("Ce lien n'est pas sécurisé (http) : le navigateur le bloque. Ouvrez-le dans VLC."); return; }
+  start(video, file.url, engine, {}, () => warn("Ce navigateur ne peut pas lire ce fichier. Essayez un autre lien, ou ouvrez-le dans VLC.")).then(result => {
+    if (!video.isConnected) { result.stop(); return; }
+    stopPlayer = result.stop;
+    used.textContent = `Moteur : ${result.engine === "shaka" ? "Shaka Player" : "navigateur"}`;
+    if (result.fallback) warn("Shaka Player n'a pas pu ouvrir ce fichier. Le lecteur du navigateur a pris le relais.");
+    change.addEventListener("click", () => playerPage(title, file, result.engine === "shaka" ? "navigateur" : "shaka"));
+  });
 }
 
 /* ---------- AllDebrid ---------- */

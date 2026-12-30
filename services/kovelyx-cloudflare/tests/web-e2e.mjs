@@ -52,24 +52,40 @@ try {
   }
   await api("/v1/sync",{profileId,category:"addons",itemKey:"installed",revision:0,deleted:false,payload:{items:[{url:"https://addon.example/cfg/manifest.json",name:"Démo",enabled:true},{url:"https://panne.example/manifest.json",name:"En panne",enabled:true}]}},token);
   await api("/v1/catalogue-access",{profileId,consent:true,tmdbKey:"0123456789abcdef0123456789abcdef",traktClientId:"",revision:0},token);
+  const setting=(itemKey,payload)=>api("/v1/sync",{profileId,category:"profile_settings",itemKey,revision:0,deleted:false,payload},token);
+  await setting("visual_custom_poster_v1",{pattern:"https://btttr.cc/poster/imdb/poster-default/{imdb_id}.jpg?lang=fr",screens:[],allScreens:true});
+  await setting("visual_theme_v1",{selected_theme:{type:"string",value:"OCEAN"},amoled_enabled:{type:"boolean",value:false}});
 
   const video=join(dir,"film.webm");
   assert.equal(spawnSync("ffmpeg",["-loglevel","error","-f","lavfi","-i","testsrc2=s=640x360:d=8","-f","lavfi","-i","sine=d=8","-c:v","libvpx","-b:v","600k","-c:a","libopus","-shortest",video]).status,0);
 
+  const dash=join(dir,"flux.mpd");
+  assert.equal(spawnSync("ffmpeg",["-loglevel","error","-i",video,"-c:v","libvpx-vp9","-b:v","400k","-deadline","realtime","-cpu-used","8","-c:a","copy","-strict","-2","-f","dash","-seg_duration","2","-use_template","1","-dash_segment_type","mp4",dash]).status,0);
+
   browser=await chromium.launch();
   const context=await browser.newContext({viewport:{width:1280,height:800},locale:"fr-FR"});
-  const page=await context.newPage(),problems=[],outside=[];
+  context.setDefaultTimeout(12000);
+  const page=await context.newPage(),problems=[],outside=[],posters=[];
   page.on("pageerror",e=>problems.push(String(e)));
   page.on("console",m=>{if(/Content Security|CSP/i.test(m.text()))problems.push(m.text())});
   page.on("dialog",d=>{problems.push("alerte ouverte");void d.dismiss()});
   const json=(route,body)=>route.fulfill({json:body,headers:{"access-control-allow-origin":"*","access-control-allow-headers":"*"}});
-  const film={id:11,title:"Film Démo",release_date:"2024-05-01",vote_average:7.5};
+  let language="fr-FR";
+  const film={id:11,title:"Film Démo",release_date:"2024-05-01",poster_path:"/p.jpg",vote_average:7.5};
   await context.route(url=>url.protocol==="https:",async route=>{
     const url=new URL(route.request().url()),at=url.pathname;outside.push(url.host);
     if(route.request().method()==="OPTIONS")return json(route,{});
     if(url.host==="image.tmdb.org")return route.fulfill({contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="#6b4bd8"/></svg>'});
+    if(url.host==="btttr.cc") { // Le film 12 est inconnu du service : l'affiche d'origine doit revenir.
+      posters.push(url.pathname+url.search);
+      return at.includes("movie-12.")?route.fulfill({status:404}):route.fulfill({contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 3"><rect width="2" height="3" fill="#0a7"/></svg>'});
+    }
+    if(url.host==="files.example"&&at.startsWith("/flux/")) {
+      const name=at.slice(6);assert.match(name,/^[\w.-]+$/);
+      return route.fulfill({contentType:name.endsWith(".mpd")?"application/dash+xml":"video/mp4",headers:{"access-control-allow-origin":"*"},body:readFileSync(join(dir,name))});
+    }
     if(url.host==="api.themoviedb.org") {
-      assert.equal(url.searchParams.get("language"),"fr-FR");
+      assert.equal(url.searchParams.get("language"),language);
       if(at==="/3/discover/movie")return json(route,{total_pages:2,results:[{...film,id:url.searchParams.get("page")==="1"?11:12}]});
       if(at==="/3/movie/11")return json(route,{...film,overview:"Un résumé.",poster_path:"/p.jpg",runtime:90,genres:[{name:"Animation"}],external_ids:{imdb_id:"tt0000011"}});
       if(at==="/3/search/multi")return json(route,{results:[{...film,media_type:"movie"},{id:5,name:"Quelqu'un",media_type:"person"}]});
@@ -79,6 +95,7 @@ try {
       if(at==="/cfg/stream/movie/tt0000011.json")return json(route,{streams:[
         {name:"4K",title:"Film.2160p.DTS-HD.x265.mkv",url:"https://files.example/dts.mkv"},
         {name:"Débrideur",title:"Film.1080p.webm",infoHash:"a".repeat(40)},
+        {name:"Adaptatif",title:"Film.720p",url:"https://files.example/flux/flux.mpd"},
         {name:"Direct",title:"Film.720p.webm",url:"https://files.example/film.webm"}]});
     }
     if(url.host==="files.example"&&at==="/film.webm") {
@@ -123,17 +140,28 @@ try {
   await page.getByRole("link",{name:/Film Démo/}).waitFor();
   await page.getByRole("button",{name:"Afficher la suite"}).click();
   await page.waitForFunction(()=>document.querySelectorAll(".grille .tuile").length===2);
+  await page.waitForFunction(()=>[...document.querySelectorAll(".grille img")].map(i=>new URL(i.src).host).sort().join()==="btttr.cc,image.tmdb.org");
+  assert.ok(posters.includes("/poster/tmdb/poster-default/movie-11.jpg?lang=fr"));
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue("--lav").trim()),"#1e88e5","Thème du profil");
+  await shot("3b-affiches");
   await page.getByRole("button",{name:"Trakt"}).click();
   await page.getByText(/listes Trakt ne sont pas encore/).waitFor();
   await page.getByRole("button",{name:"Films"}).click();
   await page.getByRole("link",{name:/Film Démo/}).first().click();
   await page.getByRole("heading",{name:"Film Démo"}).waitFor();
   await page.getByText(/En panne :/).waitFor();
+  await page.locator('.affiche img[src="https://btttr.cc/poster/imdb/poster-default/tt0000011.jpg?lang=fr"]').waitFor();
   const links=page.locator(".ligne");
-  assert.equal(await links.count(),3);
+  assert.equal(await links.count(),4);
   assert.match(await links.last().innerText(),/Illisible ici : son DTS/);
   await shot("4-liens");
   await page.getByRole("button",{name:/Direct/}).click();await playing();await shot("5-lecture");
+  await page.getByText("Moteur : navigateur").waitFor();
+  await page.getByRole("button",{name:"Changer de moteur"}).click();
+  await page.getByText("Moteur : Shaka Player").waitFor();await playing();await shot("5b-shaka");
+  await page.getByRole("button",{name:"Retour"}).click();
+  await page.getByRole("button",{name:/Adaptatif/}).click();
+  await page.getByText("Moteur : Shaka Player").waitFor();await playing();
   await page.getByRole("button",{name:"Retour"}).click();
   await page.getByRole("button",{name:/Débrideur/}).click();
   await page.getByLabel("Clé API AllDebrid").fill("cle-de-test");
@@ -144,21 +172,60 @@ try {
   await page.getByText("Résultats pour « démo »").waitFor();
   assert.equal(await page.locator(".grille .tuile").count(),1);
   await page.reload();await page.getByText("Résultats pour « démo »").waitFor();
+
+  // Paramètres : chaque page s'ouvre, puis affiches, langue, lecteur et moteur changent vraiment.
+  await page.getByRole("button",{name:"Paramètres"}).click();
+  await page.getByText(email).waitFor();
+  const section=async name=>{await page.getByRole("navigation",{name:"Catégories des paramètres"}).getByRole("link",{name,exact:true}).click();await page.getByRole("heading",{name,level:2}).waitFor();};
+  for(const [index,name] of ["Compte et profils","Apparence","Personnalisation des affiches","Contenu et sources","Lecture","Services connectés","TMDB et langue","Avancé","À propos"].entries()) {
+    await section(name);await page.waitForTimeout(200);await shot("7-parametres-"+index);
+  }
+  await section("Contenu et sources");await page.getByText("Ne répond pas au navigateur").waitFor();
+  await section("Apparence");await page.getByLabel("Thème").selectOption("CRIMSON");
+  await section("Personnalisation des affiches");
+  assert.ok(await page.getByRole("radio",{name:/Better Posters/}).isChecked());
+  await page.getByLabel("Qualité sur l'affiche").check();
+  await page.getByLabel("Recherche",{exact:true}).uncheck();
+  await page.getByRole("button",{name:"Enregistrer"}).click();await page.getByText("Réglage enregistré.").waitFor();
+  await section("TMDB et langue");language="en-US";
+  await page.getByLabel("Langue préférée").selectOption("en-US");await page.getByText("Réglage enregistré.").waitFor();
+  await section("Lecture");await page.getByRole("radio",{name:/^Externe/}).check();
+  await page.goto(base+"/web/#/titre/movie/tmdb:11");await page.reload();
+  await page.locator('.affiche img[src*="btttr.cc/poster-q/"]').waitFor();
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue("--lav").trim()),"#e53935");
+  await page.getByRole("button",{name:/Direct/}).click();
+  assert.equal(await page.locator("video").count(),0);await shot("8-externe");
+  const [download]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Ouvrir dans VLC"}).click()]);
+  assert.match(readFileSync(await download.path(),"utf8"),/^#EXTM3U\n.*\nhttps:\/\/files\.example\/film\.webm\n$/);
+  await page.goto(base+"/web/#/parametres/lecture");
+  await page.getByRole("radio",{name:/^Interne/}).check();await page.getByLabel("Masquer les liens illisibles").check();
+  await page.goto(base+"/web/#/titre/movie/tmdb:11");await page.getByText("Liens illisibles masqués : 1.").waitFor();
+  assert.equal(await page.locator(".ligne").count(),3);
+
   await page.setViewportSize({width:390,height:844});
   await page.goto(base+"/web/#/");await page.getByRole("heading",{name:"Studios"}).waitFor();await shot("6-telephone");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Pas de débordement sur téléphone");
+  await page.getByRole("button",{name:"Paramètres"}).click();await page.getByText(email).waitFor();await shot("9-parametres-telephone");
+  await section("Personnalisation des affiches");await shot("9b-affiches-telephone");
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Pas de débordement dans Paramètres");
+  await section("Compte et profils");
   await page.getByRole("button",{name:"Se déconnecter"}).click();
   await page.getByLabel("Adresse e-mail").waitFor();
-  assert.deepEqual(await page.evaluate(()=>[Object.keys(localStorage),Object.keys(sessionStorage)]),[[],[]]);
+  assert.deepEqual(await page.evaluate(()=>[Object.keys(localStorage),Object.keys(sessionStorage)]),[["kovelyx.web.reglages"],[]],"Seuls les réglages d'affichage restent");
   assert.deepEqual(problems,[]);
-  // Le compte n'a reçu aucune écriture, et l'API reste servie par le Worker.
+  // Seuls les deux réglages changés ont été écrits, au format des applications, et l'API reste servie par le Worker.
   const rows=(await api(`/v1/sync?profileId=${profileId}&mode=delta&since=0`,null,token)).data.items;
-  assert.deepEqual(rows.filter(r=>r.revision!==1),[]);
+  assert.deepEqual(Object.fromEntries(rows.filter(r=>r.revision!==1).map(r=>[r.itemKey,[r.revision,r.payload]])),{
+    visual_custom_poster_v1:[2,{pattern:"https://btttr.cc/poster-q/imdb/poster-default/{imdb_id}.jpg?lang=fr",screens:["collections","continue_watching","details","home","library"],allScreens:false}]});
+  assert.deepEqual(rows.find(r=>r.itemKey==="metadata_language_v1").payload,{language:"en-US"});
   const headers=(await fetch(base+"/web/")).headers;
   assert.match(headers.get("content-security-policy")||"",/frame-ancestors 'none'/);
   assert.equal((await fetch(base+"/inconnu")).status,404);
-  console.log("OK : connexion, PIN, collections, fiche, lecture directe et AllDebrid, recherche, téléphone, déconnexion.");
+  console.log("OK : connexion, PIN, collections, fiche, lecture directe et AllDebrid, recherche, affiches, moteurs, paramètres, téléphone, déconnexion.");
   console.log("Hôtes contactés :",[...new Set(outside)].join(", "));
+} catch(error) {
+  if(shots)await browser?.contexts()[0]?.pages()[0]?.screenshot({path:join(shots,"echec.png")}).catch(()=>{});
+  throw error;
 } finally {
   await browser?.close();
   if(worker?.pid)try{process.kill(-worker.pid,"SIGTERM")}catch{}

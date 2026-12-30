@@ -210,7 +210,10 @@ Ne pas synchroniser mots de passe, clés API de débrideurs, secrets OAuth, toke
 
 `public/web/` contient une version web légère, servie par ce même Worker à l'adresse `/web/`. Les fichiers statiques ne comptent pas dans les requêtes du Worker, et le mot de passe n'est envoyé qu'à ce serveur.
 
-- Elle lit le compte, les profils, les collections et les extensions par lien. Elle n'écrit rien dans la synchronisation.
+- Elle lit le compte, les profils, les collections et les extensions par lien. Elle n'écrit que deux réglages du profil, quand on les change dans Paramètres : les affiches et la langue.
+- Les affiches personnalisées (Better Posters, RPDB, autre modèle) suivent les mêmes règles que `CustomPosterUrlResolver`. L'affiche d'origine revient si le service n'a pas le titre.
+- Lecteurs : celui du navigateur, Shaka Player 5.4.0 (`vendor/shaka`, Apache 2.0, version compilée d'origine) ou VLC. ExoPlayer n'existe que pour Android.
+- Les autres réglages restent dans le navigateur (`kovelyx.web.reglages`).
 - Les vidéos vont du débrideur au navigateur, jamais par ce serveur. Seul AllDebrid est pris en charge : Real-Debrid et Torbox refusent les appels venant d'un navigateur.
 - Un son DTS n'est lisible dans aucun navigateur, et le Dolby seulement dans certains. La page le signale et propose VLC.
 - Elle est mise en ligne avec le Worker, par le déploiement manuel habituel. Une fusion seule ne la publie pas. Le serveur portable ne la sert pas encore.
