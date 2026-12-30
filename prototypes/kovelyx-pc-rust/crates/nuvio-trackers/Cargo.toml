@@ -1,0 +1,28 @@
+[package]
+name = "nuvio-trackers"
+description = "Watch progress and tracking state for NuvioDesktop-rs (no network or Tauri access)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+regex.workspace = true
+nuvio-core.workspace = true
+nuvio-net.workspace = true
+indexmap = { version = "2", features = ["serde"] }
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+log.workspace = true
+futures.workspace = true
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
+url.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+
+[lints]
+workspace = true

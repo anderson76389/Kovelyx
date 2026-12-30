@@ -1,0 +1,63 @@
+# Rust
+/target/
+**/target/
+
+# Local tools
+node_modules/
+
+# Local agent instructions
+AGENTS.md
+
+# Local settings and credentials
+.env
+.env.*
+!.env.example
+*.local.json
+.secrets/
+credentials.json
+secrets.json
+.netrc
+
+# Signing identities and provisioning profiles
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.crt
+*.cer
+*.der
+*.jks
+*.keystore
+*.mobileprovision
+*.provisionprofile
+*.keychain-db
+
+# Local application and diagnostic data
+*.sqlite
+*.sqlite3
+*.db
+*.sqlite-*
+*.sqlite3-*
+*.db-wal
+*.db-shm
+*.db-journal
+*.log
+*.dmp
+*.har
+
+# Editors / OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.pyc
+
+# Local review screenshots and regenerated comparison fixtures
+/review-shots/
+/docs/gpui/**/*.png

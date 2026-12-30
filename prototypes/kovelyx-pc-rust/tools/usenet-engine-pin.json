@@ -1,0 +1,11 @@
+{
+  "source": "composeApp/build.gradle.kts (usenetEngineRelease, usenetEngineSha256) at 5e5ed53cd",
+  "release": "usenet-desktop-7aa1cabcf859a259",
+  "downloadBaseUrl": "https://github.com/NuvioMedia/nuvio-usenet-engine/releases/download/usenet-desktop-7aa1cabcf859a259",
+  "sha256": {
+    "windows-x64": "5e475c328efb57213430f89d19da590d105f40e0a8ad0f45dd4abb2c2c19a1f6",
+    "linux-x64": "e9afe46ed82743dda1976c0971f44d220573febda83e2fbd7dcf23740914e6c4",
+    "macos-arm64": "78634a5a019e4063f96be39cb789e1208cb11a40800460aa0cb7d01ab9f4dd90",
+    "macos-x64": "4a59200b0e5eccbba2ba269e12ac9270a892147b0f2a46ef5337da96cfe17d15"
+  }
+}

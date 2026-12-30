@@ -1,0 +1,125 @@
+[package]
+name = "nuvio-gpui"
+version = "0.1.0-beta.3"
+edition = "2024"
+rust-version = "1.100"
+license = "GPL-3.0-only"
+publish = false
+
+# GPUI uses its own Rust toolchain and lockfile, separate from the shared crates.
+[workspace]
+resolver = "2"
+
+[features]
+# Real text, atlas and rasterization on a deterministic in-process test surface.
+# No test support or extra renderer dependencies in the production binary.
+offscreen-fixtures = ["gpui_platform/test-support", "nuvio-sync/offscreen-fixtures"]
+
+[dependencies]
+gpui = "=0.3.0"
+# Without `font-kit`, GPUI draws no text at all on macOS.
+gpui_platform = { version = "=0.3.0", features = ["font-kit", "wayland", "x11", "runtime_shaders"] }
+image = { version = "0.25", default-features = false, features = ["gif", "webp"] }
+nuvio-core = { path = "../../crates/nuvio-core" }
+nuvio-controller = { path = "../../crates/nuvio-controller" }
+nuvio-discord = { path = "../../crates/nuvio-discord" }
+nuvio-player = { path = "../../crates/nuvio-player" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+nuvio-party = { path = "../../crates/nuvio-party" }
+nuvio-engines = { path = "../../crates/nuvio-engines" }
+tempfile = "3"
+sys-locale = "0.3"
+nuvio-metadata = { path = "../../crates/nuvio-metadata" }
+nuvio-addons = { path = "../../crates/nuvio-addons" }
+nuvio-net = { path = "../../crates/nuvio-net" }
+nuvio-storage = { path = "../../crates/nuvio-storage" }
+nuvio-secret-store = { path = "../../crates/nuvio-secret-store" }
+nuvio-sync = { path = "../../crates/nuvio-sync" }
+nuvio-trackers = { path = "../../crates/nuvio-trackers" }
+nuvio-gpui-tracking = { path = "tracking" }
+nuvio-gpui-party = { path = "party" }
+log = "0.4"
+serde = {version="1", features=["derive"]}
+serde_json = "1"
+sha2 = "0.10"
+ttf-parser = "0.25"
+futures = "0.3"
+url = "2"
+dirs = "6"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+uuid = {version = "1", features = ["v4"]}
+# What the scaled window (`ui_scale.rs`) hands on; the versions GPUI itself uses.
+raw-window-handle = "0.6"
+smallvec = "1"
+unicode-segmentation = "1"
+icu_properties = "2"
+# Makes pictures smaller (`desktop/art/scale.rs`), several times faster than `image` does.
+fast_image_resize = { version = "6", default-features = false, features = ["std"] }
+# SVG pictures from outside (`desktop/art/vector.rs`); the version GPUI itself uses.
+resvg = { version = "0.49", default-features = false, features = ["text", "system-fonts", "raster-images"] }
+
+# `video_surface.rs`, and what `crates/nuvio-platform/src/sleep.rs` uses.
+[target.'cfg(windows)'.dependencies]
+gpui_renderer_d3d11 = "=0.3.0"
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_DataExchange",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Power",
+    "Win32_System_Threading",
+    "Win32_UI_Controls",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = "0.13"
+zbus = "5"
+gpui_renderer_wgpu = "=0.3.0"
+libloading = "0.8"
+
+[profile.dev]
+debug = 0
+
+# For what is given to others: the settings the release is built with (`Cargo.toml` of the repository).
+# A tenth less work per frame, for a build that takes more than twice as long.
+[profile.dist]
+inherits = "release"
+codegen-units = 1
+lto = "thin"
+strip = "debuginfo"
+# The app is by far the largest crate, and in one piece only one core works on it for most of the build.
+# In four it does the same work per frame.
+[profile.dist.package.nuvio-gpui]
+codegen-units = 4
+
+# GPUI 0.3 draws behind the child windows of its window on Windows. The player needs the opposite:
+# `vendor/gpui_renderer_d3d11/README.md`.
+[patch.crates-io]
+gpui_renderer_d3d11 = { path = "vendor/gpui_renderer_d3d11" }
+# On Linux it takes the picture that libmpv drew on the graphics card:
+# `vendor/gpui_renderer_wgpu/README.md`.
+gpui_renderer_wgpu = { path = "vendor/gpui_renderer_wgpu" }
+
+[build-dependencies]
+serde_json = "1"
+# Puts the C++ runtime into the program: a new Windows does not have it. The Tauri build does the same.
+static_vcruntime = "3"
+# The view that libmpv draws into on macOS (`native/macos/video_layer.m`).
+cc = "1"
+winresource = "0.1"
+
+[dev-dependencies]
+# Directly exercise profile-scoped SQLite transactions in the isolated native Catalogs workflow.
+rusqlite = { version = "0.44", features = ["bundled"] }
+# The account sync tests sign in to a server on this computer.
+nuvio-sync = { path = "../../crates/nuvio-sync", features = ["offscreen-fixtures"] }

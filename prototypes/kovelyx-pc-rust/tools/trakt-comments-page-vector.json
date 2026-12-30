@@ -1,0 +1,40 @@
+{
+  "_comment": "Used by crates/nuvio-trackers (trakt::tests::comments_pages_follow_the_shared_vector) for the Trakt response a page is built from, the page fetch_comments_page returns, and whether Details can load more (MetaDetailsScreen.kt:1474-1488, DetailCommentsSection.kt:62-73).",
+  "cases": [
+    {
+      "name": "first of three pages",
+      "contentId": "tt9900001",
+      "page": 1,
+      "headers": { "X-Pagination-Page": "1", "X-Pagination-Page-Count": "3", "X-Pagination-Item-Count": "250" },
+      "body": [
+        { "id": 11, "comment": "Fine", "spoiler": false, "review": false, "likes": 1, "user": { "username": "a", "name": "A" } },
+        { "id": 12, "comment": "   ", "spoiler": false }
+      ],
+      "expected": { "currentPage": 1, "pageCount": 3, "itemCount": 250, "itemIds": [11] },
+      "canLoadMore": true
+    },
+    {
+      "name": "last page",
+      "contentId": "tt9900002",
+      "page": 3,
+      "headers": { "X-Pagination-Page": "3", "X-Pagination-Page-Count": "3", "X-Pagination-Item-Count": "250" },
+      "body": [
+        { "id": 31, "comment": "Last", "spoiler": false, "review": false, "likes": 0, "user": { "username": "b", "name": "B" } }
+      ],
+      "expected": { "currentPage": 3, "pageCount": 3, "itemCount": 250, "itemIds": [31] },
+      "canLoadMore": false
+    },
+    {
+      "name": "no pagination headers",
+      "contentId": "tt9900003",
+      "page": 1,
+      "headers": {},
+      "body": [
+        { "id": 41, "comment": "Only", "spoiler": false, "review": false, "likes": 0, "user": { "username": "c", "name": "C" } },
+        { "id": 42, "comment": "", "spoiler": false }
+      ],
+      "expected": { "currentPage": 1, "pageCount": 1, "itemCount": 2, "itemIds": [41] },
+      "canLoadMore": false
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+name: Bug report
+description: Report a reproducible problem with the desktop app.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For security issues, follow **Security → Security policy**.
+        Use sample data and remove account details, paths, provider URLs and tokens.
+  - type: input
+    id: version
+    attributes:
+      label: App version or commit
+      description: Check Settings → About or run git rev-parse --short HEAD in the source checkout.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system and architecture
+      description: Include the OS version. On Linux, mention X11 or Wayland if known.
+      placeholder: Windows 11 x64, macOS 15 arm64, or Ubuntu 24.04 x64 on Wayland
+    validations:
+      required: true
+  - type: dropdown
+    id: build
+    attributes:
+      label: How did you install the app?
+      options:
+        - Installer or package
+        - Standalone executable or app bundle
+        - Built from source
+        - Other or unsure
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start from launch. Mention local profile or sign-in if relevant.
+      placeholder: |
+        1. Open a local sample video.
+        2. Enter picture-in-picture.
+        3. Press Escape.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and actual behavior
+      description: What should have happened? What happened instead? How often?
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Optional diagnostics
+      description: For playback issues, include GPU, codec and libmpv version if known. Share only redacted excerpts or cropped screenshots.

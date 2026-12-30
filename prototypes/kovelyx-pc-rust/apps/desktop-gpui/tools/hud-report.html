@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nuvio · Player comparison</title>
+<style>
+  :root {color-scheme:dark; font:15px/1.5 system-ui,sans-serif; background:#101115; color:#f6f7fa}
+  body {margin:0 auto; max-width:1100px; padding:24px clamp(14px,4vw,48px)}
+  h1 {font-size:clamp(22px,3vw,30px); letter-spacing:-.04em; margin:0}
+  header,nav,footer,.row {display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+  header,footer {justify-content:space-between}
+  p,footer {color:#bfc3cc; margin:6px 0 16px}
+  button,select {background:#23262e; color:inherit; border:1px solid #393d45; font:inherit; padding:6px 12px; border-radius:8px; cursor:pointer}
+  button:hover,button[aria-pressed=true] {border-color:#84e4e6; color:#84e4e6}
+  nav {margin:14px 0}
+  label {display:flex; align-items:center; gap:6px}
+  input {accent-color:#84e4e6}
+  main {position:relative; margin:0 auto; width:100%; aspect-ratio:16/9; overflow:hidden; background:#191c22; box-shadow:0 0 0 1px #343943}
+  img {width:100%; display:block; position:absolute; inset:0; pointer-events:none}
+  #actual {clip-path:inset(0 0 0 var(--split))}
+  #divider {position:absolute; left:var(--split); top:0; bottom:0; border-left:1px solid #84e4e6; pointer-events:none}
+  #split {flex:1; min-width:90px; cursor:ew-resize}
+  .row {margin:18px 0}
+  #markers span {position:absolute; transform:translate(-50%,-50%); border:2px solid #ffbd52; border-radius:100%; width:12px; height:12px; box-shadow:0 0 0 1px #13171a}
+  #markers span[data-source=gpui] {border:0; width:5px; height:5px; background:#49edf5}
+  strong {color:#fff; font-weight:550}
+  table {width:100%; font-variant-numeric:tabular-nums; border-collapse:collapse; text-align:right}
+  th,td {padding:7px; border-bottom:1px solid #343943}
+  th:first-child,td:first-child {text-align:left}
+  summary {cursor:pointer; color:#84e4e6; margin-bottom:8px}
+</style>
+<header>
+  <h1>Nuvio · Player comparison</h1>
+  <select id="size" aria-label="Player size"></select>
+</header>
+<p>Paused at 5 seconds on Linux. Drag the divider to compare the release controls with the GPUI build.</p>
+<main id="stage">
+  <img id="reference" alt="Mirrored 0.1.44-beta controls">
+  <img id="actual" alt="GPUI player on X11">
+  <div id="divider"></div>
+  <div id="markers" hidden></div>
+</main>
+<div class="row">
+  <button id="release">0.1.44-beta</button>
+  <input id="split" type="range" min="0" max="100" value="50" aria-label="Percentage of release image visible">
+  <button id="gpui">GPUI</button>
+</div>
+<footer>
+  <strong id="summary"></strong>
+  <label><input id="show" type="checkbox">Show centers <span style="color:#ffbd52">○ Release</span> <span style="color:#49edf5">● GPUI</span></label>
+</footer>
+<details>
+  <summary>Control coordinates and offsets</summary>
+  <p>Each center comes from the bright pixels inside a release control’s bounds. Values use original image pixels. Positive offsets mean right or down. The gray seek buffer depends on the decoder.</p>
+  <table>
+    <thead><tr><th>Control</th><th>Release</th><th>GPUI</th><th>Δx</th><th>Δy</th></tr></thead>
+    <tbody id="data"></tbody>
+  </table>
+</details>
+<script>
+  const samples = /*SAMPLES*/[];
+  const byId = id => document.getElementById(id);
+  const size = byId("size"), split = byId("split"), stage = byId("stage");
+  for (const {width} of samples) {
+    size.add(new Option(width + " × " + width*9/16 + (width === 480 ? " · PiP" : ""), width));
+  }
+  function divide(value) {
+    split.value = value;
+    stage.style.setProperty("--split", value + "%");
+    byId("divider").hidden = value === 0 || value === 100;
+    byId("release").setAttribute("aria-pressed", value === 100);
+    byId("gpui").setAttribute("aria-pressed", value === 0);
+  }
+  function load() {
+    const {width, reference, gpui, points} = samples[size.selectedIndex];
+    stage.style.maxWidth = width + "px";
+    byId("reference").src = reference;
+    byId("actual").src = gpui;
+    const markers = byId("markers"), table = byId("data");
+    markers.replaceChildren();
+    table.replaceChildren();
+    let largest = 0;
+    for (const [name, point] of Object.entries(points)) {
+      const row = table.insertRow();
+      for (const value of [name,point.reference.join(", "),point.gpui.join(", "),...point.offset]) {
+        row.insertCell().textContent = value;
+      }
+      largest = Math.max(largest, ...point.offset.map(Math.abs));
+      for (const source of ["reference","gpui"]) {
+        const [x,y] = point[source];
+        const pin = document.createElement("span");
+        pin.dataset.source = source;
+        pin.title = name + " · " + point.offset.join(", ") + " px";
+        pin.style.left = (x + .5)/width*100 + "%";
+        pin.style.top = (y + .5)/(width*9/16)*100 + "%";
+        markers.append(pin);
+      }
+    }
+    byId("summary").textContent = table.rows.length + " controls · Largest offset on either axis " + largest + " px";
+  }
+  byId("release").onclick = () => divide(100);
+  byId("gpui").onclick = () => divide(0);
+  byId("show").onchange = e => byId("markers").hidden = !e.target.checked;
+  split.oninput = () => divide(Number(split.value));
+  stage.onpointerdown = e => stage.setPointerCapture(e.pointerId);
+  stage.onpointermove = e => {
+    if (!stage.hasPointerCapture(e.pointerId)) return;
+    const box = stage.getBoundingClientRect();
+    divide(Math.min(100, Math.max(0, Math.round(100*(e.clientX-box.left)/box.width))));
+  };
+  size.onchange = load;
+  load();
+  divide(50);
+</script>
+</html>

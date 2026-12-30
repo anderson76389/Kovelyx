@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest a change to the desktop app.
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: What are you trying to do?
+      description: Describe the workflow and the part that gets in your way. Use sample data.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to change?
+      description: Describe how the feature should work and how you would know it helped.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Alternatives and platform details
+      description: Mention any workarounds, platform constraints, input devices or accessibility needs. Keep personal information and credentials out of examples.

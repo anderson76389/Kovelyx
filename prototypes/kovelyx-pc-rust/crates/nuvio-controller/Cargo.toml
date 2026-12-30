@@ -1,0 +1,25 @@
+[package]
+name = "nuvio-controller"
+description = "Shared normalized desktop gamepad input without a GUI toolkit dependency."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+log.workspace = true
+serde.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gilrs = "0.11"
+
+[target.'cfg(windows)'.dependencies]
+libloading.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

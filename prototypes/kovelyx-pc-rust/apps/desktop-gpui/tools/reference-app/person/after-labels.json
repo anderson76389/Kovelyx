@@ -1,0 +1,451 @@
+{
+  "cases": [
+    {
+      "edges": [
+        {
+          "delta": 1,
+          "edge": "x",
+          "label": "title-first",
+          "native": 41,
+          "reference": 40
+        },
+        {
+          "delta": -1,
+          "edge": "y",
+          "label": "title-first",
+          "native": 296,
+          "reference": 297
+        },
+        {
+          "delta": -3,
+          "edge": "width",
+          "label": "title-first",
+          "native": 52,
+          "reference": 55
+        },
+        {
+          "delta": -1,
+          "edge": "height",
+          "label": "title-first",
+          "native": 22,
+          "reference": 23
+        },
+        {
+          "delta": -4,
+          "edge": "x",
+          "label": "title-last",
+          "native": 102,
+          "reference": 106
+        },
+        {
+          "delta": -1,
+          "edge": "y",
+          "label": "title-last",
+          "native": 296,
+          "reference": 297
+        },
+        {
+          "delta": -7,
+          "edge": "width",
+          "label": "title-last",
+          "native": 115,
+          "reference": 122
+        },
+        {
+          "delta": -3,
+          "edge": "height",
+          "label": "title-last",
+          "native": 27,
+          "reference": 30
+        },
+        {
+          "delta": 0,
+          "edge": "x",
+          "label": "popular",
+          "native": 434,
+          "reference": 434
+        },
+        {
+          "delta": -2,
+          "edge": "y",
+          "label": "popular",
+          "native": 46,
+          "reference": 48
+        },
+        {
+          "delta": 12,
+          "edge": "width",
+          "label": "popular",
+          "native": 82,
+          "reference": 70
+        },
+        {
+          "delta": 5,
+          "edge": "height",
+          "label": "popular",
+          "native": 21,
+          "reference": 16
+        },
+        {
+          "delta": 0,
+          "edge": "x",
+          "label": "latest",
+          "native": 434,
+          "reference": 434
+        },
+        {
+          "delta": 0,
+          "edge": "y",
+          "label": "latest",
+          "native": 423,
+          "reference": 423
+        },
+        {
+          "delta": 8,
+          "edge": "width",
+          "label": "latest",
+          "native": 65,
+          "reference": 57
+        },
+        {
+          "delta": 3,
+          "edge": "height",
+          "label": "latest",
+          "native": 16,
+          "reference": 13
+        },
+        {
+          "delta": 0,
+          "edge": "x",
+          "label": "born",
+          "native": 41,
+          "reference": 41
+        },
+        {
+          "delta": -2,
+          "edge": "y",
+          "label": "born",
+          "native": 351,
+          "reference": 353
+        },
+        {
+          "delta": -6,
+          "edge": "width",
+          "label": "born",
+          "native": 30,
+          "reference": 36
+        },
+        {
+          "delta": -1,
+          "edge": "height",
+          "label": "born",
+          "native": 8,
+          "reference": 9
+        },
+        {
+          "delta": 0,
+          "edge": "x",
+          "label": "place",
+          "native": 41,
+          "reference": 41
+        },
+        {
+          "delta": 5,
+          "edge": "y",
+          "label": "place",
+          "native": 411,
+          "reference": 406
+        },
+        {
+          "delta": -5,
+          "edge": "width",
+          "label": "place",
+          "native": 34,
+          "reference": 39
+        },
+        {
+          "delta": -1,
+          "edge": "height",
+          "label": "place",
+          "native": 8,
+          "reference": 9
+        },
+        {
+          "delta": -1,
+          "edge": "x",
+          "label": "place-value",
+          "native": 41,
+          "reference": 42
+        },
+        {
+          "delta": 7,
+          "edge": "y",
+          "label": "place-value",
+          "native": 432,
+          "reference": 425
+        },
+        {
+          "delta": -1,
+          "edge": "width",
+          "label": "place-value",
+          "native": 32,
+          "reference": 33
+        },
+        {
+          "delta": 1,
+          "edge": "height",
+          "label": "place-value",
+          "native": 12,
+          "reference": 11
+        },
+        {
+          "delta": 0,
+          "edge": "x",
+          "label": "biography",
+          "native": 41,
+          "reference": 41
+        },
+        {
+          "delta": 6,
+          "edge": "y",
+          "label": "biography",
+          "native": 548,
+          "reference": 542
+        },
+        {
+          "delta": -13,
+          "edge": "width",
+          "label": "biography",
+          "native": 65,
+          "reference": 78
+        },
+        {
+          "delta": -1,
+          "edge": "height",
+          "label": "biography",
+          "native": 8,
+          "reference": 9
+        }
+      ],
+      "measured": 32,
+      "missing": [],
+      "native_sha256": "c03e2d6f346ac0e1e2f463baa43efd2bd9ef3fff633a69fae072606bcc850e37",
+      "reference_sha256": "d5a9c1f44a51954884476400c5965b742eb47b7ba3d4373c16ede52b3c60db70",
+      "viewport": [
+        1060,
+        760
+      ],
+      "within_2px": 18
+    },
+    {
+      "edges": [
+        {
+          "delta": 4,
+          "edge": "x",
+          "label": "title-first",
+          "native": 304,
+          "reference": 300
+        },
+        {
+          "delta": 0,
+          "edge": "y",
+          "label": "title-first",
+          "native": 210,
+          "reference": 210
+        },
+        {
+          "delta": -3,
+          "edge": "width",
+          "label": "title-first",
+          "native": 44,
+          "reference": 47
+        },
+        {
+          "delta": -3,
+          "edge": "height",
+          "label": "title-first",
+          "native": 18,
+          "reference": 21
+        },
+        {
+          "delta": 1,
+          "edge": "x",
+          "label": "title-last",
+          "native": 357,
+          "reference": 356
+        },
+        {
+          "delta": 0,
+          "edge": "y",
+          "label": "title-last",
+          "native": 210,
+          "reference": 210
+        },
+        {
+          "delta": -7,
+          "edge": "width",
+          "label": "title-last",
+          "native": 98,
+          "reference": 105
+        },
+        {
+          "delta": -4,
+          "edge": "height",
+          "label": "title-last",
+          "native": 23,
+          "reference": 27
+        },
+        {
+          "delta": 0,
+          "edge": "x",
+          "label": "popular",
+          "native": 21,
+          "reference": 21
+        },
+        {
+          "delta": -1,
+          "edge": "y",
+          "label": "popular",
+          "native": 374,
+          "reference": 375
+        },
+        {
+          "delta": 12,
+          "edge": "width",
+          "label": "popular",
+          "native": 82,
+          "reference": 70
+        },
+        {
+          "delta": 5,
+          "edge": "height",
+          "label": "popular",
+          "native": 21,
+          "reference": 16
+        },
+        {
+          "delta": 0,
+          "edge": "x",
+          "label": "latest",
+          "native": 21,
+          "reference": 21
+        },
+        {
+          "delta": 1,
+          "edge": "y",
+          "label": "latest",
+          "native": 741,
+          "reference": 740
+        },
+        {
+          "delta": 8,
+          "edge": "width",
+          "label": "latest",
+          "native": 65,
+          "reference": 57
+        },
+        {
+          "delta": 3,
+          "edge": "height",
+          "label": "latest",
+          "native": 16,
+          "reference": 13
+        },
+        {
+          "delta": 4,
+          "edge": "x",
+          "label": "born",
+          "native": 294,
+          "reference": 290
+        },
+        {
+          "delta": -3,
+          "edge": "y",
+          "label": "born",
+          "native": 247,
+          "reference": 250
+        },
+        {
+          "delta": -1,
+          "edge": "width",
+          "label": "born",
+          "native": 30,
+          "reference": 31
+        },
+        {
+          "delta": -1,
+          "edge": "height",
+          "label": "born",
+          "native": 10,
+          "reference": 11
+        },
+        {
+          "delta": 1,
+          "edge": "x",
+          "label": "place-value",
+          "native": 365,
+          "reference": 364
+        },
+        {
+          "delta": -2,
+          "edge": "y",
+          "label": "place-value",
+          "native": 268,
+          "reference": 270
+        },
+        {
+          "delta": -3,
+          "edge": "width",
+          "label": "place-value",
+          "native": 30,
+          "reference": 33
+        },
+        {
+          "delta": 0,
+          "edge": "height",
+          "label": "place-value",
+          "native": 11,
+          "reference": 11
+        },
+        {
+          "delta": -1,
+          "edge": "x",
+          "label": "department",
+          "native": 397,
+          "reference": 398
+        },
+        {
+          "delta": 0,
+          "edge": "y",
+          "label": "department",
+          "native": 290,
+          "reference": 290
+        },
+        {
+          "delta": -3,
+          "edge": "width",
+          "label": "department",
+          "native": 41,
+          "reference": 44
+        },
+        {
+          "delta": 1,
+          "edge": "height",
+          "label": "department",
+          "native": 14,
+          "reference": 13
+        }
+      ],
+      "measured": 28,
+      "missing": [],
+      "native_sha256": "d25a85525ca438d00c476d81aa2a70ba64800d74671e225a666b9a79615e585c",
+      "reference_sha256": "42c82521d5814c35a7504136e50811ad7eb08acd1e91baf84d04ad6fd876f547",
+      "viewport": [
+        760,
+        760
+      ],
+      "within_2px": 15
+    }
+  ],
+  "scope": "Fixed synthetic labels only; OCR is not layout bounds or complete typography parity. A missing or unmatched label cannot pass."
+}

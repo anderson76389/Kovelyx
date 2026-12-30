@@ -1,0 +1,45 @@
+[package]
+name = "nuvio-gpui-tracking"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[lib]
+# The included files bring the fallback app's own tests, which need that app and run there.
+test = false
+doctest = false
+
+[dependencies]
+nuvio-gpui-tracking-macros = { path = "macros" }
+nuvio-addons = { path = "../../../crates/nuvio-addons" }
+nuvio-core = { path = "../../../crates/nuvio-core" }
+nuvio-engines = { path = "../../../crates/nuvio-engines" }
+nuvio-metadata = { path = "../../../crates/nuvio-metadata" }
+nuvio-net = { path = "../../../crates/nuvio-net" }
+nuvio-player = { path = "../../../crates/nuvio-player", default-features = false }
+nuvio-storage = { path = "../../../crates/nuvio-storage" }
+nuvio-sync = { path = "../../../crates/nuvio-sync" }
+nuvio-trackers = { path = "../../../crates/nuvio-trackers" }
+env_logger = { version = "0.11", default-features = false, features = ["auto-color", "humantime"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+futures = "0.3"
+indexmap = "2"
+log = "0.4"
+regex = "1"
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+rodio = { version = "0.23", default-features = false, features = ["playback", "wav"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+sys-locale = "0.3"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+
+# The video players a Linux desktop knows of. The fallback app gets these with GTK.
+[target.'cfg(target_os = "linux")'.dependencies]
+gio = "0.22"
+gio-unix = "0.22"
+glib = "0.22"

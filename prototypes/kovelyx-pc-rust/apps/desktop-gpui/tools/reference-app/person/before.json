@@ -1,0 +1,440 @@
+{
+  "cases": [
+    {
+      "anchors": [
+        {
+          "anchor": "avatar.x",
+          "delta": 0,
+          "native": 49,
+          "reference": 49
+        },
+        {
+          "anchor": "avatar.y",
+          "delta": 0,
+          "native": 115,
+          "reference": 115
+        },
+        {
+          "anchor": "avatar.width",
+          "delta": 0,
+          "native": 144,
+          "reference": 144
+        },
+        {
+          "anchor": "avatar.height",
+          "delta": 0,
+          "native": 144,
+          "reference": 144
+        },
+        {
+          "anchor": "popular.0.x",
+          "delta": 20,
+          "native": 453,
+          "reference": 433
+        },
+        {
+          "anchor": "popular.0.y",
+          "delta": 6,
+          "native": 90,
+          "reference": 84
+        },
+        {
+          "anchor": "popular.0.width",
+          "delta": -56,
+          "native": 120,
+          "reference": 176
+        },
+        {
+          "anchor": "popular.0.height",
+          "delta": -83,
+          "native": 178,
+          "reference": 261
+        },
+        {
+          "anchor": "popular.1.x",
+          "delta": -36,
+          "native": 583,
+          "reference": 619
+        },
+        {
+          "anchor": "popular.1.y",
+          "delta": 6,
+          "native": 90,
+          "reference": 84
+        },
+        {
+          "anchor": "popular.1.width",
+          "delta": -56,
+          "native": 120,
+          "reference": 176
+        },
+        {
+          "anchor": "popular.1.height",
+          "delta": -83,
+          "native": 178,
+          "reference": 261
+        },
+        {
+          "anchor": "popular.2.x",
+          "delta": -92,
+          "native": 713,
+          "reference": 805
+        },
+        {
+          "anchor": "popular.2.y",
+          "delta": 6,
+          "native": 90,
+          "reference": 84
+        },
+        {
+          "anchor": "popular.2.width",
+          "delta": -56,
+          "native": 120,
+          "reference": 176
+        },
+        {
+          "anchor": "popular.2.height",
+          "delta": -83,
+          "native": 178,
+          "reference": 261
+        },
+        {
+          "anchor": "latest.0.x",
+          "delta": 20,
+          "native": 453,
+          "reference": 433
+        },
+        {
+          "anchor": "latest.0.y",
+          "delta": -54,
+          "native": 405,
+          "reference": 459
+        },
+        {
+          "anchor": "latest.0.width",
+          "delta": -56,
+          "native": 120,
+          "reference": 176
+        },
+        {
+          "anchor": "latest.0.height",
+          "delta": -83,
+          "native": 178,
+          "reference": 261
+        },
+        {
+          "anchor": "latest.1.x",
+          "delta": -36,
+          "native": 583,
+          "reference": 619
+        },
+        {
+          "anchor": "latest.1.y",
+          "delta": -54,
+          "native": 405,
+          "reference": 459
+        },
+        {
+          "anchor": "latest.1.width",
+          "delta": -56,
+          "native": 120,
+          "reference": 176
+        },
+        {
+          "anchor": "latest.1.height",
+          "delta": -83,
+          "native": 178,
+          "reference": 261
+        }
+      ],
+      "exact_rgb_pixel_fraction": 0.463936,
+      "geometry_and_color_pass": false,
+      "measured_geometry_edges": 24,
+      "missing_or_color_mismatch": [
+        "popular:placeholder-color",
+        "latest:placeholder-color"
+      ],
+      "native": {
+        "avatar": [
+          49,
+          115,
+          144,
+          144
+        ],
+        "latest": {
+          "art": [
+            [
+              453,
+              405,
+              120,
+              178
+            ],
+            [
+              583,
+              405,
+              120,
+              178
+            ]
+          ],
+          "gray": 34
+        },
+        "popular": {
+          "art": [
+            [
+              453,
+              90,
+              120,
+              178
+            ],
+            [
+              583,
+              90,
+              120,
+              178
+            ],
+            [
+              713,
+              90,
+              120,
+              178
+            ]
+          ],
+          "gray": 34
+        }
+      },
+      "native_sha256": "27112c19601fc05b8e82c2ffb79f4434f9e750ee3edd3a86f067b64cab149b18",
+      "pixel_fraction_channel_delta_gt16": 0.055216,
+      "reference": {
+        "avatar": [
+          49,
+          115,
+          144,
+          144
+        ],
+        "latest": {
+          "art": [
+            [
+              433,
+              459,
+              176,
+              261
+            ],
+            [
+              619,
+              459,
+              176,
+              261
+            ]
+          ],
+          "gray": 26
+        },
+        "popular": {
+          "art": [
+            [
+              433,
+              84,
+              176,
+              261
+            ],
+            [
+              619,
+              84,
+              176,
+              261
+            ],
+            [
+              805,
+              84,
+              176,
+              261
+            ]
+          ],
+          "gray": 26
+        }
+      },
+      "reference_sha256": "d5a9c1f44a51954884476400c5965b742eb47b7ba3d4373c16ede52b3c60db70",
+      "viewport": [
+        1060,
+        760
+      ],
+      "within_2px": 4
+    },
+    {
+      "anchors": [
+        {
+          "anchor": "avatar.x",
+          "delta": 0,
+          "native": 311,
+          "reference": 311
+        },
+        {
+          "anchor": "avatar.y",
+          "delta": 1,
+          "native": 49,
+          "reference": 48
+        },
+        {
+          "anchor": "avatar.width",
+          "delta": 0,
+          "native": 138,
+          "reference": 138
+        },
+        {
+          "anchor": "avatar.height",
+          "delta": -1,
+          "native": 138,
+          "reference": 139
+        },
+        {
+          "anchor": "popular.0.x",
+          "delta": 0,
+          "native": 20,
+          "reference": 20
+        },
+        {
+          "anchor": "popular.0.y",
+          "delta": 34,
+          "native": 445,
+          "reference": 411
+        },
+        {
+          "anchor": "popular.0.width",
+          "delta": -56,
+          "native": 120,
+          "reference": 176
+        },
+        {
+          "anchor": "popular.0.height",
+          "delta": -83,
+          "native": 178,
+          "reference": 261
+        },
+        {
+          "anchor": "popular.1.x",
+          "delta": -56,
+          "native": 150,
+          "reference": 206
+        },
+        {
+          "anchor": "popular.1.y",
+          "delta": 34,
+          "native": 445,
+          "reference": 411
+        },
+        {
+          "anchor": "popular.1.width",
+          "delta": -56,
+          "native": 120,
+          "reference": 176
+        },
+        {
+          "anchor": "popular.1.height",
+          "delta": -83,
+          "native": 178,
+          "reference": 261
+        },
+        {
+          "anchor": "popular.2.x",
+          "delta": -112,
+          "native": 280,
+          "reference": 392
+        },
+        {
+          "anchor": "popular.2.y",
+          "delta": 34,
+          "native": 445,
+          "reference": 411
+        },
+        {
+          "anchor": "popular.2.width",
+          "delta": -56,
+          "native": 120,
+          "reference": 176
+        },
+        {
+          "anchor": "popular.2.height",
+          "delta": -83,
+          "native": 178,
+          "reference": 261
+        }
+      ],
+      "exact_rgb_pixel_fraction": 0.420009,
+      "geometry_and_color_pass": false,
+      "measured_geometry_edges": 16,
+      "missing_or_color_mismatch": [
+        "popular:placeholder-color"
+      ],
+      "native": {
+        "avatar": [
+          311,
+          49,
+          138,
+          138
+        ],
+        "popular": {
+          "art": [
+            [
+              20,
+              445,
+              120,
+              178
+            ],
+            [
+              150,
+              445,
+              120,
+              178
+            ],
+            [
+              280,
+              445,
+              120,
+              178
+            ]
+          ],
+          "gray": 34
+        }
+      },
+      "native_sha256": "92583623404e411179f002443937ead3d28d9b4779fe59038d8ab42962fa3a39",
+      "pixel_fraction_channel_delta_gt16": 0.042251,
+      "reference": {
+        "avatar": [
+          311,
+          48,
+          138,
+          139
+        ],
+        "popular": {
+          "art": [
+            [
+              20,
+              411,
+              176,
+              261
+            ],
+            [
+              206,
+              411,
+              176,
+              261
+            ],
+            [
+              392,
+              411,
+              176,
+              261
+            ]
+          ],
+          "gray": 26
+        }
+      },
+      "reference_sha256": "42c82521d5814c35a7504136e50811ad7eb08acd1e91baf84d04ad6fd876f547",
+      "viewport": [
+        760,
+        760
+      ],
+      "within_2px": 5
+    }
+  ],
+  "scope": "Two same-state, same-size offscreen Linux component renders. Exact RGB comparison; geometric gate measures only colored art interiors, not type, interactions or full-app parity."
+}

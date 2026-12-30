@@ -1,0 +1,623 @@
+{
+ "features": {
+  "card_depth_style_settings_payload": "{\"depth\":\"FLAT\"}",
+  "collection_mobile_settings_payload": "{\"mobileOnly\":true}",
+  "continue_watching_settings_payload": "{\"style\":\"WIDE\"}",
+  "custom_poster_enabled_screens": "home,search",
+  "custom_poster_url_pattern": "https://img.example/{imdb}.jpg",
+  "debrid_settings": {
+   "debrid_cloud_library_enabled": {
+    "type": "boolean",
+    "value": false
+   },
+   "debrid_enabled": {
+    "type": "boolean",
+    "value": true
+   },
+   "debrid_format_server_results": {
+    "type": "boolean",
+    "value": true
+   },
+   "debrid_instant_playback_preparation_limit": {
+    "type": "int",
+    "value": 10
+   },
+   "debrid_preferred_resolver_provider_id": {
+    "type": "string",
+    "value": "upstream-debrid_preferred_resolver_provider_id"
+   },
+   "debrid_stream_codec_filter": {
+    "type": "string",
+    "value": "upstream-debrid_stream_codec_filter"
+   },
+   "debrid_stream_description_template": {
+    "type": "string",
+    "value": "upstream-debrid_stream_description_template"
+   },
+   "debrid_stream_dolby_vision_filter": {
+    "type": "string",
+    "value": "upstream-debrid_stream_dolby_vision_filter"
+   },
+   "debrid_stream_hdr_filter": {
+    "type": "string",
+    "value": "upstream-debrid_stream_hdr_filter"
+   },
+   "debrid_stream_max_results": {
+    "type": "int",
+    "value": 11
+   },
+   "debrid_stream_minimum_quality": {
+    "type": "string",
+    "value": "upstream-debrid_stream_minimum_quality"
+   },
+   "debrid_stream_name_template": {
+    "type": "string",
+    "value": "upstream-debrid_stream_name_template"
+   },
+   "debrid_stream_preferences": {
+    "type": "string",
+    "value": "upstream-debrid_stream_preferences"
+   },
+   "debrid_stream_sort_mode": {
+    "type": "string",
+    "value": "upstream-debrid_stream_sort_mode"
+   }
+  },
+  "mdblist_settings": {
+   "mdblist_enabled": {
+    "type": "boolean",
+    "value": true
+   },
+   "mdblist_rating_order": {
+    "type": "string",
+    "value": "audience,imdb,metacritic,tomatoes,tmdb,trakt,letterboxd,mal"
+   },
+   "mdblist_show_on_hero": {
+    "type": "boolean",
+    "value": true
+   },
+   "mdblist_use_audience": {
+    "type": "boolean",
+    "value": true
+   },
+   "mdblist_use_imdb": {
+    "type": "boolean",
+    "value": true
+   },
+   "mdblist_use_letterboxd": {
+    "type": "boolean",
+    "value": false
+   },
+   "mdblist_use_mal": {
+    "type": "boolean",
+    "value": false
+   },
+   "mdblist_use_metacritic": {
+    "type": "boolean",
+    "value": false
+   },
+   "mdblist_use_tmdb": {
+    "type": "boolean",
+    "value": false
+   },
+   "mdblist_use_tomatoes": {
+    "type": "boolean",
+    "value": true
+   },
+   "mdblist_use_trakt": {
+    "type": "boolean",
+    "value": true
+   }
+  },
+  "meta_screen_settings_payload": "{\"showCast\":false}",
+  "notifications_settings": {
+   "episode_release_alerts_enabled": true
+  },
+  "player_settings": {
+   "addon_subtitle_startup_mode": {
+    "type": "string",
+    "value": "upstream-addon_subtitle_startup_mode"
+   },
+   "android_exo_chapters_enabled": {
+    "type": "boolean",
+    "value": false
+   },
+   "android_libmpv_hardware_decoding_enabled": {
+    "type": "boolean",
+    "value": false
+   },
+   "android_libmpv_video_output": {
+    "type": "string",
+    "value": "upstream-android_libmpv_video_output"
+   },
+   "android_libmpv_yuv420p_enabled": {
+    "type": "boolean",
+    "value": true
+   },
+   "android_playback_engine": {
+    "type": "string",
+    "value": "upstream-android_playback_engine"
+   },
+   "animeskip_enabled": {
+    "type": "boolean",
+    "value": true
+   },
+   "audio_amplification_db": {
+    "type": "int",
+    "value": 46
+   },
+   "audio_output_channels": {
+    "type": "string",
+    "value": "upstream-audio_output_channels"
+   },
+   "auto_skip_movie_credits": {
+    "type": "boolean",
+    "value": false
+   },
+   "auto_skip_post_credits": {
+    "type": "boolean",
+    "value": true
+   },
+   "auto_skip_segment_types": {
+    "type": "string_set",
+    "value": [
+     "intro",
+     "movie-credits"
+    ]
+   },
+   "auto_switch_playback_engine_on_error": {
+    "type": "boolean",
+    "value": false
+   },
+   "center_mix_level_db": {
+    "type": "int",
+    "value": 50
+   },
+   "chapter_title_enabled": {
+    "type": "boolean",
+    "value": true
+   },
+   "decoder_priority": {
+    "type": "int",
+    "value": 52
+   },
+   "downmix_enabled": {
+    "type": "boolean",
+    "value": true
+   },
+   "external_player_forward_subtitles": {
+    "type": "boolean",
+    "value": true
+   },
+   "external_player_send_skip_segments": {
+    "type": "boolean",
+    "value": false
+   },
+   "hold_to_speed_enabled": {
+    "type": "boolean",
+    "value": false
+   },
+   "hold_to_speed_value": {
+    "type": "float",
+    "value": 0.95
+   },
+   "ios_audio_output_mode": {
+    "type": "string",
+    "value": "upstream-ios_audio_output_mode"
+   },
+   "ios_brightness": {
+    "type": "int",
+    "value": 95
+   },
+   "ios_contrast": {
+    "type": "int",
+    "value": 96
+   },
+   "ios_deband_enabled": {
+    "type": "boolean",
+    "value": true
+   },
+   "ios_extended_dynamic_range_enabled": {
+    "type": "boolean",
+    "value": false
+   },
+   "ios_gamma": {
+    "type": "int",
+    "value": 98
+   },
+   "ios_hardware_decoder_mode": {
+    "type": "string",
+    "value": "upstream-ios_hardware_decoder_mode"
+   },
+   "ios_hdr_compute_peak_enabled": {
+    "type": "boolean",
+    "value": false
+   },
+   "ios_interpolation_enabled": {
+    "type": "boolean",
+    "value": false
+   },
+   "ios_saturation": {
+    "type": "int",
+    "value": 97
+   },
+   "ios_target_colorspace_hint_enabled": {
+    "type": "boolean",
+    "value": true
+   },
+   "ios_target_primaries": {
+    "type": "string",
+    "value": "upstream-ios_target_primaries"
+   },
+   "ios_target_transfer": {
+    "type": "string",
+    "value": "upstream-ios_target_transfer"
+   },
+   "ios_tone_mapping_mode": {
+    "type": "string",
+    "value": "upstream-ios_tone_mapping_mode"
+   },
+   "ios_video_output_preset": {
+    "type": "string",
+    "value": "upstream-ios_video_output_preset"
+   },
+   "libass_render_mode": {
+    "type": "string",
+    "value": "upstream-libass_render_mode"
+   },
+   "libass_render_scale": {
+    "type": "string",
+    "value": "upstream-libass_render_scale"
+   },
+   "libass_render_type": {
+    "type": "string",
+    "value": "upstream-libass_render_type"
+   },
+   "maintain_original_audio_on_downmix": {
+    "type": "boolean",
+    "value": true
+   },
+   "map_dv7_to_hevc": {
+    "type": "boolean",
+    "value": true
+   },
+   "next_episode_threshold_minutes_before_end_v2": {
+    "type": "float",
+    "value": 0.95
+   },
+   "next_episode_threshold_mode": {
+    "type": "string",
+    "value": "upstream-next_episode_threshold_mode"
+   },
+   "next_episode_threshold_percent_v2": {
+    "type": "float",
+    "value": 2.25
+   },
+   "night_mode": {
+    "type": "string",
+    "value": "upstream-night_mode"
+   },
+   "nvidia_rtx_hdr_enabled": {
+    "type": "boolean",
+    "value": false
+   },
+   "nvidia_rtx_super_resolution_enabled": {
+    "type": "boolean",
+    "value": true
+   },
+   "pause_overlay_enabled": {
+    "type": "boolean",
+    "value": true
+   },
+   "persist_audio_amplification": {
+    "type": "boolean",
+    "value": true
+   },
+   "preferred_audio_language": {
+    "type": "string",
+    "value": "upstream-preferred_audio_language"
+   },
+   "preferred_subtitle_language": {
+    "type": "string",
+    "value": "upstream-preferred_subtitle_language"
+   },
+   "preload_next_episode_sources": {
+    "type": "boolean",
+    "value": true
+   },
+   "remember_brightness": {
+    "type": "boolean",
+    "value": true
+   },
+   "remember_audio_delay_per_device": {
+    "type": "boolean",
+    "value": false
+   },
+   "resize_mode": {
+    "type": "string",
+    "value": "upstream-resize_mode"
+   },
+   "secondary_preferred_audio_language": {
+    "type": "string",
+    "value": "upstream-secondary_preferred_audio_language"
+   },
+   "secondary_preferred_subtitle_language": {
+    "type": "string",
+    "value": "upstream-secondary_preferred_subtitle_language"
+   },
+   "show_loading_overlay": {
+    "type": "boolean",
+    "value": true
+   },
+   "show_parental_guide": {
+    "type": "boolean",
+    "value": false
+   },
+   "show_player_loading_status": {
+    "type": "boolean",
+    "value": false
+   },
+   "skip_intro_enabled": {
+    "type": "boolean",
+    "value": false
+   },
+   "still_watching_enabled": {
+    "type": "boolean",
+    "value": false
+   },
+   "still_watching_episode_threshold": {
+    "type": "int",
+    "value": 67
+   },
+   "stream_auto_play_fallback_max_sources": {
+    "type": "int",
+    "value": 62
+   },
+   "stream_auto_play_fallback_on_failure": {
+    "type": "boolean",
+    "value": true
+   },
+   "stream_auto_play_fallback_startup_timeout_seconds": {
+    "type": "int",
+    "value": 63
+   },
+   "stream_auto_play_mode": {
+    "type": "string",
+    "value": "upstream-stream_auto_play_mode"
+   },
+   "stream_auto_play_next_episode_enabled": {
+    "type": "boolean",
+    "value": true
+   },
+   "stream_auto_play_next_episode_fallback_enabled": {
+    "type": "boolean",
+    "value": false
+   },
+   "stream_auto_play_prefer_binge_group": {
+    "type": "boolean",
+    "value": true
+   },
+   "stream_auto_play_regex": {
+    "type": "string",
+    "value": "upstream-stream_auto_play_regex"
+   },
+   "stream_auto_play_reuse_binge_group": {
+    "type": "boolean",
+    "value": false
+   },
+   "stream_auto_play_selected_addons": {
+    "type": "string_set",
+    "value": [
+     "addon.a.manifest",
+     "addon.b"
+    ]
+   },
+   "stream_auto_play_selected_plugins": {
+    "type": "string_set",
+    "value": [
+     "addon.a.manifest",
+     "addon.b"
+    ]
+   },
+   "stream_auto_play_source": {
+    "type": "string",
+    "value": "upstream-stream_auto_play_source"
+   },
+   "stream_auto_play_timeout_seconds": {
+    "type": "int",
+    "value": 60
+   },
+   "stream_reuse_last_link_cache_hours": {
+    "type": "int",
+    "value": 36
+   },
+   "stream_reuse_last_link_enabled": {
+    "type": "boolean",
+    "value": true
+   },
+   "subtitle_appearance": {
+    "type": "string",
+    "value": "upstream-subtitle_appearance"
+   },
+   "subtitle_ass_style": {
+    "type": "string",
+    "value": "upstream-subtitle_ass_style"
+   },
+   "subtitle_background_color": {
+    "type": "string",
+    "value": "upstream-subtitle_background_color"
+   },
+   "subtitle_bold": {
+    "type": "boolean",
+    "value": false
+   },
+   "subtitle_bottom_offset": {
+    "type": "int",
+    "value": 30
+   },
+   "subtitle_font_size_sp": {
+    "type": "int",
+    "value": 29
+   },
+   "subtitle_outline_color": {
+    "type": "string",
+    "value": "upstream-subtitle_outline_color"
+   },
+   "subtitle_outline_enabled": {
+    "type": "boolean",
+    "value": false
+   },
+   "subtitle_outline_width": {
+    "type": "int",
+    "value": 27
+   },
+   "subtitle_show_only_preferred_languages": {
+    "type": "boolean",
+    "value": true
+   },
+   "subtitle_strip_sdh": {
+    "type": "boolean",
+    "value": true
+   },
+   "subtitle_text_color": {
+    "type": "string",
+    "value": "upstream-subtitle_text_color"
+   },
+   "subtitle_use_forced_subtitles": {
+    "type": "boolean",
+    "value": false
+   },
+   "touch_gestures_enabled": {
+    "type": "boolean",
+    "value": false
+   },
+   "tunneling_enabled": {
+    "type": "boolean",
+    "value": false
+   },
+   "use_libass": {
+    "type": "boolean",
+    "value": false
+   }
+  },
+  "poster_card_style_settings_payload": "{\"cornerRadiusDp\":8}",
+  "stream_badge_settings": {
+   "player_badge_source": {
+    "type": "string",
+    "value": "upstream-player_badge_source"
+   },
+   "show_badges_in_player": {
+    "type": "boolean",
+    "value": true
+   },
+   "show_file_size_badges": {
+    "type": "boolean",
+    "value": false
+   },
+   "stream_background_mode": {
+    "type": "string",
+    "value": "upstream-stream_background_mode"
+   },
+   "stream_badge_placement": {
+    "type": "string",
+    "value": "upstream-stream_badge_placement"
+   },
+   "stream_badge_rules": {
+    "type": "string",
+    "value": "upstream-stream_badge_rules"
+   }
+  },
+  "theme_settings": {
+   "amoled_enabled": {
+    "type": "boolean",
+    "value": true
+   },
+   "custom_theme_colors": {
+    "type": "string",
+    "value": "upstream-custom_theme_colors"
+   },
+   "desktop_navigation_layout": {
+    "type": "string",
+    "value": "upstream-desktop_navigation_layout"
+   },
+   "liquid_glass_native_tab_bar_enabled": {
+    "type": "boolean",
+    "value": false
+   },
+   "nav_bar_glow_enabled": {
+    "type": "boolean",
+    "value": true
+   },
+   "nav_bar_style": {
+    "type": "string",
+    "value": "upstream-nav_bar_style"
+   },
+   "selected_theme": {
+    "type": "string",
+    "value": "upstream-selected_theme"
+   }
+  },
+  "tmdb_settings": {
+   "tmdb_enabled": {
+    "type": "boolean",
+    "value": true
+   },
+   "tmdb_language": {
+    "type": "string",
+    "value": "upstream-tmdb_language"
+   },
+   "tmdb_use_artwork": {
+    "type": "boolean",
+    "value": false
+   },
+   "tmdb_use_basic_info": {
+    "type": "boolean",
+    "value": true
+   },
+   "tmdb_use_collections": {
+    "type": "boolean",
+    "value": true
+   },
+   "tmdb_use_credits": {
+    "type": "boolean",
+    "value": true
+   },
+   "tmdb_use_details": {
+    "type": "boolean",
+    "value": false
+   },
+   "tmdb_use_episodes": {
+    "type": "boolean",
+    "value": false
+   },
+   "tmdb_use_more_like_this": {
+    "type": "boolean",
+    "value": false
+   },
+   "tmdb_use_networks": {
+    "type": "boolean",
+    "value": true
+   },
+   "tmdb_use_productions": {
+    "type": "boolean",
+    "value": false
+   },
+   "tmdb_use_season_posters": {
+    "type": "boolean",
+    "value": true
+   },
+   "tmdb_use_trailers": {
+    "type": "boolean",
+    "value": true
+   }
+  },
+  "trakt_comments_settings": {
+   "trakt_comments_enabled": {
+    "type": "boolean",
+    "value": true
+   }
+  },
+  "trakt_settings_payload": "{\"watchProgressSource\":\"TRAKT\",\"continueWatchingDaysCap\":30,\"librarySourceMode\":\"LOCAL\",\"moreLikeThisSource\":\"TMDB\",\"simklAnimeIdPreference\":\"MAL\",\"ratingSource\":\"simkl\"}"
+ },
+ "version": 4
+}

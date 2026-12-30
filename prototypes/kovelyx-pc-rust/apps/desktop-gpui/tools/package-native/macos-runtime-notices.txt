@@ -1,0 +1,87 @@
+Nuvio-rs for macOS comes with programs and libraries of others. Nuvio-rs itself is under the GNU
+General Public License, version 3 (LICENSE.txt). Its source: https://github.com/haaihond/NuvioDesktop-rs
+
+Contents/MacOS/*.dylib
+  The player library of mpv 0.38.0 with FFmpeg 7.0.1, and the libraries they use. They are the files that
+  the desktop app NuvioDesktop is distributed with: https://github.com/NuvioMedia/NuvioDesktop
+  (composeApp/src/desktopMain/native/macos/runtime)
+
+  GNU General Public License, version 2 or later
+    libmpv                      https://github.com/mpv-player/mpv
+    libpostproc and the parts of FFmpeg that need it
+                                https://github.com/FFmpeg/FFmpeg
+    librubberband               https://github.com/breakfastquay/rubberband
+    libvidstab                  https://github.com/georgmartius/vid.stab
+  GNU General Public License, version 3, with the GCC Runtime Library Exception (Intel only)
+    libgcc_s, libstdc++         https://gcc.gnu.org
+  GNU Lesser General Public License, version 2.1 or later, or version 3 or later
+    libavcodec, libavdevice, libavfilter, libavformat, libavutil, libswresample, libswscale
+                                https://github.com/FFmpeg/FFmpeg
+    libbluray                   https://code.videolan.org/videolan/libbluray
+    libfribidi                  https://github.com/fribidi/fribidi
+    libglib, libintl            https://gitlab.gnome.org/GNOME/glib, https://www.gnu.org/software/gettext
+    libgmp, libhogweed, libnettle
+                                https://gmplib.org, https://www.lysator.liu.se/~nisse/nettle
+    libgnutls, libtasn1         https://www.gnutls.org, https://www.gnu.org/software/libtasn1
+    libidn2, libunistring       https://www.gnu.org/software/libidn, https://www.gnu.org/software/libunistring
+    libplacebo                  https://code.videolan.org/videolan/libplacebo
+    libsoxr                     https://sourceforge.net/projects/soxr
+  Mozilla Public License, version 2.0
+    libzmq                      https://github.com/zeromq/libzmq
+    libuchardet, version 1.1    https://www.freedesktop.org/wiki/Software/uchardet
+  Apache License, version 2.0
+    libhwy                      https://github.com/google/highway
+    libshaderc_shared           https://github.com/google/shaderc
+    libvulkan                   https://github.com/KhronosGroup/Vulkan-Loader
+  BSD licenses
+    libarchive                  https://github.com/libarchive/libarchive
+    libdav1d                    https://code.videolan.org/videolan/dav1d
+    libjpeg                     https://github.com/libjpeg-turbo/libjpeg-turbo
+    libjxl, libjxl_cms, libjxl_threads
+                                https://github.com/libjxl/libjxl
+    liblz4                      https://github.com/lz4/lz4
+    libp11-kit                  https://github.com/p11-glue/p11-kit
+    libpcre2                    https://github.com/PCRE2Project/pcre2
+    libsamplerate               https://github.com/libsndfile/libsamplerate
+    libsnappy                   https://github.com/google/snappy
+    libspeex                    https://gitlab.xiph.org/xiph/speex
+    libwebp, libwebpmux, libsharpyuv
+                                https://chromium.googlesource.com/webm/libwebp
+    libzstd                     https://github.com/facebook/zstd
+  MIT, ISC, zlib and similar licenses
+    libX11, libXau, libXdmcp, libxcb, libxcb-shape, libxcb-shm, libxcb-xfixes
+                                https://www.x.org
+    libass                      https://github.com/libass/libass
+    libbrotlicommon, libbrotlidec, libbrotlienc
+                                https://github.com/google/brotli
+    libfontconfig               https://www.freedesktop.org/wiki/Software/fontconfig
+    libfreetype (FreeType License)
+                                https://freetype.org
+    libgraphite2                https://github.com/silnrsi/graphite
+    libharfbuzz                 https://github.com/harfbuzz/harfbuzz
+    liblcms2                    https://github.com/mm2/Little-CMS
+    libluajit                   https://luajit.org
+    libmujs                     https://github.com/ccxvii/mujs
+    libpng16 (PNG Reference Library License)
+                                http://www.libpng.org/pub/png/libpng.html
+    libsodium                   https://github.com/jedisct1/libsodium
+    libunibreak                 https://github.com/adah1972/libunibreak
+  Public domain, CC0, 0BSD or WTFPL
+    libb2                       https://github.com/BLAKE2/libb2
+    liblzma                     https://github.com/tukaani-project/xz
+    libzimg                     https://github.com/sekrit-twc/zimg
+
+Contents/Resources/binaries/libnuvio_engine.dylib
+  The torrent engine nuvio-engine 0.1.9: GNU General Public License, version 3.
+  https://github.com/NuvioMedia/nuvio-engine
+  It has libtorrent (BSD 3-Clause License, https://github.com/arvidn/libtorrent), Boost (Boost Software
+  License 1.0, https://www.boost.org) and OpenSSL 3 (Apache License 2.0, https://www.openssl.org).
+
+Contents/Resources/binaries/nuvio-usenet
+  The Usenet engine: GNU General Public License, version 3. https://github.com/NuvioMedia/nuvio-usenet-engine
+  Contents/Resources/licenses/usenet-engine has its notice and the licenses of what it uses.
+
+Contents/MacOS/audiosync-runtime
+  sherpa-onnx 1.13.8 (Apache License 2.0, https://github.com/k2-fsa/sherpa-onnx) and ONNX Runtime (MIT
+  License, https://github.com/microsoft/onnxruntime). Contents/Resources/licenses/audio_sync_NOTICE.md has
+  the notice for aligning subtitles by speech.

@@ -1,0 +1,26 @@
+{
+  "version": "0.1.9",
+  "apiVersion": 3,
+  "files": {
+    "windows": {
+      "path": "composeApp/src/desktopMain/native/windows/engine/nuvio_engine.dll",
+      "size": 11903488,
+      "sha256": "054d6f2b6a9dda148f71bbad56065320579b1e1a5dc49e4d8951e00bbc21723c"
+    },
+    "macos": {
+      "path": "composeApp/src/desktopMain/native/macos/engine/libnuvio_engine.dylib",
+      "size": 16755200,
+      "sha256": "2fe88f051f13f0677693c05a5cd775a19e3e54a7eafd6ee95f8a3d640a9541ba"
+    },
+    "linux": {
+      "path": "composeApp/src/desktopMain/native/linux/engine/libnuvio_engine.so",
+      "size": 12386864,
+      "sha256": "5aafc4cd8bbe862444a175b77d0cc4ef2bd99583069034d35870cfa6ccf8dedf"
+    },
+    "jvm": {
+      "path": "composeApp/libs/nuvio-engine-jvm-0.1.9.jar",
+      "size": 112032,
+      "sha256": "f3af9678e71833605a4175ab0cf29a34aa6f79ac81b2a9d817a68f0aa354048f"
+    }
+  }
+}

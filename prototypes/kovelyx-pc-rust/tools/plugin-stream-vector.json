@@ -1,0 +1,118 @@
+{
+  "scraper": {
+    "id": "https://plugins.example.invalid/alpha/manifest.json:provider",
+    "repositoryUrl": "https://plugins.example.invalid/alpha/manifest.json",
+    "name": "Alpha Provider",
+    "description": "Synthetic provider",
+    "version": "1.0.0",
+    "filename": "alpha.js",
+    "supportedTypes": ["movie", "tv"],
+    "enabled": true,
+    "manifestEnabled": true,
+    "hasSettings": false,
+    "logo": "https://plugins.example.invalid/alpha/logo.png",
+    "contentLanguage": ["en"],
+    "formats": null,
+    "code": "synthetic"
+  },
+  "group": {
+    "addonId": "plugin-repo:https://plugins.example.invalid/repo/manifest.json",
+    "addonName": "Alpha Repo"
+  },
+  "result": {
+    "title": "Vector Title",
+    "name": null,
+    "url": "https://cdn.example.invalid/vector.m3u8",
+    "quality": "1080p",
+    "size": "1.2 GB",
+    "language": "en",
+    "provider": "Alpha Provider",
+    "kind": " HLS ",
+    "seeders": null,
+    "peers": null,
+    "infoHash": null,
+    "headers": {
+      " Range ": "bytes=0-",
+      "Authorization": " Bearer synthetic ",
+      "X-Empty": "   ",
+      "": "ignored"
+    },
+    "subtitles": [
+      {
+        "url": "https://subs.example.invalid/en.vtt",
+        "language": "en",
+        "name": "English",
+        "headers": { "X-Sub": "1" }
+      }
+    ],
+    "clearKeys": "00112233445566778899aabbccddeeff:ffeeddccbbaa99887766554433221100"
+  },
+  "expected": {
+    "name": "Vector Title",
+    "title": null,
+    "description": "1080p • 1.2 GB • en",
+    "descriptionWithScraperName": "Alpha Provider • 1080p • 1.2 GB • en",
+    "url": "https://cdn.example.invalid/vector.m3u8",
+    "infoHash": null,
+    "sourceName": "Alpha Provider",
+    "addonName": "Alpha Repo",
+    "addonId": "plugin-repo:https://plugins.example.invalid/repo/manifest.json",
+    "addonLogo": "https://plugins.example.invalid/alpha/logo.png",
+    "streamType": "hls",
+    "notWebReady": true,
+    "proxyRequest": { "Authorization": "Bearer synthetic" },
+    "clearKeys": "00112233445566778899aabbccddeeff:ffeeddccbbaa99887766554433221100",
+    "externalSubtitles": [
+      {
+        "url": "https://subs.example.invalid/en.vtt",
+        "language": "en",
+        "name": "English",
+        "headers": { "X-Sub": "1" }
+      }
+    ]
+  },
+  "noHeadersResult": {
+    "title": "No Headers Title",
+    "name": "No Headers Stream",
+    "url": "https://cdn.example.invalid/no-headers.mp4",
+    "quality": null,
+    "size": null,
+    "language": null,
+    "provider": null,
+    "kind": " HTTP ",
+    "seeders": null,
+    "peers": null,
+    "infoHash": null,
+    "headers": null,
+    "subtitles": null,
+    "clearKeys": "aabb:ccdd"
+  },
+  "expectedNoHeaders": {
+    "name": "No Headers Stream",
+    "title": null,
+    "description": null,
+    "streamType": "http",
+    "notWebReady": false,
+    "proxyHeaders": null,
+    "clearKeys": "aabb:ccdd",
+    "addonLogo": "https://plugins.example.invalid/alpha/logo.png"
+  },
+  "sortInput": [
+    { "url": "stream-zeta-b", "sourceName": "Zeta", "name": "B", "description": "x" },
+    { "url": "stream-alpha-c", "sourceName": "alpha", "name": "c", "description": null },
+    { "url": "stream-alpha-A-z", "sourceName": "alpha", "name": "A", "description": "z" },
+    { "url": "stream-alpha-a-b", "sourceName": "alpha", "name": "a", "description": "b" },
+    { "url": "stream-alpha-blank-a", "sourceName": "alpha", "name": "   ", "description": "a" },
+    { "url": "stream-alpha-tie-1", "sourceName": "alpha", "name": "tie", "description": "same" },
+    { "url": "stream-alpha-tie-2", "sourceName": "alpha", "name": "tie", "description": "same" }
+  ],
+  "sortExpected": [
+    "stream-alpha-a-b",
+    "stream-alpha-A-z",
+    "stream-alpha-c",
+    "stream-alpha-blank-a",
+    "stream-alpha-tie-1",
+    "stream-alpha-tie-2",
+    "stream-zeta-b"
+  ]
+}

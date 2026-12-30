@@ -1,0 +1,20 @@
+[package]
+name = "nuvio-discord"
+description = "Shared local Discord Rich Presence IPC for the Nuvio desktop clients"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+log.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1", features = ["net", "process"] }
+
+[lints]
+workspace = true

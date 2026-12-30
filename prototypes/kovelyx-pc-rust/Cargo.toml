@@ -1,0 +1,75 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/nuvio-core",
+    "crates/nuvio-net",
+    "crates/nuvio-addons",
+    "crates/nuvio-storage",
+    "crates/nuvio-sync",
+    "crates/nuvio-party",
+    "crates/nuvio-trackers",
+    "crates/nuvio-metadata",
+    "crates/nuvio-platform",
+    "crates/nuvio-controller",
+    "crates/nuvio-discord",
+    "crates/nuvio-secret-store",
+    "crates/nuvio-player",
+    "crates/nuvio-engines",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "GPL-3.0-only"
+repository = "https://github.com/haaihond/NuvioDesktop-rs"
+publish = false
+
+[workspace.dependencies]
+nuvio-core = { path = "crates/nuvio-core" }
+nuvio-net = { path = "crates/nuvio-net" }
+nuvio-addons = { path = "crates/nuvio-addons" }
+nuvio-storage = { path = "crates/nuvio-storage" }
+nuvio-sync = { path = "crates/nuvio-sync" }
+nuvio-party = { path = "crates/nuvio-party" }
+nuvio-trackers = { path = "crates/nuvio-trackers" }
+nuvio-metadata = { path = "crates/nuvio-metadata" }
+nuvio-platform = { path = "crates/nuvio-platform" }
+nuvio-secret-store = { path = "crates/nuvio-secret-store" }
+nuvio-player = { path = "crates/nuvio-player" }
+nuvio-engines = { path = "crates/nuvio-engines" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+log = "0.4"
+libloading = "0.8"
+windows = "0.62"
+url = "2"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "charset", "http2", "system-proxy", "gzip", "brotli", "deflate"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tokio-util = "0.7"
+futures = "0.3"
+regex = "1"
+fancy-regex = "0.14"
+encoding_rs = "0.8"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+# Keep debug builds small on disk: full debuginfo made target/debug grow to
+# hundreds of GB (mostly in incremental/). Line tables still give file:line in
+# panics/backtraces; dependencies get no debuginfo.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+strip = "debuginfo"

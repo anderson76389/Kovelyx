@@ -1,0 +1,26 @@
+[package]
+name = "nuvio-storage"
+description = "Persistence for NuvioDesktop-rs: SQLite (WAL), atomic settings JSON and a read-only importer for NuvioDesktop's DesktopStorage."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+nuvio-core.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+log.workspace = true
+# SEC-07: provider tokens are sealed at rest (AES-256-GCM, key from the OS secret store).
+aes-gcm = "0.10"
+base64 = "0.22"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

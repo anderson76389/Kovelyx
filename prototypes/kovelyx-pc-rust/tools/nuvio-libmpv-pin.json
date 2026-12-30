@@ -1,0 +1,24 @@
+{
+  "version": "9419c682c",
+  "source": "NuvioDesktop composeApp/src/desktopMain/native/macos/runtime",
+  "files": {
+    "macos-arm64": {
+      "path": "composeApp/src/desktopMain/native/macos/runtime/arm64/libmpv.2.dylib",
+      "size": 3508704,
+      "sha256": "397b8fed5b24c7c60f6751c534aeff5b513af7680b2a213a1834e5953f0508dd",
+      "verifiedWith": "tools/check-macos-libmpv.py"
+    },
+    "macos-x86_64": {
+      "path": "composeApp/src/desktopMain/native/macos/runtime/x86_64/libmpv.2.dylib",
+      "size": 3640832,
+      "sha256": "eedc74ba2fabd3094439b492ff376e71657fa9492000eb5ec99f9ac111065da5",
+      "verifiedWith": "tools/check-macos-libmpv.py"
+    },
+    "windows": {
+      "path": "composeApp/src/desktopMain/native/windows/runtime/libmpv-2.dll",
+      "size": 115320296,
+      "sha256": "07c68bb211f23a218ded0a36eb12207dc3aeb44e5318ffca6ce9dcc7c3173906",
+      "verifiedWith": "Windows release bundle check at d5c9035"
+    }
+  }
+}

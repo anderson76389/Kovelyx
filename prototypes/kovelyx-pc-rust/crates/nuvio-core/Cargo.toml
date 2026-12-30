@@ -1,0 +1,23 @@
+[package]
+name = "nuvio-core"
+description = "Domain models, player contracts and theme tokens for NuvioDesktop-rs (no OS, network or disk access)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+base64 = "0.22"
+thiserror.workspace = true
+regex.workspace = true
+fancy-regex.workspace = true
+chrono.workspace = true
+url.workspace = true
+percent-encoding = "2"
+
+[lints]
+workspace = true

@@ -1,0 +1,49 @@
+[package]
+name = "nuvio-platform"
+description = "OS integration for NuvioDesktop-rs: window chrome, borderless fullscreen, display sleep inhibition."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+nuvio-core.workspace = true
+nuvio-controller = { path = "../nuvio-controller" }
+nuvio-discord = { path = "../nuvio-discord" }
+nuvio-secret-store.workspace = true
+thiserror.workspace = true
+log.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
+zbus = "5"
+
+[target.'cfg(windows)'.dependencies]
+libloading.workspace = true
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Globalization",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Power",
+    "Win32_System_SystemInformation",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", features = ["NSObject", "NSGeometry", "NSValue", "NSNotification", "NSString"] }
+objc2-app-kit = { version = "0.3.2", features = ["NSWindow", "NSView", "NSScreen", "NSGraphics", "NSResponder", "NSColor"] }
+dispatch2 = "0.3.1"
+block2 = "0.6.2"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true
