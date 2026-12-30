@@ -1,10 +1,17 @@
 // Page Paramètres : mêmes catégories que les applications (docs/SETTINGS_ORGANIZATION.md).
 import { AllDebrid, ApiError, browserSupport, manifests, normalizeLanguage } from "./core.js";
 import { ENGINES } from "./player.js";
+import { LANGUAGE_CODES, applySubtitleStyle, languageName } from "./subtitles.js";
 import { POSTER_SCREENS, buildBttr, parseBttr, resolvePoster } from "./posters.js";
 
 const NAME = "kovelyx.web.reglages";
-const DEFAULTS = { player: "interne", engine: "auto", hideUnreadable: false, posterSize: "normale", theme: "profil", amoled: "profil" };
+const DEFAULTS = { player: "interne", engine: "auto", hideUnreadable: false, posterSize: "normale", theme: "profil", amoled: "profil",
+  audio1: "appareil", audio2: "", audioFirst: true, sub1: "aucun", sub2: "", subPreferredOnly: false, subForced: false,
+  subSize: "100", subColor: "#ffffff", subBackground: "transparent", subOutline: true, subBold: false, subOffset: "0", subSdh: false,
+  speed: "1", fit: "contain", nextEpisode: false, autoPlay: false };
+export const subtitleStyle = () => ({ size: prefs.subSize, color: prefs.subColor, background: prefs.subBackground, outline: prefs.subOutline, bold: prefs.subBold, offset: prefs.subOffset, sdh: prefs.subSdh });
+export const SPEEDS = { "0.5": "0,5x", "0.75": "0,75x", "1": "Normale", "1.25": "1,25x", "1.5": "1,5x", "1.75": "1,75x", "2": "2x" };
+export const FITS = { contain: "Ajuster", cover: "Zoom", fill: "Étirer" };
 export const prefs = { ...DEFAULTS };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem(NAME) || "{}")); } catch { /* réglages illisibles : valeurs de départ */ }
 export function setPref(name, value) { prefs[name] = value; localStorage.setItem(NAME, JSON.stringify(prefs)); }
@@ -23,11 +30,12 @@ export function applyAppearance(profileTheme) {
   const set = (name, value) => value ? style.setProperty(name, value) : style.removeProperty(name);
   set("--lav", theme?.[1]); set("--sur", theme?.[2]); set("--bg", amoled ? "#000" : theme?.[3]);
   document.documentElement.dataset.affiches = prefs.posterSize;
+  applySubtitleStyle(subtitleStyle());
 }
 
 const PAGES = {
   compte: "Compte et profils", apparence: "Apparence", affiches: "Personnalisation des affiches", sources: "Contenu et sources",
-  lecture: "Lecture", services: "Services connectés", tmdb: "TMDB et langue", avance: "Avancé", apropos: "À propos",
+  lecture: "Lecture", soustitres: "Sous-titres et audio", services: "Services connectés", tmdb: "TMDB et langue", avance: "Avancé", apropos: "À propos",
 };
 const LANGUAGES = { "fr-FR": "Français", "en-US": "Anglais", "es-ES": "Espagnol", "de-DE": "Allemand", "it-IT": "Italien", "pt-PT": "Portugais" };
 const RPDB = "https://api.ratingposterdb.com/t0-free-rpdb/imdb/poster-default/{imdb_id}.jpg";
@@ -89,7 +97,7 @@ export async function settingsPage(section, ctx) {
         select("Taille des affiches", null, { petite: "Petite", normale: "Normale", grande: "Grande" }, prefs.posterSize, change("posterSize")));
     },
     affiches() {
-      const saved = session.settings.visual_custom_poster_v1.payload;
+      const saved = session.posters;
       const bttr = parseBttr(saved.pattern);
       const draft = { ...(bttr || parseBttr(buildBttr())), custom: saved.pattern || "" };
       let source = !saved.pattern ? "tmdb" : bttr ? "bttr" : saved.pattern === RPDB ? "rpdb" : "autre";
@@ -145,7 +153,39 @@ export async function settingsPage(section, ctx) {
       add(here(),
         choices("Lecteur", { interne: ["Interne", "La vidéo s'ouvre dans cette page."], externe: ["Externe", "La vidéo s'ouvre dans VLC. À choisir pour les sons DTS et Dolby."] }, prefs.player, value => setPref("player", value)),
         choices("Moteur de lecture", ENGINES, prefs.engine, value => setPref("engine", value)),
-        toggle("Masquer les liens illisibles", "Cache les liens que ce navigateur ne sait pas lire. Sans effet avec le lecteur externe.", prefs.hideUnreadable, value => setPref("hideUnreadable", value)));
+        toggle("Masquer les liens illisibles", "Cache les liens que ce navigateur ne sait pas lire. Sans effet avec le lecteur externe.", prefs.hideUnreadable, value => setPref("hideUnreadable", value)),
+        select("Vitesse de lecture", null, SPEEDS, prefs.speed, value => setPref("speed", value)),
+        select("Format de l'image", null, FITS, prefs.fit, value => setPref("fit", value)),
+        toggle("Lancer le premier lien compatible", "Démarre la vidéo sans choisir de lien, si un lien devrait marcher ici.", prefs.autoPlay, value => setPref("autoPlay", value)),
+        toggle("Lecture automatique de l'épisode suivant", "Cherche et lance l'épisode suivant à la fin de la vidéo.", prefs.nextEpisode, value => setPref("nextEpisode", value)));
+    },
+    soustitres() {
+      const languages = Object.fromEntries(LANGUAGE_CODES.map(code => [code, languageName(code)]));
+      const sample = h("p", { class: "exemple" }, "Exemple de sous-titre");
+      const draw = () => {
+        const style = subtitleStyle(), css = sample.style;
+        css.fontSize = `${style.size * 0.22}px`; css.color = style.color; css.fontWeight = style.bold ? 700 : 400;
+        css.backgroundColor = style.background; css.textShadow = style.outline ? "0 0 3px #000,1px 1px 2px #000,-1px -1px 2px #000" : "none";
+      };
+      const change = name => value => { setPref(name, value); applySubtitleStyle(subtitleStyle()); draw(); };
+      add(here(), h("h3", {}, "Audio"),
+        select("Langue audio préférée", null, { appareil: "Langue de l'appareil", ...languages }, prefs.audio1, change("audio1")),
+        select("Langue audio secondaire", null, { "": "Aucune", ...languages }, prefs.audio2, change("audio2")),
+        toggle("Liens dans ma langue d'abord", "Trie les liens d'après leur nom : VF, MULTI, VOSTFR. Souvent le seul moyen de choisir la langue dans un navigateur.", prefs.audioFirst, change("audioFirst")),
+        h("h3", {}, "Sous-titres"),
+        select("Langue des sous-titres préférée", "Les sous-titres de cette langue s'affichent tout seuls au démarrage.", { aucun: "Aucun", appareil: "Langue de l'appareil", ...languages }, prefs.sub1, change("sub1")),
+        select("Langue des sous-titres secondaire", null, { "": "Aucune", ...languages }, prefs.sub2, change("sub2")),
+        toggle("Utiliser les sous-titres forcés", "Privilégie les sous-titres forcés quand la vidéo en contient.", prefs.subForced, change("subForced")),
+        toggle("Afficher uniquement les langues préférées", "N'affiche que les sous-titres correspondant à vos langues.", prefs.subPreferredOnly, change("subPreferredOnly")),
+        toggle("Nettoyer les sous-titres pour malentendants", "Masque les descriptions sonores et les noms des personnages.", prefs.subSdh, change("subSdh")),
+        h("h3", {}, "Style"), sample,
+        select("Taille des sous-titres", null, { 60: "Très petite", 80: "Petite", 100: "Normale", 130: "Grande", 170: "Très grande" }, prefs.subSize, change("subSize")),
+        select("Couleur du texte", null, { "#ffffff": "Blanc", "#ffd700": "Jaune", "#00e5ff": "Cyan", "#ff5c5c": "Rouge", "#00ff88": "Vert", "#f97316": "Orange" }, prefs.subColor, change("subColor")),
+        select("Couleur d'arrière-plan", null, { transparent: "Transparent", "rgba(0,0,0,.55)": "Noir léger", "rgba(0,0,0,.85)": "Noir" }, prefs.subBackground, change("subBackground")),
+        select("Décalage vertical", null, { 0: "En bas", 1: "Un peu plus haut", 3: "Plus haut" }, prefs.subOffset, change("subOffset")),
+        toggle("Contour", "Dessine une bordure autour du texte.", prefs.subOutline, change("subOutline")),
+        toggle("Gras", null, prefs.subBold, change("subBold")));
+      draw();
     },
     services() {
       const draw = () => {
@@ -164,7 +204,7 @@ export async function settingsPage(section, ctx) {
       const options = { ...LANGUAGES }; options[session.language] ??= session.language;
       add(shared(), info("Clé TMDB", session.tmdbKey ? "Partagée par le profil" : "Absente"),
         select("Langue préférée", "Langue des titres, des résumés et des affiches d'origine.", options, session.language, value =>
-          save("metadata_language_v1", { ...session.settings.metadata_language_v1.payload, language: value }, () => { session.language = normalizeLanguage(value); })));
+          save("metadata_language_v1", { language: value }, () => { session.language = normalizeLanguage(value); })));
       if (!session.tmdbKey) add(h("p", { class: "meta" }, "Pour la partager : sur PC, Paramètres, TMDB, « Partager mes accès catalogues »."));
     },
     avance() {
@@ -176,7 +216,7 @@ export async function settingsPage(section, ctx) {
     },
     apropos() {
       const link = (href, label) => h("a", { href, target: "_blank", rel: "noopener noreferrer", class: "souligne" }, label);
-      add(h("p", {}, "Kovelyx Web est un essai. Il lit votre compte Kovelyx et n'enregistre pas encore votre progression."),
+      add(h("p", {}, "Kovelyx Web est un essai. Il lit votre compte Kovelyx et y enregistre votre progression, comme les applications."),
         h("p", {}, "Code source : ", link("https://github.com/anderson76389/Kovelyx", "Kovelyx sur GitHub"), ", licence GPL-3.0."),
         h("p", {}, "Shaka Player, © Google : ", link("./vendor/shaka/LICENSE", "licence Apache 2.0"), "."),
         h("p", {}, "Ce produit utilise l'API TMDB, mais n'est ni approuvé ni certifié par TMDB."));

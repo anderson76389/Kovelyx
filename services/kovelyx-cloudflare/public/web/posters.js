@@ -1,5 +1,5 @@
 // Affiches personnalisées : mêmes règles que CustomPosterUrlResolver dans les applications.
-export const POSTER_SCREENS = { collections: "Collections", search: "Recherche", details: "Page de détails" };
+export const POSTER_SCREENS = { continue_watching: "Continuer à regarder", collections: "Collections", library: "Bibliothèque", search: "Recherche", details: "Page de détails" };
 const FAMILY = ["ratingposterdb.com", "aioratings.com", "top-posters.com", "btttr.cc"];
 
 export function posterIds(item) {

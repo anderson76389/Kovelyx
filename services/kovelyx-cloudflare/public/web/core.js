@@ -1,5 +1,5 @@
 // Kovelyx Web : réseau et règles, sans interface. Presque en lecture seule côté compte :
-// seuls les réglages d'affiches et de langue changés dans Paramètres sont écrits.
+// seuls la progression, les titres vus, les affiches et la langue sont écrits.
 // La page est servie par le serveur de comptes lui-même : aucun autre site ne reçoit le mot de passe.
 export const SERVER = globalThis.location?.origin ?? "";
 const TMDB = "https://api.themoviedb.org/3/";
@@ -27,7 +27,7 @@ async function getJson(url, options = {}, label = "Le service") {
 
 /* ---------- Compte Kovelyx ---------- */
 export class Account {
-  constructor(token) { this.token = token; }
+  constructor(token, store = null) { this.token = token; this.store = store; }
   static async signIn(email, password) {
     const { data, headers } = await getJson(`${SERVER}/api/auth/sign-in/email`, {
       method: "POST", headers: { "content-type": "application/json" },
@@ -37,10 +37,10 @@ export class Account {
     if (token.length < 16) throw new ApiError("Session de connexion invalide.");
     return new Account(token);
   }
-  async call(path, body) {
+  async call(path, body, keepalive = false) {
     const headers = { authorization: `Bearer ${this.token}` };
     if (body) headers["content-type"] = "application/json";
-    return (await getJson(SERVER + path, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body) }, "Le serveur de comptes")).data;
+    return (await getJson(SERVER + path, { method: body ? "POST" : "GET", headers, body: body && JSON.stringify(body), keepalive }, "Le serveur de comptes")).data;
   }
   async signOut() {
     try { await this.call("/api/auth/sign-out", {}); } catch { /* la session locale est effacée dans tous les cas */ }
@@ -48,62 +48,118 @@ export class Account {
   async me() { return this.call("/v1/me"); }
   async profiles() { return (await this.call("/v1/profiles")).profiles; }
   async verifyPin(profileId, pin) { return this.call("/v1/profile-pin/verify", { profileId, pin }); }
-  async image(profileId, kind) {
-    const response = await fetch(`${SERVER}/v1/profile-media?profileId=${profileId}&kind=${kind}`,
+  /** Image de profil : gardée tant que sa version ne change pas. */
+  async image(profile, kind) {
+    const name = `image:${profile.id}:${kind}`, version = profile[`${kind}Path`];
+    const kept = await this.store?.blob(name, version);
+    if (kept) return URL.createObjectURL(kept);
+    const response = await fetch(`${SERVER}/v1/profile-media?profileId=${profile.id}&kind=${kind}`,
       { credentials: "omit", headers: { authorization: `Bearer ${this.token}` } });
-    return response.ok ? URL.createObjectURL(await response.blob()) : null;
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    await this.store?.setBlob(name, version, blob);
+    return URL.createObjectURL(blob);
+  }
+  /**
+   * Réglages, extensions, bibliothèque et progression du profil. Après la première ouverture,
+   * le serveur n'envoie que ce qui a changé : une seule requête au lieu d'une dizaine.
+   */
+  async profileRows(profileId) {
+    const name = `profil:${profileId}`;
+    let state = await this.store?.get(name), changed = false;
+    if (!state?.rows || !Number.isSafeInteger(state.cursor)) state = { cursor: 0, rows: {} };
+    for (let resets = 0;;) {
+      const page = await this.call(`/v1/sync?profileId=${profileId}&mode=delta&since=${state.cursor}`);
+      if (page.syncVersion !== 1) throw new ApiError("Ce serveur Kovelyx est trop ancien pour la version web.");
+      if (page.reset) {
+        if (resets++) throw new ApiError("La synchronisation a échoué. Rechargez la page.");
+        state = { cursor: 0, rows: {} }; continue;
+      }
+      if (page.items.length && !(page.nextSince > state.cursor)) throw new ApiError("La synchronisation a échoué. Rechargez la page.");
+      for (const { category, itemKey, payload, revision, deleted, updatedAt } of page.items) {
+        state.rows[`${category}|${itemKey}`] = { category, itemKey, payload, revision, deleted, updatedAt };
+        changed = true;
+      }
+      state.cursor = page.nextSince;
+      if (!page.partial) break;
+    }
+    if (changed) await this.store?.set(name, state);
+    return state;
   }
   async profileData(profileId) {
-    const [settings, first, access, theme] = await Promise.all([
-      this.call(`/v1/sync?profileId=${profileId}&mode=collection-settings`),
-      // Les catégories arrivent par ordre alphabétique : « addons » est toujours en tête.
-      this.call(`/v1/sync?profileId=${profileId}&limit=5`),
-      this.call(`/v1/catalogue-access?profileId=${profileId}`).catch(error => {
-        if (error.status === 409) return { present: false };
-        throw error;
-      }),
-      // Le thème est décoratif : son absence ne doit pas bloquer le profil.
-      this.setting(profileId, "visual_theme_v1").catch(() => null),
+    const state = await this.profileRows(profileId);
+    const row = (category, key) => { const found = state.rows[`${category}|${key}`]; return found && !found.deleted ? found : null; };
+    const setting = key => row("profile_settings", key)?.payload || {};
+    const [collections, layout, access] = await Promise.all([
+      this.snapshot(profileId, "collections", row("preferences", "catalogue_collections")?.payload),
+      this.snapshot(profileId, "layout", row("preferences", "catalogue_layout")?.payload),
+      this.access(profileId, row("profile_settings", "catalogue_access_v1")),
     ]);
-    const rows = settings.items.filter(row => !row.deleted);
-    const addons = first.items.find(row => row.category === "addons" && row.itemKey === "installed" && !row.deleted);
-    const setting = key => settings.items.find(row => row.category === "profile_settings" && row.itemKey === key);
-    const stored = key => ({ revision: setting(key)?.revision || 0, payload: (!setting(key)?.deleted && setting(key)?.payload) || {} });
-    const language = stored("metadata_language_v1"), posters = stored("visual_custom_poster_v1");
-    const [collections, layout] = await Promise.all([
-      this.snapshot(profileId, "collections", rows), this.snapshot(profileId, "layout", rows),
-    ]);
+    const theme = setting("visual_theme_v1");
     return {
+      state, syncedAt: Date.now(),
       collections: arrangeCollections(collections || [], layout),
-      addons: (addons?.payload?.items || []).filter(item => item.enabled !== false && /^https:\/\//.test(item.url || "")),
-      tmdbKey: access.tmdbKey || "",
-      language: normalizeLanguage(language.payload.language),
-      settings: { metadata_language_v1: language, visual_custom_poster_v1: posters },
-      posters: posters.payload,
-      theme: { name: theme?.payload?.selected_theme?.value || "", amoled: theme?.payload?.amoled_enabled?.value === true },
+      addons: (row("addons", "installed")?.payload?.items || []).filter(item => item.enabled !== false && /^https:\/\//.test(item.url || "")),
+      tmdbKey: access, language: normalizeLanguage(setting("metadata_language_v1").language),
+      posters: setting("visual_custom_poster_v1"),
+      theme: { name: theme.selected_theme?.value || "", amoled: theme.amoled_enabled?.value === true },
     };
   }
-  /** Une seule ligne de réglage, sans relire l'historique du profil (5 = profile_settings). */
-  async setting(profileId, key) {
-    const before = [...new TextEncoder().encode(key.slice(0, -1))].map(b => b.toString(16).padStart(2, "0")).join("");
-    const page = await this.call(`/v1/sync?profileId=${profileId}&profileCursor=5-${before}&limit=1`);
-    return page.items.find(row => row.category === "profile_settings" && row.itemKey === key && !row.deleted) || null;
+  /** Clé TMDB du profil, redemandée seulement si elle a changé. */
+  async access(profileId, row) {
+    if (!row) return "";
+    const name = `acces:${profileId}`, kept = await this.store?.get(name);
+    if (kept?.revision === row.revision) return kept.tmdbKey;
+    try {
+      const { tmdbKey = "", revision } = await this.call(`/v1/catalogue-access?profileId=${profileId}`);
+      await this.store?.set(name, { revision, tmdbKey });
+      return tmdbKey;
+    } catch (error) {
+      if (error.status === 409) return "";
+      throw error;
+    }
+  }
+  /** Relit les changements faits ailleurs, au plus toutes les dix minutes. */
+  async refresh(session, force = false) {
+    if (!force && Date.now() - session.syncedAt < 600000) return;
+    session.syncedAt = Date.now();
+    session.state = await this.profileRows(session.profile.id);
   }
   /** Écriture avec révision : jamais par-dessus un changement fait sur un autre appareil. */
   async saveSetting(session, key, payload) {
-    const current = session.settings[key];
+    const id = `profile_settings|${key}`;
     try {
-      const { revision } = await this.call("/v1/sync", { profileId: session.profile.id, category: "profile_settings", itemKey: key, revision: current.revision, deleted: false, payload });
-      session.settings[key] = { revision, payload };
+      const { revision } = await this.call("/v1/sync", { profileId: session.profile.id, category: "profile_settings", itemKey: key, revision: session.state.rows[id]?.revision || 0, deleted: false, payload });
+      session.state.rows[id] = { category: "profile_settings", itemKey: key, payload, revision, deleted: false, updatedAt: Date.now() };
     } catch (error) {
       if (error.status === 409) throw new ApiError("Ce réglage vient de changer sur un autre appareil. Rechargez la page, puis recommencez.", 409);
       throw error;
     }
   }
-  async snapshot(profileId, kind, rows) {
-    const head = rows.find(row => row.category === "preferences" && row.itemKey === `catalogue_${kind}`)?.payload;
+  /** Progression et titres vus : un seul envoi. En cas de conflit, le plus récent gagne. */
+  async saveHistory(session, entries, keepalive = false) {
+    for (let tries = 0; tries < 2; tries++) {
+      const rows = session.state.rows, date = item => item.payload.lastUpdatedEpochMs ?? item.payload.markedAtEpochMs;
+      const items = entries.filter(entry => {
+        const row = rows[`${entry.category}|${entry.itemKey}`];
+        return !row || (row.deleted ? row.updatedAt : date(row)) < date(entry);
+      }).map(entry => ({ ...entry, revision: rows[`${entry.category}|${entry.itemKey}`]?.revision || 0, deleted: false }));
+      if (!items.length) return;
+      try {
+        await this.call("/v1/sync-batch", { profileId: session.profile.id, items }, keepalive);
+        for (const item of items) rows[`${item.category}|${item.itemKey}`] = { ...item, revision: item.revision + 1, updatedAt: Date.now() };
+        return;
+      } catch (error) {
+        if (error.status !== 409 || tries) throw error;
+        await this.refresh(session, true);
+      }
+    }
+  }
+  async snapshot(profileId, kind, head) {
     if (!head) return null;
     if (head.schema !== 1) throw new ApiError("Version de catalogue inconnue.");
+    const name = `catalogue:${profileId}:${kind}`, kept = await this.store?.get(name);
+    if (kept?.sha256 === head.sha256) return kept.value;
     const parts = [];
     for (let offset = 0; offset !== null;) {
       const page = await this.call(`/v1/sync?profileId=${profileId}&snapshotKind=${kind}&snapshotHash=${head.sha256}&offset=${offset}&limit=25`);
@@ -115,7 +171,47 @@ export class Account {
     const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(b => b.toString(16).padStart(2, "0")).join("");
     if (parts.length !== head.parts || digest !== head.sha256)
       throw new ApiError("Les collections viennent de changer sur un autre appareil. Rechargez la page.");
-    return JSON.parse(text);
+    const value = JSON.parse(text);
+    await this.store?.set(name, { sha256: head.sha256, value });
+    return value;
+  }
+}
+
+/**
+ * Copie locale des données du compte, pour ne pas les redemander au serveur.
+ * Durable si « Rester connecté » est coché, sinon jusqu'à la fermeture de l'onglet.
+ * Elle est facultative : toute erreur de stockage revient à redemander les données.
+ */
+export class LocalCopy {
+  static name = "kovelyx-web";
+  constructor(durable) { this.durable = durable && Boolean(globalThis.caches); }
+  static async clear() {
+    for (const key of Object.keys(sessionStorage)) if (key.startsWith("kovelyx.copie.")) sessionStorage.removeItem(key);
+    try { await globalThis.caches?.delete(LocalCopy.name); } catch { /* stockage indisponible */ }
+  }
+  path(name) { return `${SERVER}/web/copie/${encodeURIComponent(name)}`; }
+  async get(name) {
+    try {
+      if (!this.durable) return JSON.parse(sessionStorage.getItem(`kovelyx.copie.${name}`));
+      return await (await (await caches.open(LocalCopy.name)).match(this.path(name)))?.json() ?? null;
+    } catch { return null; }
+  }
+  async set(name, value) {
+    try {
+      if (!this.durable) sessionStorage.setItem(`kovelyx.copie.${name}`, JSON.stringify(value));
+      else await (await caches.open(LocalCopy.name)).put(this.path(name), new Response(JSON.stringify(value)));
+    } catch { if (!this.durable) sessionStorage.removeItem(`kovelyx.copie.${name}`); }
+  }
+  async blob(name, version) {
+    if (!this.durable) return null;
+    try {
+      const found = await (await caches.open(LocalCopy.name)).match(this.path(name));
+      return found?.headers.get("x-version") === version ? await found.blob() : null;
+    } catch { return null; }
+  }
+  async setBlob(name, version, blob) {
+    if (!this.durable) return;
+    try { await (await caches.open(LocalCopy.name)).put(this.path(name), new Response(blob, { headers: { "x-version": version } })); } catch { /* facultatif */ }
   }
 }
 
@@ -283,16 +379,29 @@ export async function streams(session, type, id, onResult) {
     if (!supportsStream(addon.manifest, type, id)) return undefined;
     try {
       const { data } = await getJson(addonUrl(addon.url, `/stream/${type}/${encodeURIComponent(id)}.json`), { signal: AbortSignal.timeout(45000) }, name);
-      return onResult({ addon: name, streams: (data.streams || []).filter(stream => stream.infoHash || /^https?:\/\//.test(stream.url || "")) });
+      return onResult({ addon: name, id: addon.manifest.id, streams: (data.streams || []).filter(stream => stream.infoHash || /^https?:\/\//.test(stream.url || "")) });
     } catch (error) { return onResult({ addon: name, error: error instanceof ApiError ? error.message : `${name} est trop long à répondre.` }); }
   }));
 }
 
-export function supportsStream(manifest, type, id) {
+/** Sous-titres proposés par les extensions, dans leur ordre d'arrivée. */
+export async function addonSubtitles(session, type, id, onResult) {
+  await Promise.all((await manifests(session)).map(async addon => {
+    if (!addon.manifest || !supports(addon.manifest, ["subtitles", "subtitle"], type, id)) return;
+    const name = addon.name || addon.manifest.name || "Extension";
+    try {
+      const { data } = await getJson(addonUrl(addon.url, `/subtitles/${type}/${encodeURIComponent(id)}.json`), { signal: AbortSignal.timeout(10000) }, name);
+      onResult(name, data.subtitles || []);
+    } catch { /* une extension muette ne bloque pas les autres */ }
+  }));
+}
+
+export const supportsStream = (manifest, type, id) => supports(manifest, ["stream"], type, id);
+function supports(manifest, names, type, id) {
   const matches = (types, prefixes) => (!types || types.includes(type)) && (!prefixes?.length || prefixes.some(prefix => id.startsWith(prefix)));
   return (manifest.resources || []).some(resource => typeof resource === "string"
-    ? resource === "stream" && matches(manifest.types, manifest.idPrefixes)
-    : resource.name === "stream" && matches(resource.types || manifest.types, resource.idPrefixes || manifest.idPrefixes));
+    ? names.includes(resource) && matches(manifest.types, manifest.idPrefixes)
+    : names.includes(resource.name) && matches(resource.types || manifest.types, resource.idPrefixes || manifest.idPrefixes));
 }
 
 /* ---------- Compatibilité du navigateur ---------- */

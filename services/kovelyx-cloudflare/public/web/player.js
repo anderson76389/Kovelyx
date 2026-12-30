@@ -19,7 +19,7 @@ function loadShaka() {
   return library;
 }
 
-/** Lance la lecture et rend { engine, stop }. Shaka cède la place au lecteur de base s'il échoue. */
+/** Lance la lecture et rend { engine, stop, player }. Shaka cède la place au lecteur de base s'il échoue. */
 export async function start(video, url, preference, languages, onError) {
   let engine = chooseEngine(preference, url), player = null, stopped = false;
   const stop = async () => { stopped = true; const old = player; player = null; await old?.destroy().catch(() => {}); };
@@ -30,13 +30,13 @@ export async function start(video, url, preference, languages, onError) {
       if (stopped || !video.isConnected) return { engine, stop };
       player = new shaka.Player();
       await player.attach(video);
-      if (languages.audio) player.configure({ preferredAudio: [{ language: languages.audio }] });
+      if (languages.length) player.configure({ preferredAudio: languages.map(language => ({ language })) });
       player.addEventListener("error", event => { if (event.detail?.severity === 2) onError(); });
       // Type annoncé d'avance : sinon Shaka interroge le débrideur, qui refuse souvent les pages web.
       const extension = /\.([a-z0-9]+)$/i.exec(new URL(url).pathname)?.[1].toLowerCase();
       const type = { m3u8: "application/x-mpegurl", mpd: "application/dash+xml", webm: "video/webm" }[extension] || "video/mp4";
       await player.load(url, null, type);
-      return { engine, stop };
+      return { engine, stop, player };
     } catch {
       const old = player; player = null;
       await old?.destroy().catch(() => {});
@@ -47,6 +47,23 @@ export async function start(video, url, preference, languages, onError) {
   video.addEventListener("error", onError);
   video.src = url;
   return { engine, stop, fallback: preference === "shaka" };
+}
+
+/** Pistes contenues dans la vidéo, quand le navigateur ou Shaka les montre. */
+export function embeddedTracks(video, player, own) {
+  const name = track => ({ label: track.label || "", language: track.language || "" });
+  if (player) {
+    // Un fichier simple passe aussi par ici : Shaka relaie alors les pistes du navigateur.
+    return {
+      audio: player.getAudioTracks().map(track => ({ ...name(track), active: track.active, select: () => player.selectAudioTrack(track) })),
+      text: player.getTextTracks().map(track => ({ ...name(track), forced: track.forced, active: track.active, select: on => player.selectTextTrack(on ? track : null) })),
+    };
+  }
+  const audio = [...video.audioTracks || []], text = [...video.textTracks].filter(track => track !== own && ["subtitles", "captions"].includes(track.kind));
+  return {
+    audio: audio.map(track => ({ ...name(track), active: track.enabled, select: () => audio.forEach(other => { other.enabled = other === track; }) })),
+    text: text.map(track => ({ ...name(track), active: track.mode === "showing", select: on => { track.mode = on ? "showing" : "disabled"; } })),
+  };
 }
 
 /** Adresse qui ouvre VLC, selon l'appareil. Sur ordinateur : un petit fichier de liste. */

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {addonUrl,arrangeCollections,compatibility,discoverQuery,flatten,normalizeLanguage,pickFile,sortItems,supportsStream} from "../public/web/core.js";
 import {buildBttr,parseBttr,posterFor,posterIds,resolvePoster} from "../public/web/posters.js";
+import {continueWatching,findProgress,historyRows,isWatched} from "../public/web/progress.js";
+import {audioRank,decode,languageCode,parseSubtitles,rank,stripSdh,styleRule,wanted} from "../public/web/subtitles.js";
 import {adaptive,chooseEngine,externalLink} from "../public/web/player.js";
 
 // Navigateur type Chrome récent : MKV et HEVC oui, Dolby non.
@@ -79,4 +81,50 @@ test("lecteurs : choix du moteur et ouverture dans VLC",()=>{
   assert.match(externalLink("Film","https://a.example/x.mkv","Android 15").href,/^intent:\/\/a\.example\/x\.mkv#Intent;scheme=https;/);
   assert.match(externalLink("Film","https://a.example/x?a=1&b=2","iPhone").href,/url=https%3A%2F%2Fa\.example%2Fx%3Fa%3D1%26b%3D2$/);
   assert.equal(externalLink("A\nB","https://a.example/x","Windows").file,"#EXTM3U\n#EXTINF:-1,A B\nhttps://a.example/x\n");
+});
+test("sous-titres : formats, encodage, langues et nettoyage",()=>{
+  assert.deepEqual(parseSubtitles("\uFEFF1\r\n00:00:01,500 --> 00:00:02,000\r\nUn\r\ndeux\r\n\r\n2\r\n00:00:03,000 --> 00:00:02,000\r\nfaux"),[{start:1.5,end:2,text:"Un\ndeux"}]);
+  assert.deepEqual(parseSubtitles("WEBVTT\n\nid\n01:02.000 --> 01:03.250 line:10%\nOui"),[{start:62,end:63.25,text:"Oui"}]);
+  assert.deepEqual(parseSubtitles("[Script Info]\n[Events]\nFormat: Layer, Start, End, Style, Text\nDialogue: 0,0:00:01.00,0:00:02.50,D,{\\\\i1}Oui, non\\\\Nfin".replaceAll("\\\\","\\")),[{start:1,end:2.5,text:"Oui, non\nfin"}]);
+  assert.equal(decode(Uint8Array.from([0xe9])),"é");
+  assert.deepEqual(["fre","fr-FR","pob","und","French",""].map(languageCode),["fr","fr","pt-br","","fr",""]);
+  assert.deepEqual(wanted("appareil","en","fr-CA"),["fr","en"]);assert.deepEqual(wanted("aucun","en"),[]);
+  assert.equal(rank("eng",["fr","en"]),1);assert.equal(rank("ita",["fr"]),1);
+  assert.equal(stripSdh("[musique] Oui\nMARC: Non (rires)\n- [bruit]").replace(/ +$/gm,""),"Oui\nNon");
+  assert.equal(audioRank("Film.TRUEFRENCH.1080p",["fr"]),0);assert.equal(audioRank("Film.MULTi.1080p",["fr"]),1);
+  assert.equal(audioRank("Film.VOSTFR",["fr"]),2);assert.equal(audioRank("Film.1080p",["fr"]),2);
+  assert.match(styleRule({size:130,color:"#fff",background:"transparent",outline:false,bold:true}),/font-size:130%.*text-shadow:none;font-weight:700/);
+});
+test("reprise : clés, seuils et format des applications",()=>{
+  const item={type:"series",imdbId:"tt5",tmdbId:9,name:"Série"},episode={season:"1",number:"2"};
+  assert.deepEqual(historyRows({},item,episode,5000,120000,true),[],"Une vidéo d'attente n'est jamais notée");
+  assert.deepEqual(historyRows({},item,episode,500,2e6,false),[]);
+  const [half]=historyRows({},item,episode,1e6,2e6,false,7);
+  assert.equal(half.itemKey,"tt5_s1e2");
+  assert.deepEqual(half.payload,{contentType:"series",parentMetaId:"tt5",parentMetaType:"series",videoId:"tt5:1:2",title:"Série",lastPositionMs:1e6,durationMs:2e6,lastUpdatedEpochMs:7,isCompleted:false,seasonNumber:1,episodeNumber:2});
+  const rows={a:{category:"watch_progress",itemKey:"tmdb:9_s1e2",payload:{...half.payload,parentMetaId:"tmdb:9",videoId:"tmdb:9:1:2"}}};
+  assert.equal(findProgress(rows,item,episode).parentMetaId,"tmdb:9");
+  const done=historyRows(rows,item,episode,1.9e6,2e6,false,8);
+  assert.deepEqual(done.map(row=>row.itemKey),["tmdb:9_s1e2","series:tmdb:9:1:2"],"La ligne déjà connue est réutilisée");
+  assert.ok(isWatched({"watched_items|series:tt5:1:2":{payload:{}}},item,episode));
+  assert.ok(!isWatched({"watched_items|series:tt5:1:2":{deleted:true}},item,episode));
+  const film={category:"watch_progress",payload:{contentType:"movie",parentMetaId:"tt1",lastPositionMs:95,durationMs:100,lastUpdatedEpochMs:9,isCompleted:true}};
+  assert.deepEqual(continueWatching({...rows,film}).map(e=>[e.parentMetaId,e.next]),[["tmdb:9",false]]);
+});
+test("compte : seules les nouveautés sont demandées, et une écriture ancienne cède",async()=>{
+  const {Account}=await import("../public/web/core.js"),kept={},calls=[];
+  const account=new Account("t",{get:async n=>structuredClone(kept[n]??null),set:async(n,v)=>{kept[n]=structuredClone(v)}});
+  const row=(syncSeq,itemKey,at)=>({syncSeq,category:"watch_progress",itemKey,revision:1,deleted:false,updatedAt:at,payload:{lastUpdatedEpochMs:at}});
+  let answers=[{syncVersion:1,items:[row(1,"a",1)],nextSince:1,partial:true},{syncVersion:1,items:[row(2,"b",1)],nextSince:2,partial:false}];
+  account.call=async(path,body)=>{calls.push(path);const answer=answers.shift();if(answer instanceof Error)throw answer;return answer;};
+  assert.equal(Object.keys((await account.profileRows("p")).rows).length,2);
+  answers=[{syncVersion:1,items:[],nextSince:2,partial:false}];calls.length=0;
+  assert.equal(Object.keys((await account.profileRows("p")).rows).length,2);
+  assert.deepEqual(calls,["/v1/sync?profileId=p&mode=delta&since=2"]);
+  answers=[{syncVersion:1,items:[],nextSince:0,partial:false,reset:true},{syncVersion:1,items:[row(1,"c",1)],nextSince:1,partial:false}];
+  assert.deepEqual(Object.keys((await account.profileRows("p")).rows),["watch_progress|c"]);
+  const session={profile:{id:"p"},state:kept["profil:p"]},conflict=Object.assign(new Error("conflit"),{status:409});
+  answers=[conflict,{syncVersion:1,items:[row(5,"c",50)],nextSince:5,partial:false}];calls.length=0;
+  await account.saveHistory(session,[{category:"watch_progress",itemKey:"c",payload:{lastUpdatedEpochMs:10}}]);
+  assert.equal(calls.length,2,"La position plus récente de l'autre appareil est gardée");
 });

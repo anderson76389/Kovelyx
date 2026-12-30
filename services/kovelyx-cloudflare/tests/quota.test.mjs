@@ -35,3 +35,13 @@ test('Un parcours du schéma et une vérification privée, sans cache des droits
   exists=false;
   assert.equal((await worker.fetch(request('/ready'),env)).status,503);
 });
+
+test('Une requête ne relit pas la structure de la base',async()=>{
+  const queries=[],statement={bind:()=>statement,all:async()=>({results:[],meta:{}}),run:async()=>({results:[],meta:{}}),first:async()=>null};
+  const env={BETTER_AUTH_SECRET:'x'.repeat(32),DB:{prepare(sql){queries.push(sql);return statement;},batch:async()=>[],exec:async()=>({})}};
+  const call=new Request('https://worker.example/v1/me',{headers:{authorization:'Bearer '+'a'.repeat(32)}});
+  assert.equal((await worker.fetch(call,env)).status,401);
+  await new Promise(done=>setTimeout(done,50));
+  assert.ok(queries.some(sql=>/"session"/.test(sql)),'La session est bien vérifiée');
+  assert.deepEqual(queries.filter(sql=>/pragma|sqlite_master/i.test(sql)),[]);
+});
