@@ -413,7 +413,12 @@ fn images(avatars: &[Look]) -> Result<ImageCache> {
         Some(Picture::Link(link)) => Some(link.clone()),
         _ => None,
     });
-    let guard = LocalTargetGuard::with_source(Arc::new(move || own.clone().into_iter().collect()));
+    let guard = LocalTargetGuard::with_source(Arc::new(move || {
+        own.clone()
+            .into_iter()
+            .chain(nuvio_core::private_media::server())
+            .collect()
+    }));
     let client = HttpClient::new(NetConfig::default()).map_err(err)?;
     let cache = ImageCache::new(client, folder, PICTURES).map_err(err)?;
     cache.with_local_target_guard(guard).map_err(err)

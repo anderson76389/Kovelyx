@@ -282,7 +282,10 @@ impl State {
         if whole_text.len() as u64 != size || sum != hash {
             return Err(unreadable());
         }
-        let document: Value = serde_json::from_str(&whole_text).map_err(|_| unreadable())?;
+        let mut document: Value = serde_json::from_str(&whole_text).map_err(|_| unreadable())?;
+        if kind == "collections" {
+            unquote_numbers(&mut document);
+        }
         self.documents.insert(place, (hash, document.clone()));
         Ok(Some(document))
     }
@@ -381,6 +384,33 @@ async fn everything(call: &Call<'_>, id: &str) -> Answer<Mirror> {
     }
     mirror.asked = Instant::now();
     Ok(mirror)
+}
+
+/// Some lists of Ma-Collection have their number between quotes. The released app reads both; here
+/// a single one would refuse all the collections.
+fn unquote_numbers(value: &mut Value) {
+    const NUMBERS: [&str; 6] = [
+        "tmdbId",
+        "traktListId",
+        "voteAverageGte",
+        "voteAverageLte",
+        "voteCountGte",
+        "year",
+    ];
+    match value {
+        Value::Array(items) => items.iter_mut().for_each(unquote_numbers),
+        Value::Object(fields) => {
+            for (name, value) in fields {
+                if let Some(text) = value.as_str().filter(|_| NUMBERS.contains(&name.as_str())) {
+                    let number = serde_json::from_str(text.trim()).ok().filter(Value::is_number);
+                    *value = number.unwrap_or(Value::Null);
+                } else {
+                    unquote_numbers(value);
+                }
+            }
+        }
+        _ => {}
+    }
 }
 
 /// A number the account keeps as text, such as a rating.

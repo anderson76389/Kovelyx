@@ -13,6 +13,12 @@ pub fn set(access: Option<(&str, &str)>) {
     *ACCESS.write().unwrap_or_else(std::sync::PoisonError::into_inner) = next;
 }
 
+/// The account server, whose pictures may be shown even when it is on this network.
+pub fn server() -> Option<String> {
+    let access = ACCESS.read().unwrap_or_else(std::sync::PoisonError::into_inner);
+    access.as_ref().map(|(base, _)| base.clone())
+}
+
 /// The session to send with `url`, if it is a picture of the account server.
 pub fn token_for(url: &str) -> Option<String> {
     let access = ACCESS.read().unwrap_or_else(std::sync::PoisonError::into_inner);

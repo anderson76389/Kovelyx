@@ -268,11 +268,16 @@ async fn with_collections(text: &str, pieces: [&str; 2]) -> MockServer {
 
 #[tokio::test]
 async fn the_collections_are_put_together_and_checked() {
-    let text = r#"[{"id":"été","title":"Ma collection","folders":[]}]"#;
+    let text = r#"[{"id":"été","title":"Ma collection","folders":[{"id":"f","title":"F","sources":[{"provider":"tmdb","tmdbSourceType":"LIST","tmdbId":"8687275","title":"12"}]}]}]"#;
     let good = with_collections(text, [&text[..11], &text[11..]]).await;
     let accounts = signed_in(&good).await;
     let found = accounts.pull_collections(2).await.unwrap().unwrap();
     assert_eq!(found[0]["title"], "Ma collection");
+    let source = &found[0]["folders"][0]["sources"][0];
+    assert_eq!(
+        (&source["tmdbId"], &source["title"]),
+        (&json!(8_687_275), &json!("12"))
+    );
     only_read(&good).await;
 
     let damaged = with_collections(text, [&text[..11], "]"]).await;

@@ -303,6 +303,7 @@ pub(crate) fn image_guard(
         addons
             .map(|a| a.manifest_url)
             .chain(media_servers::home::addresses(&db, profile))
+            .chain(nuvio_core::private_media::server())
             .collect()
     }))
 }
