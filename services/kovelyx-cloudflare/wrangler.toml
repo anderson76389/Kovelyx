@@ -4,6 +4,10 @@ compatibility_date = "2026-10-01"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
+# Version web (essai), servie sous /web/. Les autres adresses vont au Worker.
+[assets]
+directory = "./public"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "kovelyx-accounts"
