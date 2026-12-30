@@ -414,7 +414,7 @@
     <string name="compose_settings_root_switch_profile_title">Profilváltás</string>
     <string name="compose_settings_root_trakt_description">A Trakt kapcsolat ablak megnyitása</string>
     <string name="settings_search_empty">Nem találhatók beállítások.</string>
-    <string name="settings_search_placeholder">Beállítások keresése...</string>
+    <string name="settings_search_placeholder">Beállítások keresése</string>
     <string name="settings_search_results_section">Találatok</string>
     <string name="settings_licenses_attributions_section_app">Alkalmazás licenc</string>
     <string name="settings_licenses_attributions_section_data">ADATOK &amp; SZOLGÁLTATÁSOK</string>

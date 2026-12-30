@@ -543,7 +543,7 @@
     <string name="compose_settings_root_trakt_description">Trakt সংযোগ স্ক্রীন খুলুন</string>
     <string name="compose_settings_root_tracking_description">ট্র্যাকিং প্রদানকারীদের সংযুক্ত করুন এবং কোনটি আপনার লাইব্রেরিকে শক্তি দেয় তা বাছুন এবং দেখা চালিয়ে যান।</string>
     <string name="settings_search_empty">কোনো সেটিংস পাওয়া যায়নি।</string>
-    <string name="settings_search_placeholder">সার্চ সেটিংস…</string>
+    <string name="settings_search_placeholder">সার্চ সেটিংস</string>
     <string name="settings_search_results_section">ফলাফল</string>
     <string name="settings_advanced_section_startup">স্টার্টআপ</string>
     <string name="settings_advanced_section_diagnostics">ডায়াগনস্টিকস</string>

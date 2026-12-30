@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import com.kovelyx.app.core.ui.BlurredBackdrop
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
@@ -134,7 +135,6 @@ fun DesktopDetailBackdrop(
             .align(Alignment.CenterEnd)
             .width(backdropWidth)
             .fillMaxHeight()
-        val artworkModifier = if (blurBackdrop) backdropModifier.blur(30.dp) else backdropModifier
         val bottomSpreadStrength = ((21f / 9f - aspectRatio) / (5f / 9f)).coerceIn(0f, 1f)
         val baseSideFade = Brush.horizontalGradient(
             colorStops = arrayOf(
@@ -147,11 +147,21 @@ fun DesktopDetailBackdrop(
             ),
         )
         val imageUrl = meta.background ?: meta.poster
-        if (imageUrl != null) {
+        if (imageUrl != null && blurBackdrop) {
+            BlurredBackdrop(
+                model = originalTmdbImageUrl(imageUrl),
+                contentDescription = meta.name,
+                blurRadius = 30.dp,
+                modifier = backdropModifier,
+                alignment = BiasAlignment(0f, DesktopBackdropVerticalBias),
+                contentScale = if (useWideArtworkFrame && !cropSideBackdrop) ContentScale.Fit else ContentScale.Crop,
+                onSuccess = onBackdropLoaded,
+            )
+        } else if (imageUrl != null) {
             AsyncImage(
                 model = originalTmdbImageUrl(imageUrl),
                 contentDescription = meta.name,
-                modifier = artworkModifier,
+                modifier = backdropModifier,
                 alignment = BiasAlignment(0f, DesktopBackdropVerticalBias),
                 contentScale = if (useWideArtworkFrame && !cropSideBackdrop) ContentScale.Fit else ContentScale.Crop,
                 desktopImageScaling = KovelyxDesktopImageScaling.Disabled,
@@ -168,7 +178,7 @@ fun DesktopDetailBackdrop(
                 playWhenReady = heroTrailerPlayWhenReady,
                 muted = heroTrailerMuted,
                 fillFrame = true,
-                modifier = artworkModifier.graphicsLayer { alpha = trailerAlpha },
+                modifier = (if (blurBackdrop) backdropModifier.blur(30.dp) else backdropModifier).graphicsLayer { alpha = trailerAlpha },
                 onReady = onHeroTrailerReady,
                 onEnded = onHeroTrailerEnded,
                 onError = onHeroTrailerError,

@@ -322,9 +322,11 @@ button:disabled {
   animation: image-shimmer 1600ms ease-in-out infinite;
 }
 
+/* Moving the light instead of its background keeps the page from repainting the whole window. */
 .opening-overlay.visible:not(.image-loaded)::before {
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, .14) 48%, rgba(255, 255, 255, 0) 92%);
   opacity: .68;
-  animation: image-shimmer 3200ms ease-in-out infinite;
+  animation: opening-shimmer 3200ms ease-in-out infinite;
 }
 
 .next-episode-thumb img,
@@ -342,13 +344,27 @@ button:disabled {
     transform 620ms var(--ease-out);
 }
 
+/* These cover the window or sit on the video: they fade in without a blur computed per frame. */
+.opening-artwork,
+.opening-logo {
+  filter: none;
+  will-change: opacity, transform;
+  transition:
+    opacity 260ms ease,
+    transform 620ms var(--ease-out);
+}
+
 .next-episode-thumb img.image-loaded,
 .episode-thumb img.image-loaded,
 .opening-artwork.image-loaded,
 .opening-logo.image-loaded {
   opacity: 1;
-  filter: blur(0) saturate(1);
   transform: scale(1);
+}
+
+.next-episode-thumb img.image-loaded,
+.episode-thumb img.image-loaded {
+  filter: blur(0) saturate(1);
 }
 
 .image-error::before {
@@ -362,6 +378,11 @@ button:disabled {
 @keyframes image-shimmer {
   from { background-position: 190% 0, 0 0; }
   to { background-position: -90% 0, 0 0; }
+}
+
+@keyframes opening-shimmer {
+  from { transform: translate3d(-100%, 0, 0); }
+  to { transform: translate3d(100%, 0, 0); }
 }
 
 @keyframes opening-artwork-drift {
@@ -1329,13 +1350,22 @@ button:disabled {
   overflow: hidden;
   background: rgba(0, 0, 0, .85);
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 180ms ease;
+  transition: opacity 180ms ease, visibility 0s linear 180ms;
 }
 
 .opening-overlay.visible {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
+  transition: opacity 180ms ease;
+}
+
+/* An invisible animation still wakes the GPU for every frame of the film. */
+.opening-overlay:not(.visible)::before,
+.opening-overlay:not(.visible) * {
+  animation-play-state: paused !important;
 }
 
 .opening-actions {
@@ -3430,6 +3460,18 @@ svg {
   fill: currentColor;
   stroke: none;
   pointer-events: none;
+}
+
+/* Modest PCs: nothing that recomputes the whole window while the video is starting or playing. */
+.player.low-power .opening-overlay::before,
+.player.low-power .opening-overlay .opening-artwork,
+.player.low-power .image-loading::before {
+  animation: none !important;
+}
+
+.player.low-power * {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 #playbackDiagnostics {

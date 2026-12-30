@@ -55,6 +55,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -97,6 +98,7 @@ import com.kovelyx.app.features.watchprogress.ContinueWatchingItem
 import com.kovelyx.app.isDesktop
 import com.kovelyx.app.navigation.AppRoute
 import com.kovelyx.app.navigation.KovelyxNavigator
+import com.kovelyx.maintenance.ui.WordmarkIntro
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
 import kotlinx.coroutines.flow.Flow
@@ -681,21 +683,37 @@ internal fun AppLoadingContent(
         modifier = modifier,
         contentAlignment = Alignment.Center,
     ) {
+        val smaller = WordmarkIntro.afterProfileChoice
         // Centre le logo dans l'écran, indépendamment de l'indicateur de chargement.
         // Centrer leur Column commune déplaçait auparavant le logo vers le haut.
         AppBrandWordmark(
             contentDescription = stringResource(Res.string.app_brand_name),
             modifier = Modifier
                 .align(Alignment.Center)
-                .fillMaxWidth(0.68f)
-                .height(64.dp),
+                .fillMaxWidth(if (smaller) 0.55f else 0.68f)
+                .height(
+                    when {
+                        isDesktop -> if (smaller) 36.dp else 44.dp
+                        else -> if (smaller) 52.dp else 64.dp
+                    },
+                ),
             animated = true,
         )
-        KovelyxLoadingIndicator(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .offset(y = 84.dp),
+        // The indicator only appears once the launch animation is over, and stays put afterwards.
+        val introFinished = WordmarkIntro.finished
+        val indicatorAlpha by animateFloatAsState(
+            targetValue = if (introFinished) 1f else 0f,
+            animationSpec = tween(400),
+            label = "loading_indicator",
         )
+        if (introFinished) {
+            KovelyxLoadingIndicator(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .offset(y = if (isDesktop) 68.dp else 84.dp)
+                    .graphicsLayer { alpha = indicatorAlpha },
+            )
+        }
     }
 }
 

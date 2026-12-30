@@ -537,7 +537,7 @@
     <string name="compose_settings_root_trakt_description">Open het Trakt-verbindingsscherm</string>
     <string name="compose_settings_root_tracking_description">Verbind trackingproviders en kies welke je bibliotheek en Verder kijken aanstuurt.</string>
     <string name="settings_search_empty">Geen instellingen gevonden.</string>
-    <string name="settings_search_placeholder">Instellingen zoeken...</string>
+    <string name="settings_search_placeholder">Instellingen zoeken</string>
     <string name="settings_search_results_section">Resultaten</string>
     <string name="settings_advanced_section_startup">Opstarten</string>
     <string name="settings_advanced_section_diagnostics">Diagnostiek</string>

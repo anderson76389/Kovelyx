@@ -3296,7 +3296,7 @@
     <string name="custom_server_trust_action">Je fais confiance à ce serveur</string>
     <string name="official_server_title">Utiliser la configuration par défaut ?</string>
     <string name="official_server_description">L’application quittera le serveur personnalisé et reviendra à la configuration locale par défaut. Aucun compte en ligne Kovelyx n’est encore disponible sur cette configuration.</string>
-    <string name="custom_server_error_invalid_url">Saisissez une URL de backend HTTP ou HTTPS valide.</string>
+    <string name="custom_server_error_invalid_url">Saisissez une adresse de serveur HTTPS valide.</string>
     <string name="custom_server_error_official_active">La configuration de serveur de comptes par défaut est déjà sélectionnée.</string>
     <string name="custom_server_error_official_available">Pour revenir à la configuration de compte par défaut, fermez cette fenêtre et choisissez « Utiliser le serveur par défaut ».</string>
     <string name="custom_server_error_connection">Impossible de joindre le point de découverte. Vérifiez l’URL et la disponibilité du serveur.</string>
@@ -3490,4 +3490,9 @@
     <string name="debrid_key_refused">Le service a refusé cette clé. Vérifiez-la, ou autorisez cet appareil depuis votre compte.</string>
     <string name="debrid_premium_required">Ce service demande un abonnement premium actif.</string>
     <string name="debrid_service_unreachable">Le service ne répond pas. Vérifiez votre connexion et réessayez.</string>
+    <string name="account_server_title">Serveur de comptes</string>
+    <string name="account_server_default">Serveur Kovelyx intégré</string>
+    <string name="account_signed_in_offline_label">Connecté, serveur injoignable</string>
+    <string name="custom_server_error_https_required">Ce serveur doit utiliser une adresse sécurisée commençant par https://.</string>
+    <string name="profile_pin_needs_server">Le serveur de comptes est injoignable et ce code n’a encore jamais été vérifié sur cette TV.</string>
 </resources>

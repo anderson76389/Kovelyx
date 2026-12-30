@@ -421,7 +421,7 @@
     <string name="compose_settings_root_switch_profile_title">Alternar Perfil</string>
     <string name="compose_settings_root_trakt_description">Abrir tela de conexão do Trakt</string>
     <string name="settings_search_empty">Nenhuma configuração encontrada.</string>
-    <string name="settings_search_placeholder">Buscar configurações...</string>
+    <string name="settings_search_placeholder">Buscar configurações</string>
     <string name="settings_search_results_section">Resultados</string>
     <string name="settings_licenses_attributions_section_app">Licença do app</string>
     <string name="settings_licenses_attributions_section_data">DADOS &amp; SERVIÇOS</string>

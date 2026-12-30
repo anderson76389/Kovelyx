@@ -542,7 +542,7 @@
     <string name="compose_settings_root_trakt_description">Trakt سے منسلک ہونے کی اسکرین کھولیں</string>
     <string name="compose_settings_root_tracking_description">ٹریکنگ پرووائیڈرز منسلک کریں اور منتخب کریں کہ آپ کی لائبریری اور «دیکھنا جاری رکھیں» کے لیے کون سا استعمال ہو۔</string>
     <string name="settings_search_empty">کوئی ترتیبات نہیں ملیں۔</string>
-    <string name="settings_search_placeholder">ترتیبات تلاش کریں...</string>
+    <string name="settings_search_placeholder">ترتیبات تلاش کریں</string>
     <string name="settings_search_results_section">نتائج</string>
     <string name="settings_advanced_section_startup">آغاز</string>
     <string name="settings_advanced_section_diagnostics">تشخیصی معلومات</string>

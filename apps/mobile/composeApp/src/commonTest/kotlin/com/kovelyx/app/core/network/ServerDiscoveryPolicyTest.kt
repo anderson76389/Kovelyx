@@ -65,4 +65,23 @@ class ServerDiscoveryPolicyTest {
         assertTrue(config.isCustom)
         assertEquals("https://my-own-server.example", config.backendUrl)
     }
+
+    @Test
+    fun `account servers must use HTTPS`() {
+        val typed = assertFailsWith<ServerDiscoveryException> {
+            ServerDiscoveryPolicy.discoveryUrl("http://192.168.1.10:8788")
+        }
+        assertEquals(ServerDiscoveryFailure.InsecureServer, typed.failure)
+        val announced = assertFailsWith<ServerDiscoveryException> {
+            ServerDiscoveryPolicy.parse(
+                "https://selfhosted.example/.well-known/kovelyx",
+                document("http://my-own-server.example"),
+            )
+        }
+        assertEquals(ServerDiscoveryFailure.InsecureServer, announced.failure)
+        assertEquals(
+            "https://comptes.example.org/.well-known/kovelyx",
+            ServerDiscoveryPolicy.discoveryUrl("comptes.example.org"),
+        )
+    }
 }

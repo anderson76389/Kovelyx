@@ -3,7 +3,6 @@ package com.kovelyx.app.core.network
 import androidx.compose.runtime.Composable
 import com.kovelyx.app.features.addons.httpRequestRaw
 import com.kovelyx.app.core.cloud.CloudflareAccountClient
-import com.kovelyx.app.core.cloud.CloudflareConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -133,11 +132,11 @@ object NetworkStatusRepository {
     }
 
     private suspend fun probeCondition(): NetworkCondition {
-        // Check the backend actually used by this build before unrelated public probes.
+        // Check the backend actually selected in this app before unrelated public probes.
         // A working Worker also proves connectivity when Google is blocked by the network.
         if (CloudflareAccountClient.enabled) {
             if (probeReachable(
-                    CloudflareConfig.URL.trimEnd('/') + "/ready",
+                    ServerConfigurationRepository.active.value.backendUrl + "/ready",
                     headers = mapOf("Accept" to "application/json", "User-Agent" to "Kovelyx-Client"),
                     requireSuccess = true,
                 )) {

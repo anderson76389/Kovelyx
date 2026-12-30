@@ -1,6 +1,8 @@
 package com.kovelyx.app.features.profiles
 
-import com.kovelyx.maintenance.ui.rememberProfileArtworkColor
+import com.kovelyx.maintenance.ui.ProfileAura
+import com.kovelyx.maintenance.ui.ProfileAuraBrandColor
+import com.kovelyx.maintenance.ui.rememberProfileArtworkColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,7 +18,6 @@ import com.kovelyx.maintenance.ui.ProfileBackgroundScale
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kovelyx.app.core.ui.KovelyxAsyncImage as AsyncImage
 import com.kovelyx.app.core.ui.KovelyxDesktopImageScaling
-import com.kovelyx.app.core.ui.ProfileMeshBackground
 import com.kovelyx.app.features.membership.MemberAccessRepository
 import com.kovelyx.app.features.membership.ProfileBackgroundRepository
 import com.kovelyx.app.features.membership.ProfileBackgroundSelection
@@ -33,7 +34,7 @@ fun ProfileBackgroundBackdrop(
     }.collectAsStateWithLifecycle()
     val backgroundCatalog by ProfileBackgroundRepository.catalog.collectAsStateWithLifecycle()
     val fallbackColor = remember(profile?.avatarColorHex) {
-        profile?.avatarColorHex?.let(::parseHexColor) ?: Color(0xFF1E88E5)
+        profile?.avatarColorHex?.let(::parseHexColor) ?: ProfileAuraBrandColor
     }
     val backgroundSelection = remember(
         profile?.profileBackgroundId,
@@ -53,7 +54,8 @@ fun ProfileBackgroundBackdrop(
             }
         }
     }
-    val profileColor = rememberProfileArtworkColor(artwork, ::profileThumbnail) ?: fallbackColor
+    val artworkColors = rememberProfileArtworkColors(artwork, ::profileThumbnail)
+    val profileColors = remember(artworkColors, fallbackColor) { artworkColors.ifEmpty { listOf(fallbackColor) } }
 
     BoxWithConstraints(modifier = modifier) {
         val isPortrait = maxHeight > maxWidth
@@ -77,23 +79,20 @@ fun ProfileBackgroundBackdrop(
             null -> null
         }
 
-        if (backgroundModel == null) {
-            ProfileMeshBackground(
-                profileColor = profileColor,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
+        // Also fills the sides of an image that does not have the shape of the screen.
+        ProfileAura(colors = profileColors, modifier = Modifier.fillMaxSize())
+        if (backgroundModel != null) {
             AsyncImage(
                 model = backgroundModel,
                 contentDescription = null,
-                modifier = Modifier.fillMaxSize().background(profileColor.copy(alpha = 0.18f)),
+                modifier = Modifier.fillMaxSize(),
                 contentScale = ProfileBackgroundScale,
                 desktopImageScaling = KovelyxDesktopImageScaling.Disabled,
             )
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.28f)),
+                    .background(Color.Black.copy(alpha = 0.18f)),
             )
         }
     }

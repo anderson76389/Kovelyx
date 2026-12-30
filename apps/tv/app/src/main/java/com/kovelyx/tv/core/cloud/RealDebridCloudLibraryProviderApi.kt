@@ -20,6 +20,9 @@ class RealDebridCloudLibraryProviderApi internal constructor(
     // File names of finished torrents never change. Links are not kept.
     private var knownFiles: Map<String, List<CloudLibraryFile>> = emptyMap()
 
+    override var hasPendingItems: Boolean = false
+        private set
+
     override suspend fun listItems(apiKey: String): Result<List<CloudLibraryItem>> = try {
         val torrents = client.torrents(apiKey)
         val previous = knownFiles
@@ -37,6 +40,7 @@ class RealDebridCloudLibraryProviderApi internal constructor(
         val ids = torrents.mapTo(mutableSetOf()) { it.id }
         val details = previous.filterKeys { it in ids } + loaded
         knownFiles = details
+        hasPendingItems = torrents.any { it.ready && !it.isSingleVideo() && it.id !in details }
         Result.success(torrents.mapNotNull { torrent ->
             val files = when {
                 !torrent.ready -> emptyList()

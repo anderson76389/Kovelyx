@@ -1,9 +1,12 @@
 package com.kovelyx.tv.ui.screens.profile
 
+import com.kovelyx.maintenance.ui.ProfileAura
+import com.kovelyx.maintenance.ui.ProfileAuraBrandColor
 import com.kovelyx.maintenance.ui.RefreshProfileMedia
 import com.kovelyx.maintenance.ui.profileHex
 import com.kovelyx.maintenance.ui.androidProfileThumbnail
 import com.kovelyx.maintenance.ui.rememberProfileArtworkColor
+import com.kovelyx.maintenance.ui.rememberProfileArtworkColors
 import kotlinx.coroutines.flow.collect
 
 import androidx.tv.material3.MaterialTheme
@@ -12,7 +15,6 @@ import com.kovelyx.tv.ui.theme.KovelyxMotion
 
 import com.kovelyx.tv.ui.theme.KovelyxTheme
 import com.kovelyx.tv.ui.theme.ThemeColors
-import com.kovelyx.tv.ui.theme.brandWordmarkResource
 import com.kovelyx.tv.ui.theme.createFocusRingStyle
 
 import android.graphics.Rect
@@ -89,11 +91,9 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
@@ -126,7 +126,6 @@ import com.kovelyx.tv.data.remote.cloudflare.ProfileBackgroundCatalogItem
 import com.kovelyx.tv.domain.model.UserProfile
 import com.kovelyx.tv.ui.components.AvatarPickerGrid
 import com.kovelyx.tv.ui.components.CustomProfileBackgroundImage
-import com.kovelyx.tv.ui.components.MemberBrandWordmark
 import com.kovelyx.tv.ui.components.KovelyxDialog
 import com.kovelyx.tv.ui.components.ProfileBackgroundImage
 import com.kovelyx.tv.ui.components.ProfileBackgroundPicker
@@ -142,9 +141,8 @@ import kotlinx.coroutines.delay
 private object ProfileSelectionSpacing {
     val ScreenPaddingHorizontal = KovelyxTheme.spacing.huge
     val ScreenPaddingVertical = KovelyxTheme.spacing.xxxl
-    val LogoHeight = 56.dp
-    val LogoToHeading = 28.dp
     val HeadingToSubheading = KovelyxTheme.spacing.md
+    val HeadingToGrid = 44.dp
     val GridItemGap = 28.dp
     val CompactGridItemGap = KovelyxTheme.spacing.md
     val CardWidth = 152.dp
@@ -253,7 +251,7 @@ fun ProfileSelectionScreen(
         profileBackgroundCatalog.associateBy { it.id }
     }
     val memberAccess = Membership.access
-    var focusedAvatarColor by remember { mutableStateOf(Color(0xFF1E88E5)) }
+    var focusedAvatarColor by remember { mutableStateOf(ProfileAuraBrandColor) }
     var focusedProfileId by remember { mutableStateOf<Int?>(null) }
     var showCreateProfile by remember { mutableStateOf(false) }
     var longPressedProfile by remember { mutableStateOf<UserProfile?>(null) }
@@ -287,11 +285,6 @@ fun ProfileSelectionScreen(
     }
     val focusedProfile = profiles.firstOrNull { it.id == focusedProfileId }
     val profileThemes by viewModel.profileThemes.collectAsState()
-    val focusedBrandWordmarkRes = remember(focusedProfileId, profileThemes) {
-        val pid = focusedProfileId ?: return@remember null
-        val theme = profileThemes[pid]
-        theme?.brandWordmarkResource
-    }
     val selectProfile: (UserProfile, Boolean) -> Unit = { profile, pinVerified ->
         if (!viewModel.isSelectingProfile) {
             onProfileClicked()
@@ -382,10 +375,10 @@ fun ProfileSelectionScreen(
             null -> backgroundProfile?.avatarUrl?.takeIf { it.isNotBlank() }
                 ?: backgroundProfile?.avatarId?.let(avatarImageUrlsById::get)
         }
-        val artworkColor = rememberProfileArtworkColor(artwork, ::androidProfileThumbnail)
+        val artworkColors = rememberProfileArtworkColors(artwork, ::androidProfileThumbnail)
         // Keep splash background in sync with whichever profile is focused
         // so the splash matches after the user clicks.
-        LaunchedEffect(profileBackground, backgroundProfile, artworkColor) {
+        LaunchedEffect(profileBackground, backgroundProfile, artworkColors) {
             val bgUrl = when (profileBackground) {
                 is ProfileBackgroundArtwork.Custom -> profileBackground.url
                 is ProfileBackgroundArtwork.Catalog -> profileBackground.background.imageFile?.toURI()?.toString()
@@ -397,7 +390,7 @@ fun ProfileSelectionScreen(
                 null -> null
             }
             onProfileFocusChanged?.invoke(
-                artworkColor?.profileHex() ?: backgroundProfile?.avatarColorHex,
+                artworkColors.profileHex() ?: backgroundProfile?.avatarColorHex,
                 bgUrl,
                 cacheKey
             )
@@ -409,7 +402,7 @@ fun ProfileSelectionScreen(
         }
 
         ProfileSelectionBackground(
-            focusedAvatarColor = artworkColor ?: overlayProfileColor ?: focusedAvatarColor,
+            profileColors = artworkColors.ifEmpty { listOf(overlayProfileColor ?: focusedAvatarColor) },
             profileBackground = profileBackground
         )
 
@@ -444,7 +437,6 @@ fun ProfileSelectionScreen(
                     canAddProfile = false,
                     profilePinEnabled = profilePinEnabled,
                     avatarImageUrlsById = avatarImageUrlsById,
-                    brandWordmarkRes = focusedBrandWordmarkRes,
                     profileThemes = profileThemes,
                     onProfileFocused = onProfileFocusedChange,
                     onProfileSelected = { profile ->
@@ -517,8 +509,11 @@ fun ProfileSelectionScreen(
                                                 context.getString(R.string.profile_pin_invalid)
                                             }
                                         }
-                                    }.onFailure {
-                                        pinOverlayError = context.getString(R.string.profile_pin_verify_error)
+                                    }.onFailure { error ->
+                                        pinOverlayError = context.getString(
+                                            if (error is com.kovelyx.tv.core.sync.ProfilePinNeedsServerException) R.string.profile_pin_needs_server
+                                            else R.string.profile_pin_verify_error
+                                        )
                                     }
                                 }
                             }
@@ -896,22 +891,11 @@ private fun ProfileOptionsSectionHeading(title: String) {
 
 @Composable
 private fun ProfileSelectionBackground(
-    focusedAvatarColor: Color,
+    profileColors: List<Color>,
     profileBackground: ProfileBackgroundArtwork?
 ) {
-    val animatedAvatarColor by animateColorAsState(
-        targetValue = focusedAvatarColor,
-        animationSpec = tween(durationMillis = 520),
-        label = "focusedAvatarColor"
-    )
-    // Use fixed dark colors so the gradient is consistent.
-    // Otherwise, profile selector and splash screen needs to know about user template
-    val baseBg = Color(0xFF121212)
-    val baseBgElevated = Color(0xFF1E1E1E)
-    val gradientTop = lerp(baseBgElevated, animatedAvatarColor, 0.3f)
-    val gradientMid = lerp(baseBg, animatedAvatarColor, 0.14f)
-    val halfFadeStrong = animatedAvatarColor.copy(alpha = 0.26f)
-    val halfFadeSoft = animatedAvatarColor.copy(alpha = 0.08f)
+    // The splash paints the same backdrop, so opening a profile changes nothing behind the logo.
+    ProfileAura(colors = profileColors, modifier = Modifier.fillMaxSize())
 
     AnimatedContent(
         targetState = profileBackground,
@@ -937,34 +921,9 @@ private fun ProfileSelectionBackground(
             is ProfileBackgroundArtwork.Custom -> CustomProfileBackgroundImage(
                 imageUrl = background.url,
                 contentDescription = null,
-                modifier = Modifier.fillMaxSize().background(gradientTop)
+                modifier = Modifier.fillMaxSize()
             )
-            null -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        .background(
-                            brush = Brush.verticalGradient(
-                                colorStops = arrayOf(
-                                    0f to gradientTop,
-                                    0.42f to gradientMid,
-                                    1f to baseBg
-                                )
-                            )
-                        )
-                        .background(
-                            brush = Brush.horizontalGradient(
-                                colorStops = arrayOf(
-                                    0f to halfFadeStrong,
-                                    0.45f to halfFadeSoft,
-                                    0.72f to Color.Transparent,
-                                    1f to Color.Transparent
-                                )
-                            )
-                        )
-                )
-            }
+            null -> Unit
         }
     }
 }
@@ -980,67 +939,62 @@ private fun ProfileSelectionMainContent(
     canAddProfile: Boolean,
     profilePinEnabled: Map<Int, Boolean>,
     avatarImageUrlsById: Map<String, String>,
-    brandWordmarkRes: Int? = null,
     profileThemes: Map<Int, com.kovelyx.tv.domain.model.AppTheme> = emptyMap(),
     onProfileFocused: (UserProfile?) -> Unit,
     onProfileSelected: (UserProfile) -> Unit,
     onProfileLongPress: (UserProfile) -> Unit,
     onAddProfileClick: () -> Unit
 ) {
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .padding(
                 horizontal = ProfileSelectionSpacing.ScreenPaddingHorizontal,
                 vertical = ProfileSelectionSpacing.ScreenPaddingVertical
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally
+            )
     ) {
-        MemberBrandWordmark(
-            height = ProfileSelectionSpacing.LogoHeight,
-            contentDescription = stringResource(R.string.cd_nuvio_logo),
-            drawableOverride = brandWordmarkRes
-        )
+        // The title and the profiles form one group in the exact centre of the screen.
+        Column(
+            modifier = Modifier.align(Alignment.Center).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = screenTitle,
+                color = KovelyxTheme.colors.TextPrimary,
+                fontSize = 44.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.5).sp
+            )
 
-        Spacer(modifier = Modifier.height(ProfileSelectionSpacing.LogoToHeading))
+            Spacer(modifier = Modifier.height(ProfileSelectionSpacing.HeadingToSubheading))
 
-        Text(
-            text = screenTitle,
-            color = KovelyxTheme.colors.TextPrimary,
-            fontSize = 44.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.5).sp
-        )
+            Text(
+                text = screenSubtitle,
+                color = KovelyxTheme.colors.TextSecondary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Medium
+            )
 
-        Spacer(modifier = Modifier.height(ProfileSelectionSpacing.HeadingToSubheading))
+            Spacer(modifier = Modifier.height(ProfileSelectionSpacing.HeadingToGrid))
 
-        Text(
-            text = screenSubtitle,
-            color = KovelyxTheme.colors.TextSecondary,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Medium
-        )
-
-        Spacer(modifier = Modifier.weight(1f, fill = true))
-
-        ProfileGrid(
-            profiles = profiles,
-            activeProfileId = activeProfileId,
-            isManagementMode = isManagementMode,
-            canAddProfile = canAddProfile,
-            profilePinEnabled = profilePinEnabled,
-            avatarImageUrlsById = avatarImageUrlsById,
-            profileThemes = profileThemes,
-            onProfileFocused = onProfileFocused,
-            onProfileSelected = onProfileSelected,
-            onProfileLongPress = onProfileLongPress,
-            onAddProfileClick = onAddProfileClick
-        )
-
-        Spacer(modifier = Modifier.weight(1f, fill = true))
+            ProfileGrid(
+                profiles = profiles,
+                activeProfileId = activeProfileId,
+                isManagementMode = isManagementMode,
+                canAddProfile = canAddProfile,
+                profilePinEnabled = profilePinEnabled,
+                avatarImageUrlsById = avatarImageUrlsById,
+                profileThemes = profileThemes,
+                onProfileFocused = onProfileFocused,
+                onProfileSelected = onProfileSelected,
+                onProfileLongPress = onProfileLongPress,
+                onAddProfileClick = onAddProfileClick
+            )
+        }
 
         Text(
             text = screenHint,
+            modifier = Modifier.align(Alignment.BottomCenter),
             color = KovelyxTheme.colors.TextTertiary.copy(alpha = 0.9f),
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium

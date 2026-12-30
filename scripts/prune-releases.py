@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keep 4 oldest and 4 latest app Releases, preserving the native vault and tags."""
+"""Keep 4 oldest and 4 latest app Releases, preserving the vaults and tags."""
 import json
 import os
 import re
@@ -10,7 +10,7 @@ LEGACY_UPDATER_BRIDGE_TAG = "v1.1.1167"
 
 
 def is_native_archive(release):
-    return bool(re.fullmatch(r"native-vault-v[0-9]+", release.get("tag_name", ""))) or (
+    return bool(re.fullmatch(r"(?:native|build)-vault-v[0-9]+", release.get("tag_name", ""))) or (
         release.get("tag_name") == LEGACY_UPDATER_BRIDGE_TAG
     )
 

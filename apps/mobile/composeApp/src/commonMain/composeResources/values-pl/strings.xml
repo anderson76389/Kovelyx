@@ -431,7 +431,7 @@
     <string name="compose_settings_root_switch_profile_title">Przełącz profil</string>
     <string name="compose_settings_root_trakt_description">Połącz Trakt, synchronizuj listy obserwowanych i zapisuj tytuły bezpośrednio w Trakt.</string>
     <string name="settings_search_empty">Nie znaleziono ustawień.</string>
-    <string name="settings_search_placeholder">Szukaj ustawień...</string>
+    <string name="settings_search_placeholder">Szukaj ustawień</string>
     <string name="settings_search_results_section">Wyniki</string>
     <string name="settings_licenses_attributions_section_app">Licencja aplikacji</string>
     <string name="settings_licenses_attributions_section_data">Dane i usługi</string>

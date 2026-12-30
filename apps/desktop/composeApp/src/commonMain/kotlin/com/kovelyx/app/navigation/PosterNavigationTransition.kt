@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import com.kovelyx.app.core.ui.FullWindowEffects
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
@@ -77,7 +78,7 @@ private fun PosterNavigationEntry(
                     val radius = PosterOpenMotion.blurRadiusForSigma(
                         PosterOpenMotion.backgroundBlurSigmaDp(request.elapsedMillis).dp.toPx(),
                     )
-                    renderEffect = if (alpha > 0f && radius > 0.1f) BlurEffect(radius, radius, TileMode.Clamp) else null
+                    renderEffect = if (!FullWindowEffects.simplified && alpha > 0f && radius > 0.1f) BlurEffect(radius, radius, TileMode.Clamp) else null
                 } else if (incoming && size.width > 0f && size.height > 0f) {
                     val end = request.viewportBounds
                     val bounds = PosterOpenMotion.bounds(request.anchor.boundsInRoot, end, request.elapsedMillis)

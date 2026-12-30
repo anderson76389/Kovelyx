@@ -376,6 +376,7 @@ class LibraryViewModel @Inject constructor(
                 _uiState.update { state ->
                     state.copy(cloudLibrary = refreshed).withVisibleCloudItems()
                 }
+                completeLargeCloudLibrary(refreshed, profileId, version)
             }.onFailure { error ->
                 if (error is CancellationException || profileManager.activeProfileId.value != profileId ||
                     _uiState.value.cloudLibrarySettingsVersion != version) return@launch
@@ -384,6 +385,27 @@ class LibraryViewModel @Inject constructor(
                     state.copy(cloudLibrary = state.cloudLibrary.copy(isLoaded = true, isRefreshing = false)).withVisibleCloudItems()
                 }
             }
+        }
+    }
+
+    /** A very large account is read over several minutes because of the service's rate limit. */
+    private suspend fun completeLargeCloudLibrary(first: CloudLibraryUiState, profileId: Int, version: Long) {
+        var current = first
+        repeat(10) {
+            if (!cloudLibraryRepository.hasPendingItems(current)) return
+            delay(60_000)
+            val next = try {
+                cloudLibraryRepository.refresh()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                return
+            }
+            // A manual refresh, another profile or a brief outage must not be overwritten.
+            if (_uiState.value.cloudLibrary !== current || next.providers.any { it.errorMessage != null } ||
+                profileManager.activeProfileId.value != profileId || _uiState.value.cloudLibrarySettingsVersion != version) return
+            _uiState.update { state -> state.copy(cloudLibrary = next).withVisibleCloudItems() }
+            current = next
         }
     }
 

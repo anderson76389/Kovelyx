@@ -13,11 +13,16 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Kovelyx TV account identity is exclusively Cloudflare Workers / Better Auth.
@@ -28,21 +33,43 @@ class AuthManager @Inject constructor(
     @param:ApplicationContext private val context: Context
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var sessionJob: Job? = null
+    private val sessionCheckRequests = Channel<Unit>(Channel.CONFLATED)
     private val _authState = MutableStateFlow<AuthState>(AuthState.Loading)
     val authState: StateFlow<AuthState> = _authState.asStateFlow()
 
     init {
+        // Also selects the account server saved on this TV.
+        CloudflareTvAccountClient.initialize(context)
         if (CloudflareTvAccountClient.enabled) {
-            CloudflareTvAccountClient.initialize(context)
-            scope.launch {
+            sessionJob = scope.launch {
                 val restored = runCatching { CloudflareTvAccountClient.restoreSession(context) }
                     .onFailure { Log.w("AuthManager", "La session Kovelyx Cloudflare reste indisponible", it) }
                     .getOrNull()
                 if (_authState.value == AuthState.Loading)
                     _authState.value = restored?.let { AuthState.FullAccount(it.id, it.email) } ?: AuthState.SignedOut
+                if (restored != null) verifySessionWhenServerReturns()
             }
         } else {
             _authState.value = AuthState.SignedOut
+        }
+    }
+
+    /** Check a session opened offline now instead of waiting for the next scheduled attempt. */
+    fun requestSessionCheck() {
+        if (!CloudflareTvAccountClient.sessionVerified.value) sessionCheckRequests.trySend(Unit)
+    }
+
+    private suspend fun verifySessionWhenServerReturns() {
+        var attempt = 0
+        while (!CloudflareTvAccountClient.sessionVerified.value) {
+            withTimeoutOrNull(tvSessionRecheckDelayMs(attempt++)) { sessionCheckRequests.receive() }
+            val outcome = CloudflareTvAccountClient.recheckSession()
+            currentCoroutineContext().ensureActive()
+            if (outcome == TvSessionCheck.REJECTED) {
+                _authState.value = AuthState.SignedOut
+                return
+            }
         }
     }
 
@@ -57,11 +84,13 @@ class AuthManager @Inject constructor(
     suspend fun signInWithEmail(email: String, password: String): Result<Unit> = runCatching {
         check(CloudflareTvAccountClient.enabled) { "Kovelyx Cloudflare non configuré" }
         val account = CloudflareTvAccountClient.signIn(email, password)
+        sessionJob?.cancel()
         _authState.value = AuthState.FullAccount(account.id, account.email)
     }
 
     suspend fun signOut(explicit: Boolean = true) {
         val previousToken = CloudflareTvAccountClient.account?.bearerToken
+        sessionJob?.cancel()
         CloudflareTvAccountClient.clearLocalSession()
         _authState.value = AuthState.SignedOut
         if (!previousToken.isNullOrBlank()) scope.launch {
@@ -76,6 +105,7 @@ class AuthManager @Inject constructor(
     }
 
     suspend fun prepareForServerSwitch(): Result<Unit> = runCatching {
+        sessionJob?.cancel()
         CloudflareTvAccountClient.clearLocalSession()
         _authState.value = AuthState.SignedOut
     }

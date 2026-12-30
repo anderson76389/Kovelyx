@@ -21,6 +21,7 @@ import okhttp3.Request
 
 enum class ServerDiscoveryFailure {
     INVALID_URL,
+    INSECURE_SERVER,
     OFFICIAL_SERVER,
     CONNECTION_FAILED,
     HTTP_ERROR,
@@ -70,6 +71,7 @@ internal object ServerDiscoveryPolicy {
         if (parsed.username.isNotEmpty() || parsed.password.isNotEmpty()) {
             throw ServerDiscoveryException(ServerDiscoveryFailure.INVALID_URL)
         }
+        if (!parsed.isHttps) throw ServerDiscoveryException(ServerDiscoveryFailure.INSECURE_SERVER)
         // Always discover independent Kovelyx servers, even when a user pastes an old URL.
         // Do not issue an HTTP request to the historical discovery endpoint.
         val suffix = "/.well-known/kovelyx"
@@ -92,14 +94,17 @@ internal object ServerDiscoveryPolicy {
         }
         if (!payload.selfHosted) throw ServerDiscoveryException(ServerDiscoveryFailure.NOT_SELF_HOSTED)
         val backendUrl = normalizeBackendUrl(payload.backendUrl)
-        if (isRetiredUpstream(backendUrl)) {
+        if (isRetiredUpstream(backendUrl) || matchesBackend(backendUrl, BuildConfig.KOVELYX_CLOUD_URL)) {
             throw ServerDiscoveryException(ServerDiscoveryFailure.OFFICIAL_SERVER)
+        }
+        if (!backendUrl.startsWith("https://")) {
+            throw ServerDiscoveryException(ServerDiscoveryFailure.INSECURE_SERVER)
         }
         val publishableKey = payload.publishableKey.trim()
         if (publishableKey.isBlank()) {
             throw ServerDiscoveryException(ServerDiscoveryFailure.MISSING_CONFIGURATION)
         }
-        if (!payload.capabilities.emailPasswordAuth && !payload.capabilities.tvLogin) {
+        if (!payload.capabilities.emailPasswordAuth) {
             throw ServerDiscoveryException(ServerDiscoveryFailure.NO_SUPPORTED_AUTH)
         }
         return ServerConfiguration(

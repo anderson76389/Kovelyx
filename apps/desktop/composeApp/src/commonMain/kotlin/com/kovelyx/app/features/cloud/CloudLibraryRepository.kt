@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -30,6 +31,10 @@ internal class CloudLibraryStore(
     private val credentialsProvider: suspend () -> List<DebridServiceCredential>,
     private val providerApis: List<CloudLibraryProviderApi>,
 ) {
+    fun hasPendingItems(state: CloudLibraryUiState): Boolean = state.providers.any { provider ->
+        providerApis.any { it.provider.id == provider.providerId && it.hasPendingItems }
+    }
+
     suspend fun refresh(): CloudLibraryUiState = refresh(credentialsProvider())
 
     suspend fun refresh(connectionCredentials: List<DebridServiceCredential>): CloudLibraryUiState {
@@ -108,6 +113,9 @@ private suspend fun Throwable.toCloudLibraryMessage(): String = when (debridFail
     DebridFailure.Unavailable -> getString(Res.string.debrid_service_unreachable)
 }
 
+private const val CLOUD_LIBRARY_FOLLOW_UPS = 10
+private const val CLOUD_LIBRARY_FOLLOW_UP_DELAY_MS = 60_000L
+
 object CloudLibraryRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val store = CloudLibraryStore(
@@ -154,7 +162,23 @@ object CloudLibraryRepository {
         val revision = startRefresh(connection)
         refreshJob = scope.launch {
             val refreshed = store.refresh(connection.credentials)
-            acceptRefresh(connection, revision, refreshed)
+            if (acceptRefresh(connection, revision, refreshed)) completeLargeLibrary(connection, revision, refreshed)
+        }
+    }
+
+    /** A very large account is read over several minutes because of the service's rate limit. */
+    private suspend fun completeLargeLibrary(
+        connection: CloudConnectionContext, revision: Long, first: CloudLibraryUiState,
+    ) {
+        var current = first
+        repeat(CLOUD_LIBRARY_FOLLOW_UPS) {
+            if (!store.hasPendingItems(current)) return
+            delay(CLOUD_LIBRARY_FOLLOW_UP_DELAY_MS)
+            val next = store.refresh(connection.credentials)
+            // A brief outage must not replace the files already shown.
+            if (next.providers.any { it.errorMessage != null }) return
+            if (!acceptRefresh(connection, revision, next)) return
+            current = next
         }
     }
 

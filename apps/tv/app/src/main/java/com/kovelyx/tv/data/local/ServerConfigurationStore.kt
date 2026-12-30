@@ -21,9 +21,9 @@ class ServerConfigurationStore @Inject constructor(
         val publishableKey = preferences.getString(KEY_PUBLISHABLE_KEY, null)?.trim().orEmpty()
         val emailPasswordAuth = preferences.getBoolean(KEY_EMAIL_PASSWORD_AUTH, false)
         val tvLogin = preferences.getBoolean(KEY_TV_LOGIN, false)
-        if (backendUrl.isBlank() || publishableKey.isBlank() ||
-            ServerDiscoveryPolicy.isRetiredUpstream(backendUrl) ||
-            (!emailPasswordAuth && !tvLogin)) {
+        // Accounts are only ever sent over HTTPS, and this TV signs in with an email address.
+        if (!backendUrl.startsWith("https://") || publishableKey.isBlank() ||
+            ServerDiscoveryPolicy.isRetiredUpstream(backendUrl) || !emailPasswordAuth) {
             return officialConfiguration()
         }
         return ServerConfiguration(
@@ -46,6 +46,7 @@ class ServerConfigurationStore @Inject constructor(
 
     fun saveCustom(configuration: ServerConfiguration): Boolean {
         if (!BuildConfig.FEATURE_CUSTOM_SERVER_CONNECTIONS_ENABLED ||
+            !configuration.backendUrl.startsWith("https://") ||
             ServerDiscoveryPolicy.isRetiredUpstream(configuration.backendUrl)) return false
         return context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
             .edit()

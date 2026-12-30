@@ -60,4 +60,9 @@
     <string name="kovelyx_subtitle_outline_width">Outline thickness</string>
     <string name="kovelyx_subtitle_reset_appearance">Reset subtitle appearance</string>
     <string name="kovelyx_subtitle_preview_sample">A sample subtitle</string>
+    <string name="settings_account_server">Account server</string>
+    <string name="settings_account_server_default">Built-in Kovelyx server</string>
+    <string name="settings_account_server_description">Your account, profiles and sync use this server. Changing it signs you out here and copies nothing: your account must already exist on the new server.</string>
+    <string name="settings_account_status_offline">Signed in, server unreachable</string>
+    <string name="server_error_https_required">This server must use a secure address starting with https://.</string>
 </resources>

@@ -11,6 +11,7 @@ import androidx.activity.SystemBarStyle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.kovelyx.app.core.auth.AuthStorage
+import com.kovelyx.app.core.network.ServerConfigurationRepository
 import com.kovelyx.app.core.network.ServerConfigurationStorage
 import com.kovelyx.app.core.diagnostics.SentryInitializer
 import com.kovelyx.app.core.deeplink.handleAppUrl
@@ -78,9 +79,10 @@ open class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
+        // The app draws to the bottom edge. The phone only lays its navigation bar over it.
         enableEdgeToEdge(
             navigationBarStyle = SystemBarStyle.dark(
-                scrim = 0xFF020404.toInt(),
+                scrim = android.graphics.Color.TRANSPARENT,
             ),
         )
         ThemeSettingsStorage.initialize(applicationContext)
@@ -96,6 +98,7 @@ open class MainActivity : AppCompatActivity() {
         AddonStorage.initialize(applicationContext)
         AuthStorage.initialize(applicationContext)
         ServerConfigurationStorage.initialize(applicationContext)
+        ServerConfigurationRepository.reload()
         LibraryStorage.initialize(applicationContext)
         WatchedStorage.initialize(applicationContext)
         MetaScreenSettingsStorage.initialize(applicationContext)

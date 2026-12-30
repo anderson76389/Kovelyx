@@ -537,7 +537,7 @@
     <string name="compose_settings_root_trakt_description">Откройте экран подключения Trakt.</string>
     <string name="compose_settings_root_tracking_description">Подключите поставщиков отслеживания и выберите, какой из них будет поддерживать вашу библиотеку, и продолжайте просмотр.</string>
     <string name="settings_search_empty">Настройки не найдены.</string>
-    <string name="settings_search_placeholder">Настройки поиска...</string>
+    <string name="settings_search_placeholder">Настройки поиска</string>
     <string name="settings_search_results_section">Результаты</string>
     <string name="settings_advanced_section_startup">Запуск</string>
     <string name="settings_advanced_section_diagnostics">Диагностика</string>

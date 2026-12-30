@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kovelyx.app.core.network.ServerConfiguration
 import com.kovelyx.app.core.network.ServerDiscoveryFailure
 import com.kovelyx.app.core.ui.DialogButton
@@ -59,6 +61,7 @@ import nuvio.composeapp.generated.resources.server_connect_url_placeholder
 import nuvio.composeapp.generated.resources.server_error_auth
 import nuvio.composeapp.generated.resources.server_error_connection
 import nuvio.composeapp.generated.resources.server_error_http
+import nuvio.composeapp.generated.resources.server_error_https_required
 import nuvio.composeapp.generated.resources.server_error_invalid_document
 import nuvio.composeapp.generated.resources.server_error_invalid_url
 import nuvio.composeapp.generated.resources.server_error_missing_configuration
@@ -92,6 +95,70 @@ import nuvio.composeapp.generated.resources.server_warning_public
 import nuvio.composeapp.generated.resources.server_warning_public_http
 import nuvio.composeapp.generated.resources.server_warning_title
 import org.jetbrains.compose.resources.stringResource
+
+/** Server choice dialogs, shared by the sign-in screen and the account settings. */
+@Composable
+internal fun ServerConnectionHost(
+    content: @Composable (activeServer: ServerConfiguration, onUseOfficial: () -> Unit, onConnectCustom: () -> Unit) -> Unit,
+) {
+    val state by ServerConnectionController.state.collectAsStateWithLifecycle()
+    var showServerSheet by rememberSaveable { mutableStateOf(false) }
+    var showOfficialServerDialog by rememberSaveable { mutableStateOf(false) }
+
+    content(
+        state.activeServer,
+        {
+            ServerConnectionController.resetDiscovery()
+            showOfficialServerDialog = true
+        },
+        {
+            ServerConnectionController.resetDiscovery()
+            showServerSheet = true
+        },
+    )
+
+    LaunchedEffect(state.activeServer.isCustom) {
+        if (!state.activeServer.isCustom) showOfficialServerDialog = false
+    }
+
+    val discovered = state.discoveredServer
+    if (discovered != null) {
+        ServerTrustDialog(
+            server = discovered,
+            isSwitching = state.isSwitching,
+            switchFailure = state.switchFailure,
+            onConfirm = {
+                showServerSheet = false
+                ServerConnectionController.connectDiscovered()
+            },
+            onDismiss = {
+                showServerSheet = false
+                ServerConnectionController.resetDiscovery()
+            },
+        )
+    } else if (showServerSheet) {
+        ServerConnectionSheet(
+            state = state,
+            onDiscover = ServerConnectionController::discover,
+            onDismiss = {
+                showServerSheet = false
+                ServerConnectionController.resetDiscovery()
+            },
+        )
+    }
+
+    if (showOfficialServerDialog && state.activeServer.isCustom) {
+        OfficialServerDialog(
+            isSwitching = state.isSwitching,
+            switchFailure = state.switchFailure,
+            onConfirm = ServerConnectionController::useOfficial,
+            onDismiss = {
+                showOfficialServerDialog = false
+                ServerConnectionController.resetDiscovery()
+            },
+        )
+    }
+}
 
 @Composable
 internal fun ServerConnectionMenu(
@@ -406,6 +473,7 @@ private fun DialogActions(
 private fun serverDiscoveryError(state: ServerConnectionUiState): String? {
     return when (state.failure) {
         ServerDiscoveryFailure.InvalidUrl -> stringResource(Res.string.server_error_invalid_url)
+        ServerDiscoveryFailure.InsecureServer -> stringResource(Res.string.server_error_https_required)
         ServerDiscoveryFailure.OfficialServer -> stringResource(
             if (state.activeServer.isCustom) {
                 Res.string.server_error_official_available

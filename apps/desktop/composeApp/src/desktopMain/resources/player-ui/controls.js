@@ -284,6 +284,7 @@ let state = {
   openingTitle: "",
   openingMessage: "",
   openingProgress: null,
+  lowPower: false,
   skipPromptVisible: false,
   skipPromptLabel: "Skip",
   skipPromptStartMs: 0,
@@ -3116,6 +3117,7 @@ window.playerControls = nextState => {
     preMuteVolumeLevel = state.volumeLevel;
   }
   hasReceivedPlayerControls = true;
+  root.classList.toggle("low-power", Boolean(state.lowPower));
   const closeToken = Number(state.closeModalsToken) || 0;
   const submitIntroSuccessToken = Number(state.submitIntroSuccessToken) || 0;
   if (closeToken !== previousCloseToken) {

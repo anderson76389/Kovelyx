@@ -1,0 +1,13 @@
+name: Vérifier les sagas, studios et listes Trakt de Ma-Collection
+on:
+  # À la demande : une saga supprimée par TMDB ne doit pas bloquer le code de Kovelyx.
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ids:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/check-ma-collection-ids.py

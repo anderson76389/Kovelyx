@@ -28,8 +28,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.tv.material3.Border
 import androidx.tv.material3.Card
 import androidx.tv.material3.CardDefaults
@@ -148,7 +151,13 @@ private fun SignedInAccountSettingsContent(
         ) {
             val authState = uiState.authState as AuthState.FullAccount
             item(key = "account_status") {
-                StatusCard(label = stringResource(R.string.account_signed_in_label), value = authState.email)
+                val sessionVerified by com.kovelyx.tv.core.auth.CloudflareTvAccountClient.sessionVerified.collectAsState()
+                StatusCard(
+                    label = stringResource(
+                        if (sessionVerified) R.string.account_signed_in_label else R.string.account_signed_in_offline_label
+                    ),
+                    value = authState.email
+                )
             }
             item(key = "account_sync_note_signed_in") {
                 AccountInlineNote(text = stringResource(R.string.account_sync_restart_note))
@@ -169,6 +178,20 @@ private fun SignedInAccountSettingsContent(
             if (com.kovelyx.tv.core.auth.CloudflareTvAccountClient.enabled) {
                 item(key = "cloud_profile_share") {
                     AccountProfileSharingTv()
+                }
+            }
+
+            if (com.kovelyx.tv.BuildConfig.FEATURE_CUSTOM_SERVER_CONNECTIONS_ENABLED) {
+                item(key = "account_server") {
+                    ServerOptionsMenuHost(viewModel = hiltViewModel()) { activeServer, open ->
+                        SettingsActionButton(
+                            icon = Icons.Default.Dns,
+                            title = stringResource(R.string.account_server_title),
+                            subtitle = if (activeServer.isCustom) activeServer.backendUrl
+                            else stringResource(R.string.account_server_default),
+                            onClick = open
+                        )
+                    }
                 }
             }
 

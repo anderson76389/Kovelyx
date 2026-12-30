@@ -3,6 +3,7 @@ package com.kovelyx.app.features.profiles
 import co.touchlab.kermit.Logger
 import com.kovelyx.app.core.cloud.CloudflareProfileMediaSync
 import com.kovelyx.app.core.cloud.CloudflareAccountClient
+import com.kovelyx.app.core.cloud.CloudUnavailableException
 import com.kovelyx.app.core.auth.AuthRepository
 import com.kovelyx.app.core.auth.AuthState
 import com.kovelyx.app.core.auth.isAnonymous
@@ -582,12 +583,14 @@ object ProfileRepository {
     /**
      * /v1/profiles contains explicit true AND false PIN flags. The older PIN
      * listing contains only locked rows, so absence is not a trusted identity.
-     * A failed request never overwrites cached lock flags.
+     * A failed request never overwrites cached lock flags. When the server cannot
+     * answer, the last flags it confirmed keep protecting the profiles.
      */
     suspend fun refreshProfileEntryPinStates(): Map<String, Boolean>? {
         val account = AuthRepository.state.value as? AuthState.Authenticated ?: return null
         if (account.isAnonymous || !CloudflareAccountClient.enabled) return emptyMap()
         val session = CloudflareAccountClient.currentSession ?: return null
+        if (!CloudflareAccountClient.sessionVerified.value) return savedProfilePinStates(_state.value.profiles, account.userId)
         return try {
             val rows = CloudflareAccountClient.accountProfiles()["profiles"]?.jsonArray ?: return null
             val flags = rows.mapNotNull { element ->
@@ -615,6 +618,8 @@ object ProfileRepository {
             flags
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
+        } catch (_: CloudUnavailableException) {
+            if (AuthRepository.state.value == account) savedProfilePinStates(_state.value.profiles, account.userId) else null
         } catch (_: Exception) {
             null
         }
@@ -651,7 +656,8 @@ object ProfileRepository {
     suspend fun verifyPin(profileIndex: Int, pin: String): PinVerifyResult {
         if (CloudflareAccountClient.enabled) {
             val uuid = _state.value.profiles.firstOrNull { it.profileIndex == profileIndex }?.id.orEmpty()
-            if (CloudflareAccountClient.currentSession == null || uuid.length != 36)
+            if (CloudflareAccountClient.currentSession == null || uuid.length != 36 ||
+                !CloudflareAccountClient.sessionVerified.value)
                 return verifyPinLocally(profileIndex, pin)
             return runCatching {
                 val response = CloudflareAccountClient.verifyCloudProfilePin(uuid, pin)
@@ -662,6 +668,7 @@ object ProfileRepository {
             }.getOrElse { error ->
                 if (error is kotlinx.coroutines.CancellationException) throw error
                 log.w(error) { "Vérification PIN Cloudflare indisponible" }
+                if (error is CloudUnavailableException) return verifyPinLocally(profileIndex, pin)
                 PinVerifyResult(unlocked = false, message = getString(Res.string.profile_pin_offline_verification_requires_online))
             }
         }
@@ -792,6 +799,7 @@ object ProfileRepository {
             salt = salt,
             digest = hashProfilePin(profileIndex = profileIndex, salt = salt, pin = pin),
             profileUpdatedAt = profile?.updatedAt.orEmpty(),
+            profileId = profile?.id.orEmpty(),
         )
         ProfilePinCacheStorage.savePayload(profileIndex, json.encodeToString(payload))
     }
@@ -829,11 +837,29 @@ object ProfileRepository {
             )
         }
 
+        // Slots are reused between accounts: a code only opens the profile it was verified for.
+        if (cached.profileId != profile.id) {
+            return PinVerifyResult(
+                unlocked = false,
+                message = localizedString(Res.string.profile_pin_offline_verification_requires_online),
+            )
+        }
+
+        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        val waitSeconds = cached.retryAfterSeconds(now)
+        if (waitSeconds > 0) return PinVerifyResult(unlocked = false, retryAfterSeconds = waitSeconds)
+
         val digest = hashProfilePin(profileIndex = profileIndex, salt = cached.salt, pin = pin)
+        val updated = if (digest == cached.digest) cached.afterSuccess() else cached.afterFailure(now)
+        if (updated != cached) ProfilePinCacheStorage.savePayload(profileIndex, json.encodeToString(updated))
         return if (digest == cached.digest) {
             PinVerifyResult(unlocked = true)
         } else {
-            PinVerifyResult(unlocked = false, message = localizedString(Res.string.pin_incorrect))
+            PinVerifyResult(
+                unlocked = false,
+                retryAfterSeconds = updated.retryAfterSeconds(now),
+                message = localizedString(Res.string.pin_incorrect),
+            )
         }
     }
 
