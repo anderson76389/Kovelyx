@@ -67,9 +67,9 @@ class PackagingMetadata(unittest.TestCase):
         self.script = (cwd / "installer.nsi").read_text()
         staged = {p.relative_to(cwd).as_posix() for p in cwd.rglob("*") if p.is_file()}
         self.assertEqual(staged, {
-            "installer.nsi", "side.bmp", "Nuvio-rs.exe", "icon.ico", "LICENSE.txt", "RuntimeNotices.txt",
+            "installer.nsi", "side.bmp", "Kovelyx-Essai.exe", "icon.ico", "LICENSE.txt", "RuntimeNotices.txt",
         } | {dll.name.lower() for dll in self.args.runtime} | self.more)
-        (cwd / "Nuvio-rs-Setup.exe").write_bytes(b"synthetic test stand-in")
+        (cwd / "Kovelyx-Essai-Setup.exe").write_bytes(b"synthetic test stand-in")
 
     def test_windows_uses_only_explicit_payload_and_no_protocol_by_default(self):
         with patch.object(pkg, "run", self.compiler):
@@ -80,15 +80,15 @@ class PackagingMetadata(unittest.TestCase):
         self.assertNotIn("MUI_PAGE_COMPONENTS", self.script)
         self.assertNotIn("RMDir /r", self.script)
         self.assertIn("UninstallString", self.script)
-        self.assertIn('"DisplayName" "Nuvio-rs"', self.script)
-        self.assertIn(r'CreateShortcut "$SMPROGRAMS\Nuvio-rs.lnk"', self.script)
-        self.assertEqual(out.name, f"Nuvio-rs-{pkg.VERSION}-x64-Setup.exe")
+        self.assertIn('"DisplayName" "Kovelyx-Essai"', self.script)
+        self.assertIn(r'CreateShortcut "$SMPROGRAMS\Kovelyx-Essai.lnk"', self.script)
+        self.assertEqual(out.name, f"Kovelyx-Essai-{pkg.VERSION}-x64-Setup.exe")
         self.assertEqual((self.stage / "icon.ico").read_bytes(), (pkg.ICONS / "icon.ico").read_bytes())
         self.assertIn('!define MUI_ICON "icon.ico"', self.script)
         self.assertIn('!define MUI_UNICON "icon.ico"', self.script)
         self.assertIn(r'"DisplayIcon" "$INSTDIR\icon.ico"', self.script)
-        self.assertIn(r'"$INSTDIR\Nuvio-rs.exe" "" "$INSTDIR\icon.ico"', self.script)
-        self.assertIn("io.github.haaihond.NuvioRs", self.script)
+        self.assertIn(r'"$INSTDIR\Kovelyx-Essai.exe" "" "$INSTDIR\icon.ico"', self.script)
+        self.assertIn("io.github.anderson76389.KovelyxEssai", self.script)
 
     def test_windows_opt_in_scheme_and_quoted_executable(self):
         self.args.enable_protocol = True
@@ -247,14 +247,14 @@ class PackagingMetadata(unittest.TestCase):
         self.args.runtime_license = None
         with patch.object(pkg, "VERSION", "0.1.0-beta.1"):
             bundle = self.mac()
-        self.assertEqual(bundle.name, "Nuvio-rs.app")
+        self.assertEqual(bundle.name, "Kovelyx-Essai.app")
         contents = bundle / "Contents"
         info = plistlib.loads((contents / "Info.plist").read_bytes())
-        self.assertEqual(info["CFBundleIdentifier"], "io.github.haaihond.NuvioRs")
+        self.assertEqual(info["CFBundleIdentifier"], "io.github.anderson76389.KovelyxEssai")
         self.assertEqual(info["CFBundleShortVersionString"], "0.1.0")
         self.assertEqual(info["CFBundleVersion"], "0.1.0b1")
         for key in ("CFBundleName", "CFBundleDisplayName", "CFBundleExecutable"):
-            self.assertEqual(info[key], "Nuvio-rs")
+            self.assertEqual(info[key], "Kovelyx-Essai")
         self.assertEqual((contents / "MacOS" / info["CFBundleExecutable"]).read_bytes(),
                          self.args.binary.read_bytes())
         self.assertTrue((contents / "Resources" / (info["CFBundleIconFile"] + ".icns")).is_file())
@@ -305,8 +305,8 @@ class PackagingMetadata(unittest.TestCase):
     def test_macos_has_the_player_and_the_engines_where_the_app_looks(self):
         links = self.mac_runtime()
         image = self.mac(links)
-        self.assertRegex(image.name, r"^Nuvio-rs-.*-arm64\.dmg$")
-        contents = self.stage / "Nuvio-rs.app/Contents"
+        self.assertRegex(image.name, r"^Kovelyx-Essai-.*-arm64\.dmg$")
+        contents = self.stage / "Kovelyx-Essai.app/Contents"
         for place in ("MacOS/libmpv.2.dylib", "MacOS/libass.9.dylib", "Resources/binaries/libnuvio_engine.dylib",
                       "Resources/binaries/nuvio-usenet", "MacOS/audiosync-runtime/libonnxruntime.dylib",
                       "MacOS/audiosync-runtime/libsherpa-onnx-c-api.dylib"):

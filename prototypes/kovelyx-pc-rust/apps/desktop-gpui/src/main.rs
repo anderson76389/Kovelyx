@@ -39,9 +39,9 @@ use gpui::{
 use player::{Command, Output};
 use std::time::{Duration, Instant};
 
-const TITLE: &str = "Nuvio-rs";
+const TITLE: &str = "Kovelyx-Essai";
 /// What a Linux desktop knows the window by, and the name of its entry in the menu.
-const APP_ID: &str = "io.github.haaihond.NuvioRs";
+const APP_ID: &str = "io.github.anderson76389.KovelyxEssai";
 /// How long the player's controls stay after the last sign of the pointer.
 const SHOWN: Duration = Duration::from_millis(3_500);
 
@@ -51,7 +51,7 @@ fn main() -> std::process::ExitCode {
             #[cfg(all(target_os = "windows", not(debug_assertions), not(test)))]
             cli_console::prepare(cli_console::STD_OUTPUT_HANDLE);
             println!(
-                "nuvio-rs [FILE | HTTP(S) URL]\nnuvio-rs --open-uri <NUVIO LINK>\nO open   Space pause   ←/→ seek   ↑/↓ volume   M mute   A audio   S subtitles   I info   P picture-in-picture   F11 fullscreen   Esc back"
+                "kovelyx-essai [FILE | HTTP(S) URL]\nkovelyx-essai --open-uri <NUVIO LINK>\nO open   Space pause   ←/→ seek   ↑/↓ volume   M mute   A audio   S subtitles   I info   P picture-in-picture   F11 fullscreen   Esc back"
             );
             return std::process::ExitCode::SUCCESS;
         }

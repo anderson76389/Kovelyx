@@ -41,7 +41,7 @@ if ($homeDir -ne [Environment]::ExpandEnvironmentVariables($registered) -or $hom
 foreach ($path in @($homeDir,$data,$cache)) { RealDir $path }
 function Fresh {
     foreach ($path in @($data,$cache)) {
-        if (@(Get-ChildItem -LiteralPath $path -Force | Where-Object { $_.Name -in @('Nuvio-rs','Nuvio') }).Count) {
+        if (@(Get-ChildItem -LiteralPath $path -Force | Where-Object { $_.Name -in @('Kovelyx-Essai','Nuvio') }).Count) {
             throw 'Existing Nuvio data; revert the disposable snapshot.'
         }
     }
@@ -50,8 +50,8 @@ Fresh
 Offline
 if ($Executable -notmatch '^[A-Za-z]:\\') { throw 'Expected absolute local executable path.' }
 $bin = Get-Item -LiteralPath $Executable -Force
-if ($bin.PSIsContainer -or $bin.Name -notin @('Nuvio-rs.exe','nuvio-gpui.exe') -or ($bin.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-    throw 'Expected a trusted Nuvio-rs.exe or developer build.'
+if ($bin.PSIsContainer -or $bin.Name -notin @('Kovelyx-Essai.exe','nuvio-gpui.exe') -or ($bin.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+    throw 'Expected a trusted Kovelyx-Essai.exe or developer build.'
 }
 RealDir $bin.DirectoryName
 $evidence = Join-Path $homeDir ('nuvio-gpui-smoke.' + [Guid]::NewGuid().ToString('N'))
@@ -88,7 +88,7 @@ try {
     }
     Probe 'help' '--help' 0
     $help = Get-Content -LiteralPath (Join-Path $evidence 'help.stdout') -Raw
-    if ($help -notmatch '(?m)^nuvio-rs ' -or $help -notmatch '--open-uri') { throw 'Unexpected help output.' }
+    if ($help -notmatch '(?m)^kovelyx-essai ' -or $help -notmatch '--open-uri') { throw 'Unexpected help output.' }
     Probe 'invalid-option' '--unsupported-smoke-option' 2
     Fresh
     Offline
@@ -98,7 +98,7 @@ try {
         Offline
     }
     if (Select-String -LiteralPath (Join-Path $evidence 'startup.stderr') -Pattern 'Could not open Nuvio|panicked at|fatal runtime error' -Quiet) { throw 'Fatal startup error.' }
-    $storage = Join-Path $data 'Nuvio-rs'
+    $storage = Join-Path $data 'Kovelyx-Essai'
     RealDir $storage
     $sqlite = $false
     foreach ($name in @('nuvio.db','account.db')) {

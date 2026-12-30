@@ -45,7 +45,7 @@ const OBSERVED_PROPERTIES: [&str; 6] = [
 pub struct MpvOptionsProfile {
     /// The GPU shares memory with the CPU (iGPU): use mpv's `fast` profile.
     pub unified_memory_gpu: bool,
-    /// Directory for `gpu-shader-cache-dir` (inside the isolated `Nuvio-rs` cache).
+    /// Directory for `gpu-shader-cache-dir` (inside the isolated `Kovelyx-Essai` cache).
     pub shader_cache_dir: Option<String>,
     /// D3D11 is available (Windows): required for RTX Video filters.
     pub d3d11_available: bool,

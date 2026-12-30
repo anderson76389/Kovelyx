@@ -1,18 +1,18 @@
 //! Runtime data directory naming.
 //!
 //! During the parallel phase NuvioDesktop-rs writes only to its own directories
-//! (`Nuvio-rs` / `nuvio-rs`), never to the Compose app's `Nuvio` / `nuvio` folders.
+//! (`Kovelyx-Essai` / `kovelyx-essai`), never to the Compose app's `Nuvio` / `nuvio` folders.
 //! These helpers are pure: callers pass the platform base directories in.
 
 use std::path::{Path, PathBuf};
 
 /// Directory name under `%APPDATA%` / `%LOCALAPPDATA%` (Windows) and
 /// `~/Library/Application Support` / `~/Library/Caches` (macOS).
-pub const APP_DIR_NAME: &str = named("Nuvio-rs");
+pub const APP_DIR_NAME: &str = named("Kovelyx-Essai");
 /// Directory name under `$XDG_CONFIG_HOME` / `$XDG_CACHE_HOME` (Linux).
-pub const APP_DIR_NAME_LINUX: &str = named("nuvio-rs");
+pub const APP_DIR_NAME_LINUX: &str = named("kovelyx-essai");
 /// The service that the system's store keeps the session of an account under.
-pub const CREDENTIAL_SERVICE: &str = named("Nuvio-rs");
+pub const CREDENTIAL_SERVICE: &str = named("Kovelyx-Essai");
 
 /// A build for a test has a name of its own (`NUVIO_APP_NAME` while it is compiled), and with it its
 /// own data, caches and session. It then lives beside the installed app and changes nothing of it.
@@ -64,7 +64,7 @@ impl HostOs {
 }
 
 /// Resolves the NuvioDesktop-rs directory below a platform base directory
-/// (for example `%APPDATA%` → `%APPDATA%\Nuvio-rs`).
+/// (for example `%APPDATA%` → `%APPDATA%\Kovelyx-Essai`).
 pub fn app_dir(base: &Path, os: HostOs) -> PathBuf {
     base.join(os.app_dir_name())
 }
@@ -89,14 +89,14 @@ mod tests {
     #[test]
     fn windows_and_macos_use_capitalized_isolated_dir() {
         let base = Path::new("C:/Users/test/AppData/Roaming");
-        assert_eq!(app_dir(base, HostOs::Windows), base.join("Nuvio-rs"));
-        assert_eq!(app_dir(base, HostOs::MacOs), base.join("Nuvio-rs"));
+        assert_eq!(app_dir(base, HostOs::Windows), base.join("Kovelyx-Essai"));
+        assert_eq!(app_dir(base, HostOs::MacOs), base.join("Kovelyx-Essai"));
     }
 
     #[test]
     fn linux_uses_lowercase_isolated_dir() {
         let base = Path::new("/home/test/.config");
-        assert_eq!(app_dir(base, HostOs::Linux), base.join("nuvio-rs"));
+        assert_eq!(app_dir(base, HostOs::Linux), base.join("kovelyx-essai"));
     }
 
     #[test]

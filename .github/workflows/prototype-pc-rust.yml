@@ -1,0 +1,86 @@
+name: Prototype PC en Rust (Windows)
+# Essai à part : ne publie rien et ne tourne jamais sur main.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-a2jjs9]
+    paths:
+      - 'prototypes/kovelyx-pc-rust/**'
+      - '.github/workflows/prototype-pc-rust.yml'
+permissions:
+  contents: read
+concurrency:
+  group: prototype-pc-rust-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      CARGO_INCREMENTAL: '0'
+      TARGET: x86_64-pc-windows-msvc
+      PACKAGER: apps/desktop-gpui/tools/package-native
+      # Données et session séparées de Kovelyx et de Nuvio-rs.
+      NUVIO_APP_NAME: Kovelyx-Essai
+      SUPABASE_URL: https://kovelyx-cloud.mailpromahe.workers.dev
+      SUPABASE_ANON_KEY: kovelyx-cloud
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: prototypes/kovelyx-pc-rust
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Installer Rust
+        shell: bash
+        run: bash .github/scripts/setup-rust.sh
+      - name: Tester les outils d'empaquetage
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -B "$env:PACKAGER/test_package.py"
+          python -B "$env:PACKAGER/test_stage_windows_runtime.py"
+          "CARGO_TARGET_DIR=$(Join-Path $env:RUNNER_TEMP 'target')" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Préparer le SDK Windows
+        run: ./.github/scripts/setup-windows-sdk.ps1
+      - name: Récupérer le lecteur vidéo et les moteurs vérifiés
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -B "$env:PACKAGER/stage_windows_runtime.py" --output (Join-Path $env:RUNNER_TEMP 'runtime')
+      - name: Compiler
+        working-directory: prototypes/kovelyx-pc-rust/apps/desktop-gpui
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo build --locked --release --target $env:TARGET --bin nuvio-gpui
+          $program = Join-Path $env:RUNNER_TEMP 'program'
+          $null = New-Item -ItemType Directory -Path $program
+          Copy-Item -LiteralPath (Join-Path $env:CARGO_TARGET_DIR "$env:TARGET\release\nuvio-gpui.exe") -Destination (Join-Path $program 'Kovelyx-Essai.exe')
+      - name: Créer l'installateur
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $runtime = Join-Path $env:RUNNER_TEMP 'runtime'
+          $speech = Get-ChildItem (Join-Path $runtime 'audiosync-runtime') -File | ForEach-Object { '--speech-runtime'; $_.FullName }
+          python -B "$env:PACKAGER/package.py" windows `
+            --binary (Join-Path $env:RUNNER_TEMP 'program\Kovelyx-Essai.exe') `
+            --runtime (Join-Path $runtime 'libmpv-2.dll') --runtime-license "$env:PACKAGER/windows-runtime-notices.txt" `
+            --engine (Join-Path $runtime 'binaries\nuvio_engine.dll') --engine (Join-Path $runtime 'binaries\nuvio-usenet.exe') `
+            @speech --licenses (Join-Path $runtime 'licenses') `
+            --makensis (Join-Path $runtime 'nsis\makensis.exe') --output (Join-Path $env:RUNNER_TEMP 'package')
+      - name: Installer, mettre à jour et désinstaller
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = @(Get-ChildItem (Join-Path $env:RUNNER_TEMP 'package') -File -Filter '*-Setup.exe')
+          if ($setup.Count -ne 1) { throw 'Un seul installateur attendu.' }
+          & "$env:PACKAGER/smoke-installer.ps1" -Installer $setup[0].FullName -Folder (Join-Path $env:RUNNER_TEMP 'installed app')
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Kovelyx-Essai-Windows
+          path: |
+            ${{ runner.temp }}/package/*-Setup.exe
+            ${{ runner.temp }}/package/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14

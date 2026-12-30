@@ -147,7 +147,7 @@ impl Drop for ImageActivityGuard<'_> {
 }
 
 impl ImageCache {
-    /// Creates the cache directory. `dir` is `<cache>/images` under `%LOCALAPPDATA%\Nuvio-rs`.
+    /// Creates the cache directory. `dir` is `<cache>/images` under `%LOCALAPPDATA%\Kovelyx-Essai`.
     pub fn new(client: HttpClient, dir: impl Into<PathBuf>, max_bytes: u64) -> Result<Self, NetError> {
         let cache = Self::open(client, dir, max_bytes)?;
         cache.remove_poisoned_entries();

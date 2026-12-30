@@ -91,13 +91,13 @@ class LinuxPackages(unittest.TestCase):
     def test_a_debian_package_has_the_engines_beside_the_program(self):
         self.args.enable_protocol = True
         dest = self.make("deb")
-        self.assertEqual(dest.name, f"nuvio-rs_{pkg.VERSION}_amd64.deb")
+        self.assertEqual(dest.name, f"kovelyx-essai_{pkg.VERSION}_amd64.deb")
         self.assertEqual(self.installed(self.stage), {
-            "DEBIAN/control", "usr/bin/nuvio-rs",
-            *(f"usr/lib/nuvio-rs/{name}" for name in (
-                "nuvio-rs", "package", "binaries/libnuvio_engine.so", "binaries/nuvio-usenet",
+            "DEBIAN/control", "usr/bin/kovelyx-essai",
+            *(f"usr/lib/kovelyx-essai/{name}" for name in (
+                "kovelyx-essai", "package", "binaries/libnuvio_engine.so", "binaries/nuvio-usenet",
                 "audiosync-runtime/libonnxruntime.so", "audiosync-runtime/libsherpa-onnx-c-api.so")),
-            "usr/share/doc/nuvio-rs/copyright", "usr/share/doc/nuvio-rs/licenses/engine/MIT.txt",
+            "usr/share/doc/kovelyx-essai/copyright", "usr/share/doc/kovelyx-essai/licenses/engine/MIT.txt",
             f"usr/share/applications/{pkg.APP}.desktop", f"usr/share/applications/{pkg.APP}.url.desktop",
             f"usr/share/icons/hicolor/512x512/apps/{pkg.APP}.png", f"usr/share/metainfo/{pkg.APP}.metainfo.xml",
         })
@@ -106,16 +106,16 @@ class LinuxPackages(unittest.TestCase):
         self.assertEqual(depends, "Depends: " + ", ".join([
             "libc6 (>= 2.39)", "libfontconfig1", "libglib2.0-0t64 | libglib2.0-0", "libmpv2", "libstdc++6", "libvulkan1",
         ]))
-        self.assertEqual((self.stage / "usr/lib/nuvio-rs/package").read_text(), "deb\n")
+        self.assertEqual((self.stage / "usr/lib/kovelyx-essai/package").read_text(), "deb\n")
         entry = (self.stage / f"usr/share/applications/{pkg.APP}.desktop").read_text()
-        self.assertIn("\nExec=nuvio-rs %f\n", entry)
+        self.assertIn("\nExec=kovelyx-essai %f\n", entry)
         self.assertEqual([call[0] for call in self.ran], ["desktop-file-validate"] * 2 + ["dpkg-deb"])
         if os.name == "posix":
-            folder = self.stage / "usr/lib/nuvio-rs"
+            folder = self.stage / "usr/lib/kovelyx-essai"
             self.assertEqual(folder.stat().st_mode & 0o777, 0o755)
             self.assertEqual((folder / "binaries/nuvio-usenet").stat().st_mode & 0o777, 0o755)
             self.assertEqual((folder / "binaries/libnuvio_engine.so").stat().st_mode & 0o777, 0o644)
-            self.assertTrue((self.stage / "usr/bin/nuvio-rs").samefile(folder / "nuvio-rs"))
+            self.assertTrue((self.stage / "usr/bin/kovelyx-essai").samefile(folder / "kovelyx-essai"))
 
     def test_the_program_alone_makes_a_package_too(self):
         self.args.engine, self.args.speech_runtime, self.args.licenses = [], [], None
@@ -124,8 +124,8 @@ class LinuxPackages(unittest.TestCase):
 
     def test_an_rpm_asks_for_libraries_and_not_for_names_of_packages(self):
         dest = self.make("rpm")
-        self.assertEqual(dest.name, f"nuvio-rs-{pkg.VERSION}.x86_64.rpm")
-        spec = (self.stage / "nuvio-rs.spec").read_text()
+        self.assertEqual(dest.name, f"kovelyx-essai-{pkg.VERSION}.x86_64.rpm")
+        spec = (self.stage / "kovelyx-essai.spec").read_text()
         self.assertIn(f"\nVersion: {pkg.VERSION.replace('-', '~')}\n", spec)
         requires = [line.removeprefix("Requires: ") for line in spec.splitlines() if line.startswith("Requires: ")]
         self.assertEqual(requires, [
@@ -135,14 +135,14 @@ class LinuxPackages(unittest.TestCase):
             "libvulkan.so.1()(64bit)",
         ])
         files = spec.split("%files\n", 1)[1].splitlines()
-        self.assertIn("/usr/lib/nuvio-rs/binaries/nuvio-usenet", files)
-        self.assertIn("%dir /usr/lib/nuvio-rs/audiosync-runtime", files)
+        self.assertIn("/usr/lib/kovelyx-essai/binaries/nuvio-usenet", files)
+        self.assertIn("%dir /usr/lib/kovelyx-essai/audiosync-runtime", files)
         self.assertNotIn("%dir /usr/share/applications", files)
         self.assertEqual(self.ran[-1][0], "rpmbuild")
 
     def test_a_flatpak_gets_the_files_alone(self):
         dest = self.make("tree")
-        self.assertEqual((dest / "usr/lib/nuvio-rs/package").read_text(), "flatpak\n")
+        self.assertEqual((dest / "usr/lib/kovelyx-essai/package").read_text(), "flatpak\n")
         about = xml.parse(dest / f"usr/share/metainfo/{pkg.APP}.metainfo.xml").getroot()
         self.assertEqual(about.findtext("id"), pkg.APP)
         self.assertEqual(about.find("releases/release").attrib["version"], pkg.VERSION)
@@ -189,9 +189,9 @@ class LinuxPackages(unittest.TestCase):
         self.args.appimage_runtime = elf(self.base / "appimage-runtime", program=True)
         with patch.object(linux, "system_libraries", lambda tools: system), patch.object(linux, "notices") as notices:
             dest = self.make("appimage")
-        self.assertEqual(dest.name, f"Nuvio-rs-{pkg.VERSION}-x86_64.AppImage")
-        root = self.stage / "Nuvio-rs.AppDir"
-        folder = root / "usr/lib/nuvio-rs"
+        self.assertEqual(dest.name, f"Kovelyx-Essai-{pkg.VERSION}-x86_64.AppImage")
+        root = self.stage / "Kovelyx-Essai.AppDir"
+        folder = root / "usr/lib/kovelyx-essai"
         self.assertEqual({path.name for path in folder.glob("*.so*")}, {
             "libmpv.so.2", "libavcodec.so.60", "libpulse.so.0", "libpulsecommon-16.1.so", "libx264.so.164",
         })
@@ -203,7 +203,7 @@ class LinuxPackages(unittest.TestCase):
         self.assertEqual(len(notices.call_args.args[2]), 11)
         self.assertTrue({"AppRun", f"{pkg.APP}.desktop", f"{pkg.APP}.png", ".DirIcon"} <= self.installed(root))
         paths = {Path(call[3]).name: call[2] for call in self.ran if call[0] == "patchelf"}
-        self.assertEqual((paths["nuvio-rs"], paths["libmpv.so.2"], paths["libva.so.2"]),
+        self.assertEqual((paths["kovelyx-essai"], paths["libmpv.so.2"], paths["libva.so.2"]),
                          ("$ORIGIN", "$ORIGIN", "$ORIGIN/../.."))
         self.assertIn("--runtime-file", self.ran[-1])
 
@@ -217,10 +217,10 @@ class LinuxPackages(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "posix" and Path("/bin/sh").exists(), "needs a POSIX shell")
     def test_the_starter_adds_only_what_the_system_lacks(self):
-        folder = self.base / "a folder/usr/lib/nuvio-rs"
+        folder = self.base / "a folder/usr/lib/kovelyx-essai"
         for name in ("libc.so.6", "libnowhere.so.9"):
             (folder / "spare" / name).mkdir(parents=True)
-        program = folder / "nuvio-rs"
+        program = folder / "kovelyx-essai"
         program.write_text('#!/bin/sh\nprintf "%s|" "$LD_LIBRARY_PATH" "$@"\n')
         program.chmod(0o755)
         start = self.base / "a folder/AppRun"

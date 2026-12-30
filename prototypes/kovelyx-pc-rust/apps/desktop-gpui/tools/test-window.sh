@@ -47,7 +47,7 @@ PY
 }
 
 await_state 'First software frame'
-main=$(xdotool search --sync --onlyvisible --name '^Nuvio-rs$' | head -1)
+main=$(xdotool search --sync --onlyvisible --name '^Kovelyx-Essai$' | head -1)
 xdotool windowactivate --sync "$main" key space
 await_state 'paused=true'
 # Release seek bar at 1024 x 576 starts at (24,478) and is 976 pixels wide.

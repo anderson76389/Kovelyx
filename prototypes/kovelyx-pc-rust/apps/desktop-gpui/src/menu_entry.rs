@@ -87,7 +87,7 @@ fn text(id: &str, program: &str, icon: &str) -> String {
         }
     }
     format!(
-        "[Desktop Entry]\nType=Application\nName=Nuvio-rs\nComment=Browse and play media\n\
+        "[Desktop Entry]\nType=Application\nName=Kovelyx-Essai\nComment=Browse and play media\n\
          Exec=\"{}\" %u\nTryExec={}\nIcon={}\nStartupWMClass={id}\nTerminal=false\n\
          Categories=AudioVideo;Video;Player;\n",
         string(&quoted),
@@ -102,13 +102,13 @@ mod tests {
 
     #[test]
     fn an_appimage_is_started_by_its_own_file() {
-        let inside = PathBuf::from("/tmp/.mount_abc/usr/lib/nuvio-rs/nuvio-rs");
+        let inside = PathBuf::from("/tmp/.mount_abc/usr/lib/kovelyx-essai/kovelyx-essai");
         let folder = OsString::from("/tmp/.mount_abc");
         let image = OsString::from("/home/a/Nuvio.AppImage");
         let both = started(inside.clone(), Some(folder.clone()), Some(image.clone()));
         assert_eq!(both, Path::new("/home/a/Nuvio.AppImage"));
         // Another program that is an AppImage started this one.
-        let installed = PathBuf::from("/usr/lib/nuvio-rs/nuvio-rs");
+        let installed = PathBuf::from("/usr/lib/kovelyx-essai/kovelyx-essai");
         let other = started(installed.clone(), Some(folder.clone()), Some(image));
         assert_eq!(other, installed);
         assert_eq!(started(inside.clone(), Some(folder), None), inside);
@@ -129,7 +129,7 @@ mod tests {
             text.contains("\nTryExec=/a folder/100% $x/nuvio-gpui\n"),
             "{text}"
         );
-        assert!(text.contains("\nName=Nuvio-rs\n"));
+        assert!(text.contains("\nName=Kovelyx-Essai\n"));
         let icon = text.lines().find_map(|line| line.strip_prefix("Icon=")).unwrap();
         assert_eq!(std::fs::read(icon).unwrap(), ICON);
         let written = std::fs::metadata(&file).unwrap().modified().unwrap();

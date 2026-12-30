@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
   <id>@ID@</id>
-  <name>Nuvio-rs</name>
+  <name>Kovelyx-Essai</name>
   <summary>Browse and play media from your add-ons and servers</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-only</project_license>
   <developer id="io.github.haaihond">
-    <name>Nuvio-rs contributors</name>
+    <name>Kovelyx-Essai contributors</name>
   </developer>
   <description>
-    <p>Nuvio-rs is a native desktop client for Nuvio, built with Rust. Play a local file, browse catalogs from your add-ons or media server, and resume watching from your profile.</p>
+    <p>Kovelyx-Essai is a native desktop client for Nuvio, built with Rust. Play a local file, browse catalogs from your add-ons or media server, and resume watching from your profile.</p>
     <p>This is a beta version. Back up any existing profile before testing.</p>
   </description>
   <launchable type="desktop-id">@ID@.desktop</launchable>
@@ -23,7 +23,7 @@
   <url type="bugtracker">https://github.com/haaihond/NuvioDesktop-rs/issues</url>
   <url type="vcs-browser">https://github.com/haaihond/NuvioDesktop-rs</url>
   <provides>
-    <binary>nuvio-rs</binary>
+    <binary>kovelyx-essai</binary>
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>

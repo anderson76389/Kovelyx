@@ -66,11 +66,11 @@ fn legitimate_sources_stay_allowed() {
         "http://localhost:18080/movie.mkv",
         "http://[::1]:11470/abc/1",
         // Local files and downloads, as paths and as `Url::from_file_path` gives them.
-        r"C:\Users\someone\AppData\Roaming\Nuvio-rs\downloads\Movie (2024).mkv",
+        r"C:\Users\someone\AppData\Roaming\Kovelyx-Essai\downloads\Movie (2024).mkv",
         "C:/Users/someone/Videos/movie.mkv",
-        "file:///C:/Users/someone/AppData/Roaming/Nuvio-rs/downloads/Movie%20(2024).mkv",
+        "file:///C:/Users/someone/AppData/Roaming/Kovelyx-Essai/downloads/Movie%20(2024).mkv",
         "file:///C:/Videos/%E2%9C%93%20movie.mkv",
-        "file:///home/someone/.config/nuvio-rs/downloads/movie.mkv",
+        "file:///home/someone/.config/kovelyx-essai/downloads/movie.mkv",
         "/home/someone/movie.mkv",
         // A mapped network drive is the user's own choice and stays a drive path.
         r"Z:\Media\movie.mkv",

@@ -134,14 +134,14 @@ impl Metadata {
 fn desktop_entry(flatpak_id: Option<&str>) -> &'static str {
     match flatpak_id {
         Some("com.nuvio.desktoprs") => "com.nuvio.desktoprs",
-        _ => "Nuvio-rs",
+        _ => "Kovelyx-Essai",
     }
 }
 
 impl Playback {
     fn property(&self, name: &str) -> Variant {
         match name {
-            "Identity" => "Nuvio-rs".to_variant(),
+            "Identity" => "Kovelyx-Essai".to_variant(),
             "DesktopEntry" => desktop_entry(std::env::var("FLATPAK_ID").as_deref().ok()).to_variant(),
             "SupportedUriSchemes" | "SupportedMimeTypes" => Vec::<String>::new().to_variant(),
             "PlaybackStatus" => if self.playing { "Playing" } else { "Paused" }.to_variant(),
@@ -279,10 +279,10 @@ mod tests {
             assert_eq!(state.property(name).type_().as_str(), signature);
         }
         assert_eq!(state.property("PlaybackStatus").str(), Some("Paused"));
-        assert_eq!(state.property("Identity").str(), Some("Nuvio-rs"));
-        assert_eq!(desktop_entry(None), "Nuvio-rs");
+        assert_eq!(state.property("Identity").str(), Some("Kovelyx-Essai"));
+        assert_eq!(desktop_entry(None), "Kovelyx-Essai");
         assert_eq!(desktop_entry(Some("com.nuvio.desktoprs")), "com.nuvio.desktoprs");
-        assert_eq!(desktop_entry(Some("org.unrelated.App")), "Nuvio-rs");
+        assert_eq!(desktop_entry(Some("org.unrelated.App")), "Kovelyx-Essai");
         assert_eq!(state.property("CanPlay").get::<bool>(), Some(true));
         assert_eq!(state.property("CanSeek").get::<bool>(), Some(false));
     }

@@ -1,8 +1,8 @@
 #!/bin/sh
-# Starts Nuvio-rs from its AppImage. The libraries that belong to the system, such as those of its graphics
+# Starts Kovelyx-Essai from its AppImage. The libraries that belong to the system, such as those of its graphics
 # driver, are used from there. Only where one is missing does the copy in here stand in for it.
 here=$(dirname -- "$(readlink -f -- "$0")")
-app=$here/usr/lib/nuvio-rs
+app=$here/usr/lib/kovelyx-essai
 known=$(/sbin/ldconfig -p 2>/dev/null || /usr/sbin/ldconfig -p 2>/dev/null || ldconfig -p 2>/dev/null)
 missing=
 for folder in "$app"/spare/*; do
@@ -15,4 +15,4 @@ if [ -n "$missing" ]; then
   LD_LIBRARY_PATH=${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}${missing#:}
   export LD_LIBRARY_PATH
 fi
-exec "$app/nuvio-rs" "$@"
+exec "$app/kovelyx-essai" "$@"

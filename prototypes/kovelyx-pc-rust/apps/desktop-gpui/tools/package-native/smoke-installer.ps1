@@ -1,5 +1,5 @@
 <#
-Installs a package of Nuvio-rs into a new folder, checks it, installs it again and removes it.
+Installs a package of Kovelyx-Essai into a new folder, checks it, installs it again and removes it.
 
 It writes to the registry and the Start menu of the current user, as any installation does, and takes that
 back. It never starts the app itself: only `--help`, which opens no window and no data folder.
@@ -13,9 +13,9 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\io.github.haaihond.NuvioRs'
-$link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Nuvio-rs.lnk'
-$exe = Join-Path $Folder 'Nuvio-rs.exe'
+$key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\io.github.anderson76389.KovelyxEssai'
+$link = Join-Path ([Environment]::GetFolderPath('Programs')) 'Kovelyx-Essai.lnk'
+$exe = Join-Path $Folder 'Kovelyx-Essai.exe'
 $Installer = (Resolve-Path -LiteralPath $Installer).Path
 if ($Folder -notmatch '^[A-Za-z]:\\' -or $Folder -match '["/]') { throw 'Expected an absolute local folder.' }
 foreach ($place in @($key, $link, $Folder)) {
@@ -30,12 +30,12 @@ function Install([string]$To, [int]$Code, [string]$What) {
 function Assert([bool]$Is, [string]$What) { if (!$Is) { throw "Not so: $What" } }
 
 Install $Folder 0 'A new installation'
-$files = @('Nuvio-rs.exe', 'libmpv-2.dll', 'LICENSE.txt', 'RuntimeNotices.txt', 'icon.ico', 'Uninstall.exe',
+$files = @('Kovelyx-Essai.exe', 'libmpv-2.dll', 'LICENSE.txt', 'RuntimeNotices.txt', 'icon.ico', 'Uninstall.exe',
     'binaries\nuvio_engine.dll', 'binaries\nuvio-usenet.exe', 'audiosync-runtime\sherpa-onnx-c-api.dll',
     'audiosync-runtime\onnxruntime.dll', 'licenses\audio_sync_NOTICE.md')
 foreach ($file in $files) { Assert (Test-Path -LiteralPath (Join-Path $Folder $file) -PathType Leaf) "$file is installed" }
 $entry = Get-ItemProperty -LiteralPath $key
-Assert ($entry.DisplayName -ceq 'Nuvio-rs') 'Windows displays Nuvio-rs'
+Assert ($entry.DisplayName -ceq 'Kovelyx-Essai') 'Windows displays Kovelyx-Essai'
 Assert ($entry.InstallLocation -eq $Folder) 'Windows knows the folder'
 Assert (Test-Path -LiteralPath $link) 'the Start menu has it'
 $target = (New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath

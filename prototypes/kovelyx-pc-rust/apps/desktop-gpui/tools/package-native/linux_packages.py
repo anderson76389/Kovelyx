@@ -1,4 +1,4 @@
-"""The Linux packages of Nuvio-rs: one tree of files, as a Debian package, an RPM, an AppImage or for a Flatpak.
+"""The Linux packages of Kovelyx-Essai: one tree of files, as a Debian package, an RPM, an AppImage or for a Flatpak.
 
 The app finds its engines beside itself, so all of it is in one folder and `/usr/bin` has a link to it.
 Nothing is run here but the tools that write the packages: libraries are read, not loaded.
@@ -12,8 +12,8 @@ import shutil
 import struct
 import subprocess
 
-FOLDER = "usr/lib/nuvio-rs"
-DOCS = "usr/share/doc/nuvio-rs"
+FOLDER = "usr/lib/kovelyx-essai"
+DOCS = "usr/share/doc/kovelyx-essai"
 ENGINES = {"libnuvio_engine.so": 0o644, "nuvio-usenet": 0o755}
 SPEECH = {"libonnxruntime.so", "libsherpa-onnx-c-api.so"}
 # Loaded while the app runs, so that no program lists them: the player, the graphics and the fonts.
@@ -130,7 +130,7 @@ class Tree:
         if not elf.interpreter:
             raise ValueError("Provide a dynamically linked GNU/Linux executable.")
         self.arch = elf.arch
-        self.add(program, "nuvio-rs", 0o755)
+        self.add(program, "kovelyx-essai", 0o755)
         for given in map(tools.artifact, a.engine):
             if given.name not in ENGINES:
                 raise ValueError(f"Not an engine of the app: {given.name}")
@@ -142,7 +142,7 @@ class Tree:
             self.add(given, f"audiosync-runtime/{given.name}", 0o644)
         # Tells the app which file of a release is its own update.
         self.write(self.folder / "package", kind + "\n")
-        link("../lib/nuvio-rs/nuvio-rs", root / "usr/bin/nuvio-rs")
+        link("../lib/kovelyx-essai/kovelyx-essai", root / "usr/bin/kovelyx-essai")
         self.put(tools.ICONS / "icon.png", root / f"usr/share/icons/hicolor/512x512/apps/{self.id}.png")
         self.put(tools.ROOT / "LICENSE", root / DOCS / "copyright")
         if a.licenses:
@@ -168,13 +168,13 @@ class Tree:
         entries = self.root / "usr/share/applications"
         self.write(entries / f"{self.id}.desktop", (
             f"[Desktop Entry]\nType=Application\nName={self.name}\nComment=Browse and play media\n"
-            f"Exec=nuvio-rs %f\nIcon={self.id}\nStartupWMClass={self.id}\nTerminal=false\n"
+            f"Exec=kovelyx-essai %f\nIcon={self.id}\nStartupWMClass={self.id}\nTerminal=false\n"
             "Categories=AudioVideo;Video;Player;\nMimeType=video/mp4;video/x-matroska;video/webm;\n"
         ))
         if a.enable_protocol:
             self.write(entries / f"{self.id}.url.desktop", (
                 f"[Desktop Entry]\nType=Application\nName={self.name} (link handler)\n"
-                f"Exec=nuvio-rs --open-uri %u\nIcon={self.id}\nNoDisplay=true\nTerminal=false\n"
+                f"Exec=kovelyx-essai --open-uri %u\nIcon={self.id}\nNoDisplay=true\nTerminal=false\n"
                 f"MimeType=x-scheme-handler/{tools.SCHEME};\n"
             ))
         for entry in sorted(entries.glob("*.desktop")):
@@ -219,14 +219,14 @@ def deb(tools, a, stage, target):
     depends = {f"libc6 (>= {glibc})", *(DEBIAN[name] for name in needed if DEBIAN[name])}
     size = sum(path.stat().st_size for path in tree.files() if not path.is_symlink())
     tools.write(stage / "DEBIAN/control", (
-        f"Package: nuvio-rs\nVersion: {tree.version}\nSection: video\nPriority: optional\n"
+        f"Package: kovelyx-essai\nVersion: {tree.version}\nSection: video\nPriority: optional\n"
         f"Architecture: {tree.arch}\nMaintainer: {a.maintainer}\nInstalled-Size: {(size + 1023) // 1024}\n"
         f"Depends: {', '.join(sorted(depends))}\nRecommends: mesa-vulkan-drivers, fonts-noto-color-emoji\n"
-        "Description: Nuvio-rs native desktop frontend\n"
+        "Description: Kovelyx-Essai native desktop frontend\n"
         " Browse your library and play media with the native Rust desktop client.\n"
     ))
     tree.open_folders()
-    dest = target / f"nuvio-rs_{tree.version}_{tree.arch}.deb"
+    dest = target / f"kovelyx-essai_{tree.version}_{tree.arch}.deb"
     tools.run("dpkg-deb", "--root-owner-group", "--build", stage, dest)
     return dest
 
@@ -246,7 +246,7 @@ def rpm(tools, a, stage, target):
     root = stage / "tree"
     tree = Tree(tools, a, root, "rpm")
     arch = {"amd64": "x86_64", "arm64": "aarch64"}[tree.arch]
-    dest = target / f"nuvio-rs-{tree.version}.{arch}.rpm"
+    dest = target / f"kovelyx-essai-{tree.version}.{arch}.rpm"
     tree.open_folders()
     listed = [f"/{path.relative_to(root).as_posix()}" for path in tree.files()]
     if unusual := [name for name in listed if not re.fullmatch(r"[A-Za-z0-9/._+-]+", name)]:
@@ -256,11 +256,11 @@ def rpm(tools, a, stage, target):
     # A numbered beta comes before the version itself, which is what the tilde says.
     version = tree.version.replace("-", "~")
     requires = "".join(f"Requires: {name}\n" for name in rpm_requires(tree.linked()))
-    tools.write(stage / "nuvio-rs.spec", (
+    tools.write(stage / "kovelyx-essai.spec", (
         # The program and the engines stay as they were built.
         "%global debug_package %{nil}\n%global __os_install_post %{nil}\n%global _build_id_links none\n"
         "%global _binary_payload w7.xzdio\n"
-        f"Name: nuvio-rs\nVersion: {version}\nRelease: 1\nSummary: Browse and play media\n"
+        f"Name: kovelyx-essai\nVersion: {version}\nRelease: 1\nSummary: Browse and play media\n"
         f"License: GPL-3.0-only\nURL: https://github.com/haaihond/NuvioDesktop-rs\nPackager: {a.maintainer}\n"
         f"AutoReqProv: no\n{requires}Recommends: mesa-vulkan-drivers, font(notocoloremoji)\n"
         "\n%description\nBrowse your library and play media with the native Rust desktop client.\n"
@@ -270,7 +270,7 @@ def rpm(tools, a, stage, target):
     ))
     tools.run("rpmbuild", "-bb", "--target", arch, "--define", f"_topdir {stage / 'rpmbuild'}",
               "--define", f"_rpmdir {target}", "--define", f"_rpmfilename {dest.name}",
-              "--define", f"nuvio_tree {root}", stage / "nuvio-rs.spec")
+              "--define", f"nuvio_tree {root}", stage / "kovelyx-essai.spec")
     return dest
 
 
@@ -355,13 +355,13 @@ def notices(tools, tree, places):
 def appimage(tools, a, stage, target):
     if not (a.libmpv and a.appimagetool and a.appimage_runtime):
         raise ValueError("An AppImage needs --libmpv, --appimagetool and --appimage-runtime.")
-    root = stage / "Nuvio-rs.AppDir"
+    root = stage / "Kovelyx-Essai.AppDir"
     tree = Tree(tools, a, root, "appimage")
     if tree.arch != "amd64":
         raise ValueError("The AppImage is made for amd64 only.")
     tree.linked()
     system = system_libraries(tools)
-    program, player = tree.folder / "nuvio-rs", a.libmpv.resolve(strict=True)
+    program, player = tree.folder / "kovelyx-essai", a.libmpv.resolve(strict=True)
     if read_elf(player).name != "libmpv.so.2":
         raise ValueError(f"Expected libmpv.so.2 and not {player.name}.")
     graphics = system.get("libvulkan.so.1")
@@ -387,7 +387,7 @@ def appimage(tools, a, stage, target):
     shutil.copyfile(root / f"usr/share/icons/hicolor/512x512/apps/{tree.id}.png", root / f"{tree.id}.png")
     link(f"{tree.id}.png", root / ".DirIcon")
     tree.open_folders()
-    dest = target / f"Nuvio-rs-{tree.version}-x86_64.AppImage"
+    dest = target / f"Kovelyx-Essai-{tree.version}-x86_64.AppImage"
     command = [tools.artifact(a.appimagetool), "--appimage-extract-and-run", "--no-appstream",
                "--runtime-file", tools.artifact(a.appimage_runtime)]
     if a.update_information:
@@ -401,7 +401,7 @@ def appimage(tools, a, stage, target):
 
 def tree(tools, a, stage, target):
     """The files alone, for a Flatpak: `flatpak/build.sh` puts them into one."""
-    dest = target / "nuvio-rs"
+    dest = target / "kovelyx-essai"
     made = Tree(tools, a, dest, "flatpak")
     made.linked()
     made.open_folders()

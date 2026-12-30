@@ -20,12 +20,12 @@ class StageReleaseTests(unittest.TestCase):
         return file
 
     def test_manifest_matches_staged_bytes_and_platforms(self):
-        linux = self.artifact("nuvio-rs_1.2.3-beta.1_amd64.deb")
-        win = self.artifact("Nuvio-rs-1.2.3-beta.1-x64-Setup.exe", b"windows")
-        mac = self.artifact("Nuvio-rs-1.2.3-beta.1-universal.dmg", b"mac")
+        linux = self.artifact("kovelyx-essai_1.2.3-beta.1_amd64.deb")
+        win = self.artifact("Kovelyx-Essai-1.2.3-beta.1-x64-Setup.exe", b"windows")
+        mac = self.artifact("Kovelyx-Essai-1.2.3-beta.1-universal.dmg", b"mac")
         stage([mac, win, linux], self.out, "1.2.3-beta.1")
         manifest = json.loads((self.out / "gpui-release.json").read_text(encoding="utf-8"))
-        self.assertEqual(manifest["product"], "nuvio-rs")
+        self.assertEqual(manifest["product"], "kovelyx-essai")
         self.assertEqual(manifest["version"], "1.2.3-beta.1")
         self.assertEqual(manifest["authorization"], "local-staging-only")
         self.assertEqual([a["platform"] for a in manifest["artifacts"]], ["linux", "macos", "windows"])
@@ -39,9 +39,9 @@ class StageReleaseTests(unittest.TestCase):
 
     def test_every_format_of_a_platform_is_listed_by_itself(self):
         v = "1.2.3-beta.1"
-        names = [f"nuvio-rs_{v}_amd64.deb", f"nuvio-rs-{v}.x86_64.rpm", f"Nuvio-rs-{v}-x86_64.AppImage",
-                 f"Nuvio-rs-{v}-x86_64.AppImage.zsync", f"Nuvio-rs-{v}-x86_64.flatpak",
-                 f"Nuvio-rs-{v}-arm64.dmg", f"Nuvio-rs-{v}-x86_64.dmg"]
+        names = [f"kovelyx-essai_{v}_amd64.deb", f"kovelyx-essai-{v}.x86_64.rpm", f"Kovelyx-Essai-{v}-x86_64.AppImage",
+                 f"Kovelyx-Essai-{v}-x86_64.AppImage.zsync", f"Kovelyx-Essai-{v}-x86_64.flatpak",
+                 f"Kovelyx-Essai-{v}-arm64.dmg", f"Kovelyx-Essai-{v}-x86_64.dmg"]
         stage([self.artifact(name) for name in names], self.out, v)
         rows = json.loads((self.out / "gpui-release.json").read_text(encoding="utf-8"))["artifacts"]
         self.assertEqual({row["file"] for row in rows}, set(names))
@@ -51,9 +51,9 @@ class StageReleaseTests(unittest.TestCase):
 
     def test_rejects_tauri_wrong_version_empty_duplicates_and_clobber(self):
         tauri = self.artifact("NuvioDesktop-rs_1.2.3_amd64.deb")
-        wrong = self.artifact("nuvio-rs_1.2.4_amd64.deb")
-        empty = self.artifact("Nuvio-rs-1.2.3-universal.dmg", b"")
-        linux = self.artifact("nuvio-rs_1.2.3_amd64.deb")
+        wrong = self.artifact("kovelyx-essai_1.2.4_amd64.deb")
+        empty = self.artifact("Kovelyx-Essai-1.2.3-universal.dmg", b"")
+        linux = self.artifact("kovelyx-essai_1.2.3_amd64.deb")
         for sources in ([tauri], [wrong], [empty], [linux, linux]):
             with self.assertRaises(ValueError):
                 stage(sources, self.out, "1.2.3")
@@ -65,8 +65,8 @@ class StageReleaseTests(unittest.TestCase):
 
 
     def test_rejects_artifact_symlinks(self):
-        linux = self.artifact("nuvio-rs_1.2.3_amd64.deb")
-        alias = self.root / "Nuvio-rs-1.2.3-x64-Setup.exe"
+        linux = self.artifact("kovelyx-essai_1.2.3_amd64.deb")
+        alias = self.root / "Kovelyx-Essai-1.2.3-x64-Setup.exe"
         try:
             alias.symlink_to(linux)
         except (NotImplementedError, OSError):

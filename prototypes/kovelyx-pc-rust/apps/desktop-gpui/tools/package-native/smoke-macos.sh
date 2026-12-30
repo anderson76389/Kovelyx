@@ -22,7 +22,7 @@ for p in "$home" "$data" "$cache"; do
 done
 fresh() {
     for p in "$data" "$cache"; do
-        for n in Nuvio-rs Nuvio nuvio; do
+        for n in Kovelyx-Essai Nuvio nuvio; do
             [ ! -e "$p/$n" ] && [ ! -L "$p/$n" ] || refuse 'existing app data; revert the disposable snapshot'
         done
     done
@@ -40,12 +40,12 @@ offline() {
 }
 offline || refuse 'disconnect non-loopback networking'
 case "$1" in /*.app) ;; *) refuse 'supply an absolute installed .app';; esac
-for p in "$1" "$1/Contents" "$1/Contents/MacOS" "$1/Contents/Info.plist" "$1/Contents/MacOS/Nuvio-rs"; do
+for p in "$1" "$1/Contents" "$1/Contents/MacOS" "$1/Contents/Info.plist" "$1/Contents/MacOS/Kovelyx-Essai"; do
     [ -e "$p" ] && [ ! -L "$p" ] || refuse 'invalid app bundle'
 done
-bin="$1/Contents/MacOS/Nuvio-rs"
-[ -x "$bin" ] && [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$1/Contents/Info.plist")" = io.github.haaihond.NuvioRs ] || refuse 'expected native GPUI bundle'
-[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$1/Contents/Info.plist")" = Nuvio-rs ] || refuse 'unexpected bundle name'
+bin="$1/Contents/MacOS/Kovelyx-Essai"
+[ -x "$bin" ] && [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$1/Contents/Info.plist")" = io.github.anderson76389.KovelyxEssai ] || refuse 'expected native GPUI bundle'
+[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$1/Contents/Info.plist")" = Kovelyx-Essai ] || refuse 'unexpected bundle name'
 evidence="$(mktemp -d "$home/nuvio-gpui-smoke.XXXXXXXX")"
 echo "Local evidence: $evidence"
 . "$(dirname "$0")/smoke-process.sh"
@@ -54,10 +54,10 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 unset NUVIO_LIBMPV_PATH NUVIO_GPUI_DIAGNOSTICS NUVIO_USENET_ENGINE NUVIO_TORRENT_ENGINE
 smoke_probe 0 "$evidence/help" "$bin" --help
-grep -q '^nuvio-rs ' "$evidence/help.stdout"
+grep -q '^kovelyx-essai ' "$evidence/help.stdout"
 grep -q -- '--open-uri' "$evidence/help.stdout"
 smoke_probe 2 "$evidence/invalid-option" "$bin" --unsupported-smoke-option
 fresh
-smoke_observe 12 "$evidence/startup" "$data/Nuvio-rs" offline "$bin"
+smoke_observe 12 "$evidence/startup" "$data/Kovelyx-Essai" offline "$bin"
 { shasum -a 256 "$bin"; uname -sm; sw_vers -productVersion; printf 'help=passed\ninvalid_option=passed\nprocess_startup=passed\nfresh_sqlite=passed\nvisual_window=not_tested\ndecoded_frame=not_tested\nhardware_decode=not_tested\ninstaller_state=not_tested\n'; } >"$evidence/result.txt"
 cat "$evidence/result.txt"

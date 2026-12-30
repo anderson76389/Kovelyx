@@ -3045,15 +3045,15 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn local_path_opens_downloads_in_a_redirected_app_data_directory() {
-        let roots = vec![r"\\fileserver\profiles$\someone\AppData\Roaming\Nuvio-rs".to_owned()];
+        let roots = vec![r"\\fileserver\profiles$\someone\AppData\Roaming\Kovelyx-Essai".to_owned()];
         assert_eq!(
             local_path_in(
-                "file://fileserver/profiles$/someone/AppData/Roaming/Nuvio-rs/downloads/Movie%20(2024).mkv",
+                "file://fileserver/profiles$/someone/AppData/Roaming/Kovelyx-Essai/downloads/Movie%20(2024).mkv",
                 &roots,
                 |_| true,
             )
             .as_deref(),
-            Some(r"\\fileserver\profiles$\someone\AppData\Roaming\Nuvio-rs\downloads\Movie (2024).mkv")
+            Some(r"\\fileserver\profiles$\someone\AppData\Roaming\Kovelyx-Essai\downloads\Movie (2024).mkv")
         );
         assert_eq!(
             local_path_in("file://fileserver/other$/x.mkv", &roots, |_| panic!(

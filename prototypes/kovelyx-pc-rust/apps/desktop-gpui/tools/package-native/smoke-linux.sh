@@ -12,28 +12,28 @@ trap 'rm -rf -- "$base"' EXIT
 root="$base/root"
 dpkg-deb --extract "$package" "$root"
 dpkg-deb --control "$package" "$base/control"
-test "$(dpkg-deb --field "$package" Package)" = "nuvio-rs"
+test "$(dpkg-deb --field "$package" Package)" = "kovelyx-essai"
 deps="$(dpkg-deb --field "$package" Depends)"
 grep -Eq 'libc6 \(>= [0-9.]+' <<<"$deps"
 grep -Fq 'libmpv2' <<<"$deps"
 test -f "$base/control/control"
 test ! -L "$base/control/control"
 test -z "$(find "$base/control" -mindepth 1 ! -name control -print -quit)"
-app="$root/usr/bin/nuvio-rs"
+app="$root/usr/bin/kovelyx-essai"
 cmp "$input" "$app"
 test -x "$app"
-entry="$root/usr/share/applications/io.github.haaihond.NuvioRs.desktop"
-test -f "$root/usr/share/icons/hicolor/512x512/apps/io.github.haaihond.NuvioRs.png"
-test -s "$root/usr/share/doc/nuvio-rs/copyright"
+entry="$root/usr/share/applications/io.github.anderson76389.KovelyxEssai.desktop"
+test -f "$root/usr/share/icons/hicolor/512x512/apps/io.github.anderson76389.KovelyxEssai.png"
+test -s "$root/usr/share/doc/kovelyx-essai/copyright"
 desktop-file-validate "$root"/usr/share/applications/*.desktop
-grep -Fxq 'Name=Nuvio-rs' "$entry"
-grep -Fxq 'Exec=nuvio-rs %f' "$entry"
-test "$(cat "$root/usr/lib/nuvio-rs/package")" = deb
+grep -Fxq 'Name=Kovelyx-Essai' "$entry"
+grep -Fxq 'Exec=kovelyx-essai %f' "$entry"
+test "$(cat "$root/usr/lib/kovelyx-essai/package")" = deb
 # One link, which leads to the program, and nothing outside of the app's own places.
 test "$(find "$root" -type l)" = "$app"
-test "$(readlink "$app")" = ../lib/nuvio-rs/nuvio-rs
-name=io.github.haaihond.NuvioRs
-test -z "$(find "$root" -type f ! -path "$root/usr/lib/nuvio-rs/*" ! -path "$root/usr/share/doc/nuvio-rs/*" \
+test "$(readlink "$app")" = ../lib/kovelyx-essai/kovelyx-essai
+name=io.github.anderson76389.KovelyxEssai
+test -z "$(find "$root" -type f ! -path "$root/usr/lib/kovelyx-essai/*" ! -path "$root/usr/share/doc/kovelyx-essai/*" \
   ! -path "$root/usr/share/applications/$name.desktop" ! -path "$root/usr/share/applications/$name.url.desktop" \
   ! -path "$root/usr/share/icons/hicolor/512x512/apps/$name.png" \
   ! -path "$root/usr/share/metainfo/$name.metainfo.xml" -print -quit)"
@@ -48,17 +48,17 @@ if [[ "${3:-}" == "--dpkg-unpack" ]]; then
   adm="$install/var/lib/dpkg"
   mkdir -p "$adm" "$install/var/log"
   dpkg --root="$install" --log="$install/var/log/dpkg.log" --force-not-root --unpack "$package"
-  test "$(dpkg-query --admindir="$adm" -W -f='${db:Status-Status}' nuvio-rs)" = unpacked
-  cmp "$input" "$install/usr/bin/nuvio-rs"
-  dpkg --root="$install" --log="$install/var/log/dpkg.log" --force-not-root --remove nuvio-rs
-  test ! -e "$install/usr/bin/nuvio-rs"
+  test "$(dpkg-query --admindir="$adm" -W -f='${db:Status-Status}' kovelyx-essai)" = unpacked
+  cmp "$input" "$install/usr/bin/kovelyx-essai"
+  dpkg --root="$install" --log="$install/var/log/dpkg.log" --force-not-root --remove kovelyx-essai
+  test ! -e "$install/usr/bin/kovelyx-essai"
   echo "Disposable dpkg unpack/remove passed."
 fi
 mkdir "$base/home" "$base/config" "$base/cache" "$base/data" "$base/runtime"
 clean=(env -u DISPLAY -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u DBUS_SESSION_BUS_ADDRESS -u NUVIO_LIBMPV_PATH
   "HOME=$base/home" "XDG_CONFIG_HOME=$base/config" "XDG_CACHE_HOME=$base/cache"
   "XDG_DATA_HOME=$base/data" "XDG_RUNTIME_DIR=$base/runtime")
-"${clean[@]}" "$app" --help | grep -q '^nuvio-rs'
+"${clean[@]}" "$app" --help | grep -q '^kovelyx-essai'
 status=0
 "${clean[@]}" "$app" >"$base/no-display.log" 2>&1 || status=$?
 test "$status" -eq 1

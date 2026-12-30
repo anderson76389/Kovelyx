@@ -16,7 +16,7 @@ const EDGE: f32 = 8.;
 
 /// A stable identifier for Linux window rules, independent of the localized PiP title.
 #[cfg(target_os = "linux")]
-pub(crate) const APP_ID: &str = "io.github.haaihond.NuvioRs.PiP";
+pub(crate) const APP_ID: &str = "io.github.anderson76389.KovelyxEssai.PiP";
 
 /// GPUI maps the window after Platform::open_window returns. Set the initial EWMH state
 /// before then. Native Wayland leaves stacking to the compositor.

@@ -5,7 +5,7 @@ param([Parameter(Mandatory=$true)][string]$ProductionMain,
       [string]$OriginalExecutable)
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
-if ($env:RUNNER_OS -ne 'Windows' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_REPOSITORY -cne 'haaihond/NuvioDesktop-rs') { throw 'Use an isolated Windows runner in the dedicated repository.' }
+if ($env:RUNNER_OS -ne 'Windows' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_REPOSITORY -cne 'anderson76389/Kovelyx') { throw 'Use an isolated Windows runner in the dedicated repository.' }
 function Get-Subsystem([string]$File) {
   $stream=[IO.File]::OpenRead($File)
   $reader=[IO.BinaryReader]::new($stream)

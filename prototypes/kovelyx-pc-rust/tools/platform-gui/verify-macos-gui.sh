@@ -16,7 +16,7 @@ from pathlib import Path
 bundle = Path(sys.argv[1])
 assert bundle.is_absolute() and bundle.suffix == ".app"
 assert bundle.resolve().is_relative_to(Path(os.environ["RUNNER_TEMP"]).resolve())
-binary = bundle / "Contents/MacOS/Nuvio-rs"
+binary = bundle / "Contents/MacOS/Kovelyx-Essai"
 assert bundle.is_dir() and not bundle.is_symlink() and binary.is_file() and not binary.is_symlink()
 assert binary.resolve() == binary and os.access(binary, os.X_OK)
 print(binary)

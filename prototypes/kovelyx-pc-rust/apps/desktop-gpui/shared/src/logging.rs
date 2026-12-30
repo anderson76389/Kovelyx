@@ -3,13 +3,13 @@
 //! Upstream NuvioDesktop only logs to the console (Kermit), so it has no log folder and no
 //! Settings action to open one; the port writes its file to:
 //!
-//! - Windows: `%LOCALAPPDATA%\Nuvio-rs\logs`
-//! - Linux: `$XDG_STATE_HOME/nuvio-rs/logs` (`~/.local/state/nuvio-rs/logs`; inside the Flatpak,
-//!   `~/.var/app/<app id>/.local/state/nuvio-rs/logs`)
-//! - macOS: `~/Library/Logs/Nuvio-rs`
+//! - Windows: `%LOCALAPPDATA%\Kovelyx-Essai\logs`
+//! - Linux: `$XDG_STATE_HOME/kovelyx-essai/logs` (`~/.local/state/kovelyx-essai/logs`; inside the Flatpak,
+//!   `~/.var/app/<app id>/.local/state/kovelyx-essai/logs`)
+//! - macOS: `~/Library/Logs/Kovelyx-Essai`
 //!
-//! `nuvio-rs.log` is the current launch. Each launch, and each file that reaches
-//! [`MAX_FILE_BYTES`], moves the older files up (`nuvio-rs.1.log` … `nuvio-rs.4.log`), so the
+//! `kovelyx-essai.log` is the current launch. Each launch, and each file that reaches
+//! [`MAX_FILE_BYTES`], moves the older files up (`kovelyx-essai.1.log` … `kovelyx-essai.4.log`), so the
 //! last [`KEPT_FILES`] files stay. The level is `info` unless `RUST_LOG` says otherwise.
 //!
 //! Every line passes through [`redact_line`] before it is written: URLs keep only their scheme and
@@ -33,7 +33,7 @@ pub const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
 /// The current file plus the four before it.
 pub const KEPT_FILES: usize = 5;
 /// The current file's name.
-pub const FILE_NAME: &str = "nuvio-rs.log";
+pub const FILE_NAME: &str = "kovelyx-essai.log";
 /// The default filter (`RUST_LOG` replaces it).
 pub const DEFAULT_FILTER: &str = "info,tao=warn,wry=warn";
 
@@ -86,11 +86,11 @@ fn rotated_name(index: usize) -> String {
     if index == 0 {
         FILE_NAME.to_owned()
     } else {
-        format!("nuvio-rs.{index}.log")
+        format!("kovelyx-essai.{index}.log")
     }
 }
 
-/// Moves `nuvio-rs.log` to `nuvio-rs.1.log`, `.1` to `.2` and so on, dropping the oldest.
+/// Moves `kovelyx-essai.log` to `kovelyx-essai.1.log`, `.1` to `.2` and so on, dropping the oldest.
 fn rotate(dir: &Path) {
     let _ = std::fs::remove_file(dir.join(rotated_name(KEPT_FILES - 1)));
     for index in (0..KEPT_FILES - 1).rev() {
@@ -109,7 +109,7 @@ struct RotatingFile {
 }
 
 impl RotatingFile {
-    /// A new file for this launch: the previous launch's file becomes `nuvio-rs.1.log`.
+    /// A new file for this launch: the previous launch's file becomes `kovelyx-essai.1.log`.
     fn open_for_launch(dir: &Path) -> io::Result<Self> {
         std::fs::create_dir_all(dir)?;
         if std::fs::metadata(dir.join(FILE_NAME)).is_ok_and(|meta| meta.len() > 0) {
@@ -249,16 +249,16 @@ pub fn protect_credentials(stored: &str) {
     }
 }
 
-/// `Nuvio-rs <version> (<commit>)`: the build a log comes from (`build.rs` `record_build_commit`).
+/// `Kovelyx-Essai <version> (<commit>)`: the build a log comes from (`build.rs` `record_build_commit`).
 pub fn build_label() -> String {
     format_build_label(env!("CARGO_PKG_VERSION"), env!("NUVIO_BUILD_COMMIT"))
 }
 
 fn format_build_label(version: &str, commit: &str) -> String {
     if commit.is_empty() {
-        format!("Nuvio-rs {version} (commit unknown)")
+        format!("Kovelyx-Essai {version} (commit unknown)")
     } else {
-        format!("Nuvio-rs {version} ({commit})")
+        format!("Kovelyx-Essai {version} ({commit})")
     }
 }
 
@@ -426,7 +426,7 @@ mod tests {
             ),
             Some(
                 PathBuf::from("C:\\Users\\u\\AppData\\Local")
-                    .join("Nuvio-rs")
+                    .join("Kovelyx-Essai")
                     .join("logs")
             )
         );
@@ -440,20 +440,20 @@ mod tests {
                 PathBuf::from("\\\\srv\\u")
                     .join("AppData")
                     .join("Local")
-                    .join("Nuvio-rs")
+                    .join("Kovelyx-Essai")
                     .join("logs")
             )
         );
         assert_eq!(
             log_dir_for(HostOs::Linux, env(&[("HOME", "/home/u")])),
-            Some(PathBuf::from("/home/u/.local/state/nuvio-rs/logs"))
+            Some(PathBuf::from("/home/u/.local/state/kovelyx-essai/logs"))
         );
         assert_eq!(
             log_dir_for(
                 HostOs::Linux,
                 env(&[("HOME", "/home/u"), ("XDG_STATE_HOME", "/state")])
             ),
-            Some(PathBuf::from("/state/nuvio-rs/logs"))
+            Some(PathBuf::from("/state/kovelyx-essai/logs"))
         );
         // A relative XDG_STATE_HOME is ignored.
         assert_eq!(
@@ -461,11 +461,11 @@ mod tests {
                 HostOs::Linux,
                 env(&[("HOME", "/home/u"), ("XDG_STATE_HOME", "state")])
             ),
-            Some(PathBuf::from("/home/u/.local/state/nuvio-rs/logs"))
+            Some(PathBuf::from("/home/u/.local/state/kovelyx-essai/logs"))
         );
         assert_eq!(
             log_dir_for(HostOs::MacOs, env(&[("HOME", "/Users/u")])),
-            Some(PathBuf::from("/Users/u/Library/Logs/Nuvio-rs"))
+            Some(PathBuf::from("/Users/u/Library/Logs/Kovelyx-Essai"))
         );
         assert_eq!(log_dir_for(HostOs::Linux, env(&[])), None);
     }
@@ -485,11 +485,11 @@ mod tests {
         assert_eq!(
             names,
             [
-                "nuvio-rs.1.log",
-                "nuvio-rs.2.log",
-                "nuvio-rs.3.log",
-                "nuvio-rs.4.log",
-                "nuvio-rs.log"
+                "kovelyx-essai.1.log",
+                "kovelyx-essai.2.log",
+                "kovelyx-essai.3.log",
+                "kovelyx-essai.4.log",
+                "kovelyx-essai.log"
             ]
         );
         assert_eq!(
@@ -497,7 +497,7 @@ mod tests {
             "launch 6\n"
         );
         assert_eq!(
-            std::fs::read_to_string(dir.path().join("nuvio-rs.4.log")).unwrap(),
+            std::fs::read_to_string(dir.path().join("kovelyx-essai.4.log")).unwrap(),
             "launch 2\n"
         );
 
@@ -509,7 +509,7 @@ mod tests {
         let current = std::fs::metadata(dir.path().join(FILE_NAME)).unwrap().len();
         assert!(current <= MAX_FILE_BYTES, "{current}");
         assert_eq!(
-            std::fs::metadata(dir.path().join("nuvio-rs.1.log"))
+            std::fs::metadata(dir.path().join("kovelyx-essai.1.log"))
                 .unwrap()
                 .len(),
             5 * 1024 * 1024
@@ -520,9 +520,9 @@ mod tests {
     fn the_first_line_names_the_version_and_commit() {
         assert_eq!(
             format_build_label("0.1.0", "880139fd"),
-            "Nuvio-rs 0.1.0 (880139fd)"
+            "Kovelyx-Essai 0.1.0 (880139fd)"
         );
-        assert_eq!(format_build_label("0.1.0", ""), "Nuvio-rs 0.1.0 (commit unknown)");
+        assert_eq!(format_build_label("0.1.0", ""), "Kovelyx-Essai 0.1.0 (commit unknown)");
         // This build's own label: the commit is Git's short id when the build had one.
         let commit = env!("NUVIO_BUILD_COMMIT");
         assert!(
@@ -532,7 +532,7 @@ mod tests {
                     .all(|character| character.is_ascii_alphanumeric() || matches!(character, '-' | '.')),
             "{commit}"
         );
-        assert!(build_label().starts_with(&format!("Nuvio-rs {} (", env!("CARGO_PKG_VERSION"))));
+        assert!(build_label().starts_with(&format!("Kovelyx-Essai {} (", env!("CARGO_PKG_VERSION"))));
     }
 
     #[test]
@@ -540,10 +540,10 @@ mod tests {
         let homes = vec!["C:\\Users\\Someone".to_owned(), "C:/Users/Someone".to_owned()];
         assert_eq!(
             replace_home(
-                "log folder c:\\users\\someone\\AppData\\Local\\Nuvio-rs\\logs",
+                "log folder c:\\users\\someone\\AppData\\Local\\Kovelyx-Essai\\logs",
                 &homes
             ),
-            "log folder ~\\AppData\\Local\\Nuvio-rs\\logs"
+            "log folder ~\\AppData\\Local\\Kovelyx-Essai\\logs"
         );
         assert_eq!(
             replace_home("libmpv C:/Users/Someone/x.dll", &homes),

@@ -89,7 +89,7 @@ if (!$profile -or $roaming -ne (Join-Path $profile 'AppData\Roaming') -or
 }
 foreach ($path in @($profile,$roaming,$local)) { Assert-RealPath $path }
 foreach ($path in @($roaming,$local)) {
-  foreach ($name in @('Nuvio-rs','Nuvio','nuvio-gpui','Nuvio GPUI')) {
+  foreach ($name in @('Kovelyx-Essai','Nuvio','nuvio-gpui','Nuvio GPUI')) {
     if (Test-Path -LiteralPath (Join-Path $path $name)) { throw 'Existing app-specific data in runner profile.' }
   }
 }

@@ -205,7 +205,7 @@ mod imp {
             uCallbackMessage: TRAY,
             ..Default::default()
         };
-        for (to, from) in data.szTip.iter_mut().zip("Nuvio-rs".encode_utf16()) {
+        for (to, from) in data.szTip.iter_mut().zip("Kovelyx-Essai".encode_utf16()) {
             *to = from;
         }
         // SAFETY: a shared icon, which is not to be freed, and data that lives across the call.

@@ -25,6 +25,12 @@ const APP: Credit = (
     Some("nuvio"),
     "https://github.com/NuvioMedia/NuvioDesktop",
 );
+const BASE: Credit = (
+    "nuvio_rs",
+    "Nuvio-rs (haaihond, kernexshadow)",
+    Some("nuvio"),
+    "https://github.com/haaihond/NuvioDesktop-rs",
+);
 const MPV: Credit = (
     "mpv",
     "mpv / libmpv",
@@ -82,6 +88,7 @@ pub(super) fn screen(mut p: Div, a: &Desktop, cx: &Context<Player>) -> Div {
     p = p
         .child(group(cx, "app", "App license"))
         .child(credit(APP, cx))
+        .child(credit(BASE, cx))
         .child(group(cx, "data", "Data & services"));
     for c in DATA {
         p = p.child(credit(*c, cx))
@@ -104,7 +111,7 @@ mod tests {
     use super::*;
     #[test]
     fn published_links_are_const_https_and_the_exact_license_is_bundled() {
-        for (_, _, _, uri) in DATA.iter().copied().chain([APP, MPV, USENET]) {
+        for (_, _, _, uri) in DATA.iter().copied().chain([APP, BASE, MPV, USENET]) {
             let u = url::Url::parse(uri).unwrap();
             assert_eq!(u.scheme(), "https");
             assert!(u.has_host() && u.query().is_none() && u.fragment().is_none() && u.username().is_empty())

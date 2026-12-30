@@ -3,8 +3,8 @@ use super::*;
 
 const BUILT_RELEASE_PAGE: Option<&str> = option_env!("NUVIO_GPUI_RELEASE_PAGE");
 
-const RELEASE_PAGE: &str = "https://github.com/haaihond/NuvioDesktop-rs/releases";
-const RELEASE_API: &str = "https://api.github.com/repos/haaihond/NuvioDesktop-rs/releases?per_page=10";
+const RELEASE_PAGE: &str = "https://github.com/anderson76389/Kovelyx/releases";
+const RELEASE_API: &str = "https://api.github.com/repos/anderson76389/Kovelyx/releases?per_page=10";
 
 fn release_page(config: Option<&str>) -> Option<&str> {
     config.filter(|&page| page == RELEASE_PAGE)
@@ -12,7 +12,7 @@ fn release_page(config: Option<&str>) -> Option<&str> {
 
 const MAX_RESPONSE: usize = 512 * 1024;
 const REQUEST_TIME: std::time::Duration = std::time::Duration::from_secs(8);
-const REQUEST_FAILED: &str = "Could not read the Nuvio-rs beta releases.";
+const REQUEST_FAILED: &str = "Could not read the Kovelyx-Essai beta releases.";
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 struct BetaVersion(u32, u32, u32, u32);
@@ -65,10 +65,10 @@ fn platform_installers(os: &str, arch: &str, package: Option<&str>, version: Bet
         ("linux", "x86_64" | "aarch64") => {
             let debian = if arch == "aarch64" { "arm64" } else { "amd64" };
             let forms = [
-                ("deb", format!("nuvio-rs_{version}_{debian}.deb")),
-                ("rpm", format!("nuvio-rs-{version}.{arch}.rpm")),
-                ("appimage", format!("Nuvio-rs-{version}-{arch}.AppImage")),
-                ("flatpak", format!("Nuvio-rs-{version}-{arch}.flatpak")),
+                ("deb", format!("kovelyx-essai_{version}_{debian}.deb")),
+                ("rpm", format!("kovelyx-essai-{version}.{arch}.rpm")),
+                ("appimage", format!("Kovelyx-Essai-{version}-{arch}.AppImage")),
+                ("flatpak", format!("Kovelyx-Essai-{version}-{arch}.flatpak")),
             ];
             let own = |form: &str| package.is_none_or(|package| package == form);
             forms
@@ -77,13 +77,13 @@ fn platform_installers(os: &str, arch: &str, package: Option<&str>, version: Bet
                 .map(|(_, name)| name)
                 .collect()
         }
-        ("windows", "x86_64") => vec![format!("Nuvio-rs-{version}-x64-Setup.exe")],
-        ("windows", "aarch64") => vec![format!("Nuvio-rs-{version}-arm64-Setup.exe")],
+        ("windows", "x86_64") => vec![format!("Kovelyx-Essai-{version}-x64-Setup.exe")],
+        ("windows", "aarch64") => vec![format!("Kovelyx-Essai-{version}-arm64-Setup.exe")],
         ("macos", "x86_64" | "aarch64") => {
             let arch = if arch == "aarch64" { "arm64" } else { arch };
             vec![
-                format!("Nuvio-rs-{version}-{arch}.dmg"),
-                format!("Nuvio-rs-{version}-universal.dmg"),
+                format!("Kovelyx-Essai-{version}-{arch}.dmg"),
+                format!("Kovelyx-Essai-{version}-universal.dmg"),
             ]
         }
         _ => Vec::new(),
@@ -161,7 +161,7 @@ async fn read_release_status(
                 ("Accept".into(), "application/vnd.github+json".into()),
                 (
                     "User-Agent".into(),
-                    concat!("Nuvio-rs/", env!("CARGO_PKG_VERSION")).into(),
+                    concat!("Kovelyx-Essai/", env!("CARGO_PKG_VERSION")).into(),
                 ),
                 ("X-GitHub-Api-Version".into(), "2022-11-28".into()),
             ],
@@ -184,7 +184,7 @@ async fn check(page: &str) -> Result<Status> {
     let url = url::Url::parse(endpoint).map_err(|_| REQUEST_FAILED)?;
     guard.check_url(&url).map_err(|_| REQUEST_FAILED)?;
     let current =
-        BetaVersion::installed(env!("CARGO_PKG_VERSION")).ok_or("Unrecognized Nuvio-rs build version.")?;
+        BetaVersion::installed(env!("CARGO_PKG_VERSION")).ok_or("Unrecognized Kovelyx-Essai build version.")?;
     let http = nuvio_net::HttpClient::guarded_no_redirect(
         nuvio_net::NetConfig {
             timeout: REQUEST_TIME,
@@ -214,18 +214,18 @@ pub(super) fn rows(a: &Desktop, cx: &Context<Player>) -> Option<Div> {
         }
         v.job(check(page), cx, |v, status, _| {
             v.app().notice = Some(match status {
-                Status::Available(version) => format!("Nuvio-rs {version} is listed for this platform. Check the publisher and platform signature before installing."),
-                Status::Current(version) => format!("No newer Nuvio-rs beta was found. The latest for this platform is {version}."),
-                Status::NoCandidate => "No Nuvio-rs beta package for this platform was found among the recent releases.".into(),
+                Status::Available(version) => format!("Kovelyx-Essai {version} is listed for this platform. Check the publisher and platform signature before installing."),
+                Status::Current(version) => format!("No newer Kovelyx-Essai beta was found. The latest for this platform is {version}."),
+                Status::NoCandidate => "No Kovelyx-Essai beta package for this platform was found among the recent releases.".into(),
             });
         });
     };
-    let about = "Checks GitHub for Nuvio-rs betas. You choose whether to download and install them.";
+    let about = "Checks GitHub for Kovelyx-Essai betas. You choose whether to download and install them.";
     let rows = vec![
         Row::open("gpui-release-check", "Check for updates", about, check),
         Row::open(
             "gpui-release-notes",
-            "Open Nuvio-rs releases",
+            "Open Kovelyx-Essai releases",
             "",
             move |_, cx| cx.open_url(page),
         ),
@@ -243,10 +243,10 @@ mod tests {
         for wrong in [
             "https://github.com/NuvioMedia/NuvioDesktop/releases",
             "https://github.com/other/NuvioDesktop-rs/releases",
-            "https://github.com/haaihond/NuvioDesktop-rs/releases/download/file.exe",
-            "https://github.com/haaihond/NuvioDesktop-rs/releases?token=x",
-            "https://github.com@wrong/haaihond/NuvioDesktop-rs/releases",
-            "http://github.com/haaihond/NuvioDesktop-rs/releases",
+            "https://github.com/anderson76389/Kovelyx/releases/download/file.exe",
+            "https://github.com/anderson76389/Kovelyx/releases?token=x",
+            "https://github.com@wrong/anderson76389/Kovelyx/releases",
+            "http://github.com/anderson76389/Kovelyx/releases",
             "file:///tmp/NuvioDesktop-rs/releases",
         ] {
             assert_eq!(release_page(Some(wrong)), None, "{wrong}");
@@ -289,12 +289,12 @@ mod tests {
                     {"name": "gpui-release.json", "size": 5, "state": "uploaded"}]
             })
         };
-        let mut invalid = release("v8.0.0-beta.1", "nuvio-rs_8.0.0-beta.1_amd64.deb");
+        let mut invalid = release("v8.0.0-beta.1", "kovelyx-essai_8.0.0-beta.1_amd64.deb");
         let mut rows = vec![
-            release("v2.1.0-beta.10", "nuvio-rs_2.1.0-beta.10_amd64.deb"),
-            release("v2.1.0-beta.2", "nuvio-rs_2.1.0-beta.2_amd64.deb"),
-            release("v6.0.0-beta.1", "nuvio-rs_6.0.0-beta.1_arm64.deb"),
-            release("v5.0.0", "nuvio-rs_5.0.0_amd64.deb"),
+            release("v2.1.0-beta.10", "kovelyx-essai_2.1.0-beta.10_amd64.deb"),
+            release("v2.1.0-beta.2", "kovelyx-essai_2.1.0-beta.2_amd64.deb"),
+            release("v6.0.0-beta.1", "kovelyx-essai_6.0.0-beta.1_arm64.deb"),
+            release("v5.0.0", "kovelyx-essai_5.0.0_amd64.deb"),
             release("v7.0.0-beta.1", "nuvio-gpui_7.0.0-beta.1_amd64.deb"),
         ];
         for (path, value) in [
@@ -324,7 +324,7 @@ mod tests {
             compare_releases(&body, latest, "macos", "aarch64", None).unwrap(),
             Status::NoCandidate
         );
-        let win = release("v2.1.0-beta.10", "Nuvio-rs-2.1.0-beta.10-x64-Setup.exe");
+        let win = release("v2.1.0-beta.10", "Kovelyx-Essai-2.1.0-beta.10-x64-Setup.exe");
         let body = serde_json::to_string(&[win]).unwrap();
         assert_eq!(
             compare_releases(&body, latest, "windows", "x86_64", None).unwrap(),
@@ -343,14 +343,14 @@ mod tests {
             serde_json::json!({"tag_name": tag, "draft": false, "prerelease": true, "assets": assets})
         };
         let rows = [
-            release("v0.1.0-beta.3", &["nuvio-rs_0.1.0-beta.3_amd64.deb"]),
+            release("v0.1.0-beta.3", &["kovelyx-essai_0.1.0-beta.3_amd64.deb"]),
             release(
                 "v0.1.0-beta.2",
                 &[
-                    "nuvio-rs-0.1.0-beta.2.x86_64.rpm",
-                    "Nuvio-rs-0.1.0-beta.2-x86_64.AppImage",
-                    "Nuvio-rs-0.1.0-beta.2-x86_64.AppImage.zsync",
-                    "Nuvio-rs-0.1.0-beta.2-x86_64.flatpak",
+                    "kovelyx-essai-0.1.0-beta.2.x86_64.rpm",
+                    "Kovelyx-Essai-0.1.0-beta.2-x86_64.AppImage",
+                    "Kovelyx-Essai-0.1.0-beta.2-x86_64.AppImage.zsync",
+                    "Kovelyx-Essai-0.1.0-beta.2-x86_64.flatpak",
                 ],
             ),
         ];
@@ -403,7 +403,7 @@ mod tests {
                 let mut reader = BufReader::new(&socket);
                 let mut line = String::new();
                 reader.read_line(&mut line).unwrap();
-                assert!(line.starts_with("GET /repos/haaihond/NuvioDesktop-rs/releases?per_page=10 "));
+                assert!(line.starts_with("GET /repos/anderson76389/Kovelyx/releases?per_page=10 "));
                 let mut intended = false;
                 loop {
                     line.clear();
@@ -412,12 +412,12 @@ mod tests {
                     }
                     let lower = line.to_ascii_lowercase();
                     assert!(!lower.starts_with("authorization:") && !lower.starts_with("cookie:"));
-                    intended |= lower.starts_with("user-agent: nuvio-rs/");
+                    intended |= lower.starts_with("user-agent: kovelyx-essai/");
                 }
                 assert!(intended);
                 match i {
                     0 => {
-                        let body = r#"[{"tag_name":"v1.4.0-beta.2","draft":false,"prerelease":true,"assets":[{"name":"Nuvio-rs-1.4.0-beta.2-universal.dmg","size":10,"state":"uploaded"},{"name":"gpui-release.json","size":20,"state":"uploaded"}]}]"#;
+                        let body = r#"[{"tag_name":"v1.4.0-beta.2","draft":false,"prerelease":true,"assets":[{"name":"Kovelyx-Essai-1.4.0-beta.2-universal.dmg","size":10,"state":"uploaded"},{"name":"gpui-release.json","size":20,"state":"uploaded"}]}]"#;
                         write!(
                             socket,
                             "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
@@ -455,7 +455,7 @@ mod tests {
                         origins.clone()
                     }));
                 let http = nuvio_net::HttpClient::guarded_no_redirect(Default::default(), &guard).unwrap();
-                let endpoint = format!("{base}/repos/haaihond/NuvioDesktop-rs/releases?per_page=10");
+                let endpoint = format!("{base}/repos/anderson76389/Kovelyx/releases?per_page=10");
                 let current = BetaVersion(1, 0, 0, 1);
                 assert_eq!(
                     read_release_status(&http, &endpoint, current, "macos", "aarch64", None)

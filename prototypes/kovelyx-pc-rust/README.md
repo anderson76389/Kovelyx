@@ -1,3 +1,15 @@
+# Kovelyx PC, essai en Rust
+
+Prototype de Kovelyx pour Windows, à comparer avec l'application actuelle. Il ne la remplace pas et n'est pas publié.
+
+- Code repris de [NuvioDesktop-rs](https://github.com/haaihond/NuvioDesktop-rs) au commit `4c91783` (haaihond, kernexshadow et leurs contributeurs), lui-même issu de [Nuvio Desktop](https://github.com/NuvioMedia/NuvioDesktop).
+- Licence GPL-3.0, voir [LICENSE](LICENSE) et [les crédits](docs/third-party.md).
+- Le fichier Windows est construit par le workflow `.github/workflows/prototype-pc-rust.yml` de Kovelyx.
+
+Le texte d'origine suit.
+
+---
+
 <p align="center">
   <img src="apps/desktop-gpui/assets/app_icons/app_icon_original_transparent.png" width="86" alt="Nuvio logo">
 </p>

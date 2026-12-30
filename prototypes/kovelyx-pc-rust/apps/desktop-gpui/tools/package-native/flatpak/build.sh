@@ -8,14 +8,14 @@ if (( $# != 2 )); then
   exit 2
 fi
 here=$(cd -- "$(dirname -- "$0")" && pwd)
-id=io.github.haaihond.NuvioRs
+id=io.github.anderson76389.KovelyxEssai
 tree=$(realpath -e -- "$1")
 output=$(realpath -m -- "$2")
 if [[ $output != *.flatpak || -e $output ]]; then
   echo "Choose a new .flatpak output path" >&2
   exit 2
 fi
-test "$(cat "$tree/usr/lib/nuvio-rs/package")" = flatpak
+test "$(cat "$tree/usr/lib/kovelyx-essai/package")" = flatpak
 work=$(mktemp -d "$(dirname -- "$output")/.nuvio-flatpak.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 cp "$here/$id.yml" "$work/"
@@ -24,9 +24,9 @@ cd "$work"
 flatpak-builder --user --arch=x86_64 --disable-rofiles-fuse --force-clean --default-branch=beta \
   --state-dir="$work/state" --repo="$work/repo" "$work/build" "$id.yml"
 # What was built has to be what was given.
-for file in nuvio-rs binaries/libnuvio_engine.so binaries/nuvio-usenet \
+for file in kovelyx-essai binaries/libnuvio_engine.so binaries/nuvio-usenet \
     audiosync-runtime/libonnxruntime.so audiosync-runtime/libsherpa-onnx-c-api.so; do
-  cmp "$tree/usr/lib/nuvio-rs/$file" "$work/build/files/lib/nuvio-rs/$file"
+  cmp "$tree/usr/lib/kovelyx-essai/$file" "$work/build/files/lib/kovelyx-essai/$file"
 done
 flatpak build-bundle --arch=x86_64 --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo \
   "$work/repo" "$output" "$id" beta

@@ -3,7 +3,7 @@
 //! - Windows: the key is protected with DPAPI for the current user (`CryptProtectData`, no UI)
 //!   and the protected blob is kept in `<data dir>/secret-store.dpapi`. Another Windows account,
 //!   or a copy of the file on another machine, cannot unprotect it.
-//! - macOS: the key is a generic password in the login Keychain (`Nuvio-rs` /
+//! - macOS: the key is a generic password in the login Keychain (`Kovelyx-Essai` /
 //!   `settings-data-key`).
 //! - Linux: the key is a secret in the Secret Service (GNOME Keyring, KWallet, KeePassXC…) under
 //!   the same service and account names.
@@ -17,7 +17,7 @@ use std::path::Path;
 pub const SERVICE: &str = match option_env!("NUVIO_APP_NAME") {
     // A build for a test (`nuvio_core::paths`).
     Some(name) => name,
-    None => "Nuvio-rs",
+    None => "Kovelyx-Essai",
 };
 pub const ACCOUNT: &str = "settings-data-key";
 /// Windows: the DPAPI-protected key in the data directory.
@@ -190,7 +190,7 @@ mod platform {
         unsafe {
             CryptProtectData(
                 &input,
-                w!("Nuvio-rs settings data key"),
+                w!("Kovelyx-Essai settings data key"),
                 None,
                 None,
                 None,
@@ -410,7 +410,7 @@ mod tests {
     #[test]
     fn private_dirs_are_created() {
         let root = tempfile::tempdir().unwrap();
-        let dir = root.path().join("Nuvio-rs").join("nested");
+        let dir = root.path().join("Kovelyx-Essai").join("nested");
         create_private_dir(&dir).unwrap();
         assert!(dir.is_dir());
         #[cfg(unix)]

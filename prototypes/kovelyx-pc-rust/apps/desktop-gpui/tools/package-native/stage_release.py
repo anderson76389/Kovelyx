@@ -20,13 +20,13 @@ def stage(sources, output, version=VERSION):
         raise ValueError("Unsupported GPUI package version.")
     v = re.escape(version)
     identities = {
-        ("linux", "deb"): rf"nuvio-rs_{v}_(amd64|arm64)\.deb",
-        ("linux", "rpm"): rf"nuvio-rs-{v}\.(x86_64|aarch64)\.rpm",
-        ("linux", "appimage"): rf"Nuvio-rs-{v}-(x86_64|aarch64)\.AppImage",
-        ("linux", "appimage-zsync"): rf"Nuvio-rs-{v}-(x86_64|aarch64)\.AppImage\.zsync",
-        ("linux", "flatpak"): rf"Nuvio-rs-{v}-(x86_64|aarch64)\.flatpak",
-        ("windows", "installer"): rf"Nuvio-rs-{v}-(x64|arm64)-Setup\.exe",
-        ("macos", "dmg"): rf"Nuvio-rs-{v}-(x86_64|arm64|universal)\.dmg",
+        ("linux", "deb"): rf"kovelyx-essai_{v}_(amd64|arm64)\.deb",
+        ("linux", "rpm"): rf"kovelyx-essai-{v}\.(x86_64|aarch64)\.rpm",
+        ("linux", "appimage"): rf"Kovelyx-Essai-{v}-(x86_64|aarch64)\.AppImage",
+        ("linux", "appimage-zsync"): rf"Kovelyx-Essai-{v}-(x86_64|aarch64)\.AppImage\.zsync",
+        ("linux", "flatpak"): rf"Kovelyx-Essai-{v}-(x86_64|aarch64)\.flatpak",
+        ("windows", "installer"): rf"Kovelyx-Essai-{v}-(x64|arm64)-Setup\.exe",
+        ("macos", "dmg"): rf"Kovelyx-Essai-{v}-(x86_64|arm64|universal)\.dmg",
     }
     # Each platform names its processors in its own way.
     archs = {("linux", "x86_64"): "amd64", ("linux", "aarch64"): "arm64"}
@@ -50,7 +50,7 @@ def stage(sources, output, version=VERSION):
 
     metadata = {
         "schema": 1,
-        "product": "nuvio-rs",
+        "product": "kovelyx-essai",
         "version": version,
         "authorization": "local-staging-only",
         "artifacts": [],
