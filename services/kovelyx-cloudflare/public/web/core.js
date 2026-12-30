@@ -1,5 +1,5 @@
-// Kovelyx Web : réseau et règles, sans interface. Lecture seule côté compte :
-// ce prototype n'écrit jamais dans la synchronisation des autres appareils.
+// Kovelyx Web : réseau et règles, sans interface. Presque en lecture seule côté compte :
+// seuls les réglages d'affiches et de langue changés dans Paramètres sont écrits.
 // La page est servie par le serveur de comptes lui-même : aucun autre site ne reçoit le mot de passe.
 export const SERVER = globalThis.location?.origin ?? "";
 const TMDB = "https://api.themoviedb.org/3/";
@@ -45,6 +45,7 @@ export class Account {
   async signOut() {
     try { await this.call("/api/auth/sign-out", {}); } catch { /* la session locale est effacée dans tous les cas */ }
   }
+  async me() { return this.call("/v1/me"); }
   async profiles() { return (await this.call("/v1/profiles")).profiles; }
   async verifyPin(profileId, pin) { return this.call("/v1/profile-pin/verify", { profileId, pin }); }
   async image(profileId, kind) {
@@ -53,7 +54,7 @@ export class Account {
     return response.ok ? URL.createObjectURL(await response.blob()) : null;
   }
   async profileData(profileId) {
-    const [settings, first, access] = await Promise.all([
+    const [settings, first, access, theme] = await Promise.all([
       this.call(`/v1/sync?profileId=${profileId}&mode=collection-settings`),
       // Les catégories arrivent par ordre alphabétique : « addons » est toujours en tête.
       this.call(`/v1/sync?profileId=${profileId}&limit=5`),
@@ -61,10 +62,14 @@ export class Account {
         if (error.status === 409) return { present: false };
         throw error;
       }),
+      // Le thème est décoratif : son absence ne doit pas bloquer le profil.
+      this.setting(profileId, "visual_theme_v1").catch(() => null),
     ]);
     const rows = settings.items.filter(row => !row.deleted);
     const addons = first.items.find(row => row.category === "addons" && row.itemKey === "installed" && !row.deleted);
-    const language = rows.find(row => row.itemKey === "metadata_language_v1")?.payload?.language || "";
+    const setting = key => settings.items.find(row => row.category === "profile_settings" && row.itemKey === key);
+    const stored = key => ({ revision: setting(key)?.revision || 0, payload: (!setting(key)?.deleted && setting(key)?.payload) || {} });
+    const language = stored("metadata_language_v1"), posters = stored("visual_custom_poster_v1");
     const [collections, layout] = await Promise.all([
       this.snapshot(profileId, "collections", rows), this.snapshot(profileId, "layout", rows),
     ]);
@@ -72,8 +77,28 @@ export class Account {
       collections: arrangeCollections(collections || [], layout),
       addons: (addons?.payload?.items || []).filter(item => item.enabled !== false && /^https:\/\//.test(item.url || "")),
       tmdbKey: access.tmdbKey || "",
-      language: normalizeLanguage(language),
+      language: normalizeLanguage(language.payload.language),
+      settings: { metadata_language_v1: language, visual_custom_poster_v1: posters },
+      posters: posters.payload,
+      theme: { name: theme?.payload?.selected_theme?.value || "", amoled: theme?.payload?.amoled_enabled?.value === true },
     };
+  }
+  /** Une seule ligne de réglage, sans relire l'historique du profil (5 = profile_settings). */
+  async setting(profileId, key) {
+    const before = [...new TextEncoder().encode(key.slice(0, -1))].map(b => b.toString(16).padStart(2, "0")).join("");
+    const page = await this.call(`/v1/sync?profileId=${profileId}&profileCursor=5-${before}&limit=1`);
+    return page.items.find(row => row.category === "profile_settings" && row.itemKey === key && !row.deleted) || null;
+  }
+  /** Écriture avec révision : jamais par-dessus un changement fait sur un autre appareil. */
+  async saveSetting(session, key, payload) {
+    const current = session.settings[key];
+    try {
+      const { revision } = await this.call("/v1/sync", { profileId: session.profile.id, category: "profile_settings", itemKey: key, revision: current.revision, deleted: false, payload });
+      session.settings[key] = { revision, payload };
+    } catch (error) {
+      if (error.status === 409) throw new ApiError("Ce réglage vient de changer sur un autre appareil. Rechargez la page, puis recommencez.", 409);
+      throw error;
+    }
   }
   async snapshot(profileId, kind, rows) {
     const head = rows.find(row => row.category === "preferences" && row.itemKey === `catalogue_${kind}`)?.payload;
@@ -220,7 +245,7 @@ async function loadAddonCatalog(session, source, page) {
   const skip = (page - 1) * 100;
   const extra = [source.genre && source.genre.toLowerCase() !== "none" && `genre=${encodeURIComponent(source.genre)}`, skip && `skip=${skip}`].filter(Boolean).join("&");
   const { data } = await getJson(addonUrl(addon.url, `/catalog/${encodeURIComponent(source.type)}/${encodeURIComponent(source.catalogId.split(",")[0])}${extra ? `/${extra}` : ""}.json`), {}, addon.name || "L'extension");
-  const items = (data.metas || []).map(meta => ({ id: meta.id, type: meta.type, name: meta.name, poster: /^https:/.test(meta.poster || "") ? meta.poster : null, date: String(meta.releaseInfo || "") }));
+  const items = (data.metas || []).map(meta => ({ id: meta.id, type: meta.type, name: meta.name, poster: /^https?:/.test(meta.poster || "") ? meta.poster.replace(/^http:/, "https:") : null, date: String(meta.releaseInfo || "") }));
   return { items, next: items.length >= 100 ? page + 1 : null };
 }
 
@@ -289,6 +314,15 @@ export function compatibility(name, can = type => element().canPlayType(type) !=
 }
 
 export const streamName = stream => stream.behaviorHints?.filename || [stream.name, stream.title || stream.description].filter(Boolean).join("\n");
+
+/** Ce que ce navigateur sait lire, pour la page Avancé. */
+export function browserSupport(can = type => element().canPlayType(type) !== "") {
+  return {
+    "Vidéo H.264": can('video/mp4; codecs="avc1.640028"'), "Vidéo HEVC (H.265)": can('video/mp4; codecs="hvc1.1.6.L120.B0"'),
+    "Vidéo AV1": can('video/mp4; codecs="av01.0.08M.08"'), "Fichiers MKV": can('video/x-matroska; codecs="avc1.640028"') || can("video/x-matroska"),
+    "Son AAC": can('audio/mp4; codecs="mp4a.40.2"'), "Son Dolby (AC3, E-AC3)": can('audio/mp4; codecs="ec-3"'), "Son DTS": can('audio/mp4; codecs="dtsc"'),
+  };
+}
 
 /* ---------- AllDebrid ---------- */
 export class AllDebrid {
