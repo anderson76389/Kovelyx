@@ -44,10 +44,11 @@ class LocalDebridService @Inject constructor(
                 body = TorboxCheckCachedRequestDto(hashes = normalizedHashes)
             )
             val body = response.body()
-            if (!response.isSuccessful || body?.success == false) {
+            // An unreadable answer means "unknown", never "not available".
+            if (!response.isSuccessful || body == null || body.success == false) {
                 null
             } else {
-                body?.data.orEmpty().mapKeys { it.key.lowercase() }.mapValues { (_, value) ->
+                body.data.orEmpty().mapKeys { it.key.lowercase() }.mapValues { (_, value) ->
                     LocalDebridCachedItem(
                         name = value.name,
                         size = value.size

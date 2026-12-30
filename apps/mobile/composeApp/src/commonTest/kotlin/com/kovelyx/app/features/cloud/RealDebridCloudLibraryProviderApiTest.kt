@@ -43,6 +43,24 @@ class RealDebridCloudLibraryProviderApiTest {
         assertEquals(listOf("GET torrents?limit=100&page=1"), calls)
     }
 
+    @Test fun aVeryLargeAccountIsCompletedByTheNextRefresh() = runTest {
+        val api = RealDebridCloudLibraryProviderApi(RealDebridCloudClient(RealDebridTransport { _, path, _, _ ->
+            DebridHttpReply(200, when (path) {
+                "torrents?limit=100&page=1" -> packs(0 until 100)
+                "torrents?limit=100&page=2" -> packs(100 until 130)
+                else -> """{"status":"downloaded","links":["https://rd/1"],"files":[{"id":1,"path":"/a.mkv","bytes":10,"selected":1}]}"""
+            })
+        }))
+        assertEquals(100, api.listItems("personal-key").getOrThrow().size)
+        assertTrue(api.hasPendingItems)
+        assertEquals(130, api.listItems("personal-key").getOrThrow().size)
+        assertEquals(false, api.hasPendingItems)
+    }
+
+    private fun packs(ids: IntRange) = ids.joinToString(",", "[", "]") {
+        """{"id":"P$it","filename":"Pack $it","bytes":1,"progress":100,"status":"downloaded","links":["https://rd/1","https://rd/2"]}"""
+    }
+
     @Test fun anEmptyAccountIsNotAnError() = runTest {
         val api = RealDebridCloudLibraryProviderApi(RealDebridCloudClient(RealDebridTransport { _, _, _, _ -> DebridHttpReply(204, "") }))
         assertTrue(api.listItems("personal-key").getOrThrow().isEmpty())
