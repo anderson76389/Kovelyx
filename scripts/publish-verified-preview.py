@@ -407,6 +407,17 @@ def verify_uploaded_release_inventory(tag, sha, output, release):
             verify_platform_bundle(local, platform_bundle_contents(tag)[name])
 
 
+def read_tag_ref(tag):
+    # GitHub peut répondre 404 pendant quelques secondes après la création du tag.
+    for attempt in range(7):
+        try:
+            return api(f"git/ref/tags/{tag}")["object"]
+        except subprocess.CalledProcessError:
+            if attempt == 6:
+                raise
+            time.sleep(5)
+
+
 def ensure_tag(tag, sha):
     # A draft release does not guarantee that the corresponding Git ref exists.
     existing = subprocess.run(["gh", "api", f"repos/{REPOSITORY}/git/ref/tags/{tag}"],
@@ -414,7 +425,7 @@ def ensure_tag(tag, sha):
     if existing.returncode != 0:
         gh("api", "--method", "POST", f"repos/{REPOSITORY}/git/refs",
            "-f", f"ref=refs/tags/{tag}", "-f", f"sha={sha}")
-    ref = api(f"git/ref/tags/{tag}")["object"]
+    ref = read_tag_ref(tag)
     if ref["type"] == "tag":
         ref = api(f"git/tags/{ref['sha']}")["object"]
     if ref["sha"] != sha:
@@ -633,7 +644,7 @@ def main():
             gh("release", "create", tag, "--repo", REPOSITORY, "--target", sha, "--draft",
                *( ["--prerelease"] if preview else [] ), "--title", f"Kovelyx {version} — Windows, Linux, Android et TV",
                "--notes-file", str(notes))
-        ref = api(f"git/ref/tags/{tag}")["object"]
+        ref = read_tag_ref(tag)
         if ref["type"] == "tag":
             ref = api(f"git/tags/{ref['sha']}")["object"]
         if ref["sha"] != sha:
