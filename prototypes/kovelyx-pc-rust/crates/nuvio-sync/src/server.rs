@@ -48,12 +48,14 @@ fn endpoint(input: &str) -> Result<Url, &'static str> {
 
 impl Server {
     pub fn official(backend_url: String, publishable_key: String) -> Self {
+        // A Kovelyx server has neither the television sign-in nor the watch party.
+        let nuvio = publishable_key != super::kovelyx::KEY;
         Self {
             fallback: None,
             backend_url,
             publishable_key,
-            tv_login: true,
-            watch_party: true,
+            tv_login: nuvio,
+            watch_party: nuvio,
         }
     }
 
@@ -210,6 +212,12 @@ impl Server {
 }
 
 impl Accounts {
+    /// Whether the account is only read here (`kovelyx.rs`). What the account does not hold was
+    /// then never sent to it, and is not a removal made elsewhere.
+    pub fn only_read(&self) -> bool {
+        self.api_key == super::kovelyx::KEY
+    }
+
     /// Origin and public application key for the in-process Watch Party transport.
     /// No bearer/refresh token is returned. Discovery must explicitly advertise support.
     pub fn watch_party_endpoint(&self) -> Option<(&str, &str)> {

@@ -272,7 +272,12 @@ impl ImageCache {
                 .await
                 .map_err(|err| sanitize_net_error(err, url))?
         } else {
-            self.client.get_binary(url, &[]).await?
+            // Kovelyx: the pictures of the profiles are private to the account.
+            let headers: Vec<_> = nuvio_core::private_media::token_for(url)
+                .map(|token| ("Authorization".to_owned(), format!("Bearer {token}")))
+                .into_iter()
+                .collect();
+            self.client.get_binary(url, &headers).await?
         };
         if bytes.is_empty() {
             return Err(NetError::Request(format!("empty image response: {url}")));

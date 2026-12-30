@@ -21,7 +21,11 @@ impl Vault for MemoryVault {
 }
 
 fn accounts(server: &MockServer) -> Accounts {
-    let mut accounts = Accounts::new(&server.uri(), "test-key", Database::open_in_memory().unwrap()).unwrap();
+    account_with_key(server, "test-key")
+}
+
+pub(crate) fn account_with_key(server: &MockServer, key: &str) -> Accounts {
+    let mut accounts = Accounts::new(&server.uri(), key, Database::open_in_memory().unwrap()).unwrap();
     accounts.vault = Arc::new(MemoryVault::default());
     accounts
 }
@@ -877,12 +881,14 @@ mod profiles {
         accounts.sign_in_anonymously().await.unwrap();
         let state = accounts.pull_profiles().await.unwrap();
         assert!(state.is_loaded && state.profiles.is_empty());
-        for name in ["One", " Two ", "Three", "Four", "Five", "Six", "Seven"] {
+        for name in [
+            "One", " Two ", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine",
+        ] {
             accounts.save_profile(draft(None, name)).await.unwrap();
         }
         let state = accounts.profile_state().await.unwrap();
         let indices: Vec<i32> = state.profiles.iter().map(|p| p.profile_index).collect();
-        assert_eq!(indices, [1, 2, 3, 4, 5, 6]);
+        assert_eq!(indices, [1, 2, 3, 4, 5, 6, 7, 8]);
         // APU-10: the name is kept as typed (`ProfileRepository.createProfile` does not trim it).
         assert_eq!(state.profiles[1].name, " Two ");
         let (state, active) = accounts.switch_profile(3).await.unwrap();
@@ -980,7 +986,7 @@ mod profiles {
             .map(|request| serde_json::from_slice(&request.body).unwrap())
             .collect();
         let body = &pushes[0];
-        assert_eq!(body["p_client_max_profiles"], 6);
+        assert_eq!(body["p_client_max_profiles"], 8);
         assert!(
             body["p_origin_client_id"]
                 .as_str()
@@ -1180,7 +1186,7 @@ mod profiles {
         assert_eq!(missing.result, ProfileCreationResult::SignInRequired);
         accounts.sign_in_anonymously().await.unwrap();
         accounts.pull_profiles().await.unwrap();
-        for index in 0..6 {
+        for index in 0..8 {
             let response = accounts
                 .create_profile_result(draft(None, &format!("Profile {index}")))
                 .await

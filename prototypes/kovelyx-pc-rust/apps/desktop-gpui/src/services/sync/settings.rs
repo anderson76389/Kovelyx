@@ -262,7 +262,7 @@ impl Credentials {
         for (i, (provider, field, key)) in KEYS.iter().enumerate() {
             if now[i] != self.base[i] {
                 sent.push((i, ProviderCredentialRow::with_field(*provider, field, &now[i])));
-            } else if now[i] != remote[i] {
+            } else if now[i] != remote[i] && !(remote[i].is_empty() && link.accounts.only_read()) {
                 store.set(
                     key,
                     Some(&remote[i])

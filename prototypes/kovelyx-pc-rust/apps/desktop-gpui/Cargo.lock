@@ -4993,6 +4993,7 @@ name = "nuvio-sync"
 version = "0.1.0"
 dependencies = [
  "hostname",
+ "http",
  "httpdate",
  "keyring",
  "nuvio-core",

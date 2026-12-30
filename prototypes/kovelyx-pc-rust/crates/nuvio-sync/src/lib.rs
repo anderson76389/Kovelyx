@@ -8,6 +8,7 @@ pub use cloud::{
     AddonPushItem, AddonRow, PluginPushItem, PluginRow, decode_home_catalog_payload, merge_home_catalog_json,
 };
 mod device;
+mod kovelyx;
 mod lifecycle;
 mod link;
 mod profiles;

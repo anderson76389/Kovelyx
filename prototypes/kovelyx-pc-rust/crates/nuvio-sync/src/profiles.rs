@@ -13,7 +13,8 @@ use sha2::{Digest, Sha256};
 use std::time::Duration;
 use tokio::time::Instant;
 
-pub const MAX_PROFILES: i32 = 6;
+/// Kovelyx accounts hold eight.
+pub const MAX_PROFILES: i32 = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ProfileCreationResult {

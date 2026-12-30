@@ -272,7 +272,7 @@ impl BackgroundFade {
 
 fn background(profile: &NuvioProfile, a: &Desktop, window: &mut Window, cx: &mut App) -> Option<Div> {
     // Drop the whole transition immediately when access is revoked.
-    if !a.looks.has_background_access() {
+    if !a.looks.has_background_access() && !crate::services::profiles::own_background(profile) {
         return None;
     }
     let picture = a.looks.background(profile);
@@ -360,7 +360,7 @@ pub(super) fn render(
         .iter()
         .map(|p| card(p, a.manage_profiles, a, cx).into_any_element())
         .collect();
-    if (a.manage_profiles || state.profiles.is_empty()) && state.profiles.len() < 6 {
+    if (a.manage_profiles || state.profiles.is_empty()) && state.profiles.len() < nuvio_sync::MAX_PROFILES as usize {
         cards.push(add(cx).into_any_element());
     }
 

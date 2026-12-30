@@ -60,6 +60,9 @@ impl Looks {
     }
     /// `resolveProfileBackground`.
     pub(crate) fn background(&self, profile: &NuvioProfile) -> Option<Picture> {
+        if own_background(profile) {
+            return normalized_avatar_url(profile.profile_background_url.as_deref()).map(Picture::Link);
+        }
         let backgrounds = self.backgrounds.as_ref()?;
         let named = |value: &Option<String>| {
             let value = value.as_deref().map(str::trim);
@@ -393,6 +396,13 @@ impl Asset<'_> {
 fn folder() -> Result<PathBuf> {
     let cache = dirs::cache_dir().ok_or("Cannot locate the application cache.")?;
     Ok(super::app_dir(&cache, HostOs::current()).join("membership"))
+}
+
+/// Kovelyx: a background kept by the account server. It is the person's own picture, not a gift
+/// for members.
+pub(crate) fn own_background(profile: &NuvioProfile) -> bool {
+    let url = profile.profile_background_url.as_deref();
+    url.is_some_and(|url| url.contains(nuvio_core::private_media::PATH))
 }
 
 fn images(avatars: &[Look]) -> Result<ImageCache> {

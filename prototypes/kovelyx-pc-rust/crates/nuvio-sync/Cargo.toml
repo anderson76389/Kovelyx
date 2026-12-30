@@ -23,6 +23,7 @@ tokio.workspace = true
 rand = "0.9"
 sha2 = "0.10"
 hostname = "0.4"
+http = "1"
 httpdate = "1"
 os_info = { version = "3", default-features = false }
 

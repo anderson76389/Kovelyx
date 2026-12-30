@@ -222,8 +222,10 @@ mod tests {
     /// network share does.
     #[test]
     fn a_download_under_a_redirected_app_data_directory_is_allowed() {
-        let download = r"\\fileserver\profiles$\someone\AppData\Roaming\Kovelyx-Essai\downloads\Movie (2024).mkv";
-        let uri = "file://fileserver/profiles$/someone/AppData/Roaming/Kovelyx-Essai/downloads/Movie%20(2024).mkv";
+        let download =
+            r"\\fileserver\profiles$\someone\AppData\Roaming\Kovelyx-Essai\downloads\Movie (2024).mkv";
+        let uri =
+            "file://fileserver/profiles$/someone/AppData/Roaming/Kovelyx-Essai/downloads/Movie%20(2024).mkv";
         assert!(!is_allowed_player_source(download));
         assert!(!is_allowed_player_source(uri));
         assert!(!is_allowed_player_source_in(uri, &[]));

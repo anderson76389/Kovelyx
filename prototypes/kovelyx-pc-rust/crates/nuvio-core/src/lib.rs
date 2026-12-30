@@ -27,6 +27,7 @@ pub mod player_media_info;
 pub mod player_settings;
 pub mod plugins;
 pub mod poster;
+pub mod private_media;
 pub mod release_date;
 pub mod settings;
 pub mod stream_auto_play;

@@ -8,6 +8,8 @@ pub(super) struct Backend {
     client: Client,
     pub fallback: Option<String>,
     cooldown: Arc<Mutex<Instant>>,
+    /// Answers for a Kovelyx account server, which does not speak this dialect.
+    kovelyx: Arc<super::kovelyx::Kovelyx>,
 }
 
 fn delay(header: Option<&str>, default: Duration) -> Duration {
@@ -115,6 +117,7 @@ impl Backend {
             client,
             fallback: None,
             cooldown: Arc::new(Mutex::new(Instant::now())),
+            kovelyx: Arc::default(),
         })
     }
 
@@ -148,7 +151,15 @@ impl Backend {
 
     async fn send_raw(&self, request: RequestBuilder) -> Result<Response, reqwest::Error> {
         self.await_permission().await;
-        request.send().await
+        let request = request.build()?;
+        if request
+            .headers()
+            .get("apikey")
+            .is_some_and(|key| key == super::kovelyx::KEY)
+        {
+            return self.kovelyx.answer(&self.client, &request).await;
+        }
+        self.client.execute(request).await
     }
 
     fn transport_error(error: reqwest::Error) -> AuthError {
