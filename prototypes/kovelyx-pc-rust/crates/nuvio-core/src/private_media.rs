@@ -4,6 +4,21 @@ use std::sync::RwLock;
 
 static ACCESS: RwLock<Option<(String, String)>> = RwLock::new(None);
 
+/// The public Trakt identifier that the profile shares for its lists ("Partager mes accès
+/// catalogues" in the released app). It reads public lists and gives no access to an account.
+static LISTS: RwLock<Option<String>> = RwLock::new(None);
+
+pub fn set_trakt_lists(client_id: &str) {
+    let next = Some(client_id.trim()).filter(|id| !id.is_empty());
+    *LISTS.write().unwrap_or_else(std::sync::PoisonError::into_inner) = next.map(str::to_owned);
+}
+pub fn trakt_lists() -> Option<String> {
+    LISTS
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()
+}
+
 /// Where the pictures are, below the account server's address.
 pub const PATH: &str = "/v1/profile-media?";
 

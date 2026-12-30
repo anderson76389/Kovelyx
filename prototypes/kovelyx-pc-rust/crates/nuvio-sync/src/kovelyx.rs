@@ -806,6 +806,7 @@ impl Kovelyx {
                     }
                     Err(trouble) => return Err(trouble),
                 };
+                private_media::set_trakt_lists(text(&found, "traktClientId"));
                 let key = text(&found, "tmdbKey");
                 Ok(if key.is_empty() {
                     json!([])

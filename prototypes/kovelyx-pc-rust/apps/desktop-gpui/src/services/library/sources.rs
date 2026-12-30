@@ -25,7 +25,10 @@ impl Data {
         Ok(run(&resolver).await)
     }
     async fn with_trakt<T>(&self, run: impl AsyncFnOnce(&TraktPublicListResolver<'_>) -> T) -> T {
-        let (address, client) = nuvio_gpui_tracking::trakt_api();
+        let (address, mut client) = nuvio_gpui_tracking::trakt_api();
+        if client.trim().is_empty() {
+            client = nuvio_core::private_media::trakt_lists().unwrap_or_default();
+        }
         let resolver = TraktPublicListResolver {
             http: self.client.http(),
             base_url: &address,

@@ -62,7 +62,7 @@ impl Default for TmdbSettings {
         Self {
             enabled: false,
             api_key: String::new(),
-            language: "en".into(),
+            language: "fr".into(),
             use_trailers: true,
             use_artwork: true,
             use_basic_info: true,
@@ -80,7 +80,7 @@ impl Default for TmdbSettings {
 
 impl TmdbSettings {
     /// `loadFromDisk`: missing or unreadable values take the defaults; a stored language is
-    /// normalized (and may be blank), a missing one is `"en"`.
+    /// normalized (and may be blank), a missing one is `"fr"`: Kovelyx is in French.
     pub fn load(get: impl Fn(&str) -> Option<String>) -> Self {
         let boolean = |key: &str, default: bool| {
             get(key)
@@ -94,7 +94,7 @@ impl TmdbSettings {
                 .unwrap_or_default(),
             language: match get(LANGUAGE_KEY) {
                 Some(stored) => normalize_language(&stored),
-                None => "en".into(),
+                None => "fr".into(),
             },
             use_trailers: boolean(USE_TRAILERS_KEY, true),
             use_artwork: boolean(USE_ARTWORK_KEY, true),
@@ -254,7 +254,7 @@ mod tests {
         let settings = load(&[]);
         assert_eq!(settings, TmdbSettings::default());
         assert!(!settings.enabled);
-        assert_eq!(settings.language, "en");
+        assert_eq!(settings.language, "fr");
         assert!(settings.use_collections);
     }
 
@@ -306,7 +306,7 @@ mod tests {
 
         let same = TmdbSettingsPatch {
             api_key: Some(" ".into()),
-            language: Some("en".into()),
+            language: Some("fr".into()),
             ..Default::default()
         };
         assert_eq!(same.writes(&current), TmdbWrites::default());
