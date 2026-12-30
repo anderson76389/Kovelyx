@@ -205,3 +205,14 @@ L'authentification s'appuie sur [Better Auth](https://better-auth.com/docs/) et 
 Ne pas synchroniser mots de passe, clés API de débrideurs, secrets OAuth, tokens d'accès ou fichiers personnels bruts. Les profils et données d'anciens services de comptes ne sont pas automatiquement transférés.
 
 **État d'avancement :** le serveur et les premiers clients de connexion sont versionnés dans le dépôt. Pas de garantie de synchronisation intégrale, de session conservée après redémarrage, de déploiement Cloudflare effectif, de sécurité production ni de compatibilité sur tous les appareils avant tests.
+
+## Version web (essai)
+
+`public/web/` contient une version web légère, servie par ce même Worker à l'adresse `/web/`. Les fichiers statiques ne comptent pas dans les requêtes du Worker, et le mot de passe n'est envoyé qu'à ce serveur.
+
+- Elle lit le compte, les profils, les collections et les extensions par lien. Elle n'écrit rien dans la synchronisation.
+- Les vidéos vont du débrideur au navigateur, jamais par ce serveur. Seul AllDebrid est pris en charge : Real-Debrid et Torbox refusent les appels venant d'un navigateur.
+- Un son DTS n'est lisible dans aucun navigateur, et le Dolby seulement dans certains. La page le signale et propose VLC.
+- Elle est mise en ligne avec le Worker, par le déploiement manuel habituel. Une fusion seule ne la publie pas. Le serveur portable ne la sert pas encore.
+
+Tests : `npm test` pour les règles, puis `node tests/web-e2e.mjs` dans un vrai Chromium (demande Playwright et ffmpeg).
