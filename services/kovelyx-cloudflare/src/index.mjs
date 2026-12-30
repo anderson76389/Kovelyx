@@ -32,6 +32,9 @@ function makeAuth(request, env) {
     baseURL: new URL(request.url).origin,
     secret: env.BETTER_AUTH_SECRET,
     trustedOrigins: ["https://anderson76389.github.io", new URL(request.url).origin],
+    // Sinon la structure de la base est relue à chaque requête (environ 14 lectures D1).
+    // /ready et les migrations la vérifient déjà.
+    advanced: { database: { validateSchema: false } },
     emailAndPassword: {
       enabled: true,
       disableSignUp: !registrationsOpen(env),
