@@ -1,12 +1,16 @@
-// Réglages gardés dans ce navigateur, et couleurs des applications.
+// Réglages de Kovelyx Web, et couleurs des applications. Ceux de SHARED suivent le profil (synchro.js), les autres restent dans ce navigateur.
 import { applySubtitleStyle } from "./subtitles.js";
 
 const NAME = "kovelyx.web.reglages";
-export const DEFAULTS = { player: "interne", engine: "auto", hideUnreadable: false, posterSize: "normale", theme: "profil", amoled: "profil",
+export const DEFAULTS = { player: "interne", engine: "auto", hideUnreadable: false, posterWidth: 126, theme: "WHITE", themeColors: "", amoled: false,
   audio1: "appareil", audio2: "", audioFirst: true, sub1: "aucun", sub2: "", subPreferredOnly: false, subForced: false, subSdh: false,
   subCustom: true, subFont: 18, subBottom: 20, subText: "#FFFFFFFF", subBackground: "transparent", subOutline: true, subOutlineColor: "#FF000000", subBold: false,
   speed: "1", fit: "contain", volume: 1, loadingOverlay: true, pauseOverlay: true, holdSpeed: true, holdValue: "2",
-  autoPlay: false, nextEpisode: false, bingeGroup: true, nextThreshold: "99", continueWatching: true, blurUnwatched: false, blurNext: false, sizeBadges: true, addonLogos: true };
+  autoPlay: false, nextEpisode: false, bingeGroup: true, nextThreshold: "99", continueWatching: true, blurUnwatched: false, dismissed: [], blurNext: false, sizeBadges: true, addonLogos: true };
+export const SHARED = new Set(["audio1", "audio2", "sub1", "sub2", "subPreferredOnly", "subForced", "subSdh", "subBold", "subOutline", "nextEpisode", "bingeGroup",
+  "theme", "themeColors", "amoled", "sizeBadges", "continueWatching", "dismissed", "blurNext", "blurUnwatched", "posterWidth"]);
+const only = (values, shared) => Object.fromEntries(Object.entries(values).filter(([name]) => name in DEFAULTS && SHARED.has(name) === shared));
+export const shareable = values => only(values, true);
 /** Réglages de la première version web, traduits dans les valeurs des applications. */
 export function migrate(saved) {
   const { subSize, subColor, subOffset, ...rest } = saved;
@@ -16,9 +20,16 @@ export function migrate(saved) {
   return rest;
 }
 export const prefs = { ...DEFAULTS };
-try { Object.assign(prefs, migrate(JSON.parse(localStorage.getItem(NAME) || "{}"))); } catch { /* réglages illisibles : valeurs de départ */ }
-export function setPref(name, value) { prefs[name] = value; localStorage.setItem(NAME, JSON.stringify(prefs)); }
-export function resetPrefs() { localStorage.removeItem(NAME); Object.assign(prefs, DEFAULTS); }
+try { Object.assign(prefs, only(migrate(JSON.parse(localStorage.getItem(NAME) || "{}")), false)); } catch { /* réglages illisibles : valeurs de départ */ }
+let share = null;
+export function onShared(send) { share = send; }
+export function setPref(name, value) {
+  prefs[name] = value;
+  if (SHARED.has(name)) share?.(name, value); else localStorage.setItem(NAME, JSON.stringify(only(prefs, false)));
+}
+/** Remet les réglages de ce navigateur à zéro, sans toucher à ceux du profil. */
+export function resetPrefs() { localStorage.removeItem(NAME); Object.assign(prefs, only(DEFAULTS, false)); }
+export function forgetShared() { Object.assign(prefs, only(DEFAULTS, true)); }
 
 /** Style des sous-titres ; sans apparence personnalisée, celui de départ des applications. */
 export function subtitleStyle() {
@@ -48,15 +59,24 @@ export const THEMES = {
   AMBER: ["Ambre", "#fb8c00", "#ef6c00", "#ffffff", "#ffa726", "#0f0d0d", "#1e1a1a", "#24201a"],
   ROSE: ["Rose", "#d81b60", "#c2185b", "#ffffff", "#ec407a", "#0d0d0d", "#1a1a1a", "#241a1f"],
 };
+const bytes = hex => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16));
+const blend = (base, tint, share) => `#${bytes(base).map((value, at) => Math.round(value + (bytes(tint)[at] - value) * share).toString(16).padStart(2, "0")).join("")}`;
+const light = hex => bytes(hex).map(value => value / 255).map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4).reduce((sum, value, at) => sum + value * [.2126, .7152, .0722][at], 0);
+/** Couleurs personnalisées du profil : mêmes calculs que CustomThemePalette. */
+function customTheme(text) {
+  const colors = String(text || "").split(",").map(color => color.trim().replace(/^#?/, "#"));
+  const [first, accent, third] = colors.length === 3 && colors.every(color => /^#[0-9a-f]{6}$/i.test(color)) ? colors : ["#b75aff", "#ec70a9", "#ffb37a"], all = [first, accent, third];
+  return ["Personnalisé", accent, third, light(accent) > .179 ? "#000000" : "#ffffff", all.reduce((best, color) => light(color) > light(best) ? color : best),
+    blend("#0c0d0f", accent, .025), blend("#17191d", accent, .045), blend("#20242a", accent, .06), all];
+}
 /** Palette en cours. Les applications partent de Blanc quand rien n'est choisi. */
-export function palette(profileTheme) {
-  const [name, accent, strong, onAccent, focus, background, elevated, card, gradient = [accent, accent]] = THEMES[prefs.theme === "profil" ? profileTheme?.name : prefs.theme] || THEMES.WHITE;
-  const amoled = prefs.amoled === "profil" ? Boolean(profileTheme?.amoled) : prefs.amoled === "oui";
+export function palette({ name: id, amoled = false, colors } = { name: prefs.theme, amoled: prefs.amoled, colors: prefs.themeColors }) {
+  const [name, accent, strong, onAccent, focus, background, elevated, card, gradient = [accent, accent]] = id === "CUSTOM" ? customTheme(colors) : THEMES[id] || THEMES.WHITE;
   return { name, accent, strong, onAccent, focus, background: amoled ? "#000000" : background, elevated, card, gradient, amoled };
 }
-export function applyAppearance(profileTheme) {
-  const colors = palette(profileTheme), style = document.documentElement.style;
+export function applyAppearance() {
+  const colors = palette(), style = document.documentElement.style;
   for (const [name, value] of Object.entries({ "--lav": colors.accent, "--sur": colors.onAccent, "--focus": colors.focus, "--bg": colors.background, "--panel": colors.elevated, "--panel2": colors.card })) style.setProperty(name, value);
-  document.documentElement.dataset.affiches = prefs.posterSize;
+  style.setProperty("--affiche", `${Math.round(Math.max(80, Math.min(220, prefs.posterWidth)) * 1.2)}px`);
   applySubtitleStyle(subtitleStyle());
 }

@@ -15,10 +15,10 @@ export function languageName(value) {
 }
 export const LANGUAGE_CODES = ["fr", "en", "es", "de", "it", "pt", "pt-br", "nl", "ar", "ja", "ko", "zh", "ru", "tr", "pl", "ro", "sv", "da", "no", "fi", "el", "he", "cs", "hu", "uk", "vi", "th", "id", "hi"];
 const same = (a, b) => a === b || a.split("-")[0] === b.split("-")[0];
-/** Langues voulues, dans l'ordre. « appareil » suit le navigateur, « aucun » rend une liste vide. */
-export function wanted(first, second, device = navigator.language) {
-  if (first === "aucun") return [];
-  return [first, second].map(value => value === "appareil" ? languageCode(device) : value).filter(Boolean);
+/** Langues voulues, dans l'ordre. « appareil » suit le navigateur, « original » le titre ; « aucun », « default » et « forced » rendent une liste vide. */
+export function wanted(first, second, device = navigator.language, original = "") {
+  if (["aucun", "default", "forced"].includes(first)) return [];
+  return [first, second].map(value => value === "appareil" ? languageCode(device) : value === "original" ? languageCode(original) : value).filter(Boolean);
 }
 export function rank(value, languages) {
   const code = languageCode(value);

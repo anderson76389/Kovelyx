@@ -1,13 +1,14 @@
 import {
-  Account, AllDebrid, ApiError, LocalCopy, compatibility, details, episodes, folderSources, loadSource, search, streamName,
+  Account, AllDebrid, ApiError, LocalCopy, compatibility, details, episodes, folderSources, libraryRows, loadSource, search, streamName,
 } from "./core.js";
 import { openPlayer } from "./lecteur.js";
 import { StreamSearch, sizeLabel } from "./liens.js";
 import { externalLink } from "./player.js";
 import { posterFor } from "./posters.js";
-import { applyAppearance, prefs } from "./prefs.js";
-import { continueWatching, fraction, isWatched } from "./progress.js";
+import { applyAppearance, forgetShared, prefs, setPref } from "./prefs.js";
+import { continueWatching, forgetRows, fraction, isWatched, markRows, nextKey } from "./progress.js";
 import { settingsPage } from "./settings.js";
+import { SharedSettings, clearPending } from "./synchro.js";
 
 const vue = document.getElementById("vue");
 const barre = document.getElementById("barre");
@@ -19,7 +20,7 @@ function store(name, value, durable) {
   if (value) (durable ? localStorage : sessionStorage).setItem(name, value);
 }
 
-let account = null, session = null, profiles = [];
+let account = null, session = null, profiles = [], shared = null;
 let turn = 0; // Une réponse arrivée après un changement de page est ignorée.
 
 /** Construit un élément. Tout texte passe par textContent : jamais de HTML venant du réseau. */
@@ -53,7 +54,7 @@ const picture = (url, fallback, original) => {
 /* ---------- Connexion ---------- */
 function forget() {
   for (const name of [TOKEN, DEBRID, PROFILE]) store(name, null);
-  account = session = null; profiles = []; applyAppearance(null); void LocalCopy.clear();
+  shared?.close(); clearPending(); forgetShared(); account = session = shared = null; profiles = []; applyAppearance(); void LocalCopy.clear();
   history.replaceState(null, "", location.pathname);
 }
 async function signOut() { const old = account; forget(); signInPage(); await old?.signOut(); }
@@ -120,9 +121,10 @@ async function openProfile(profile) {
     const data = await account.profileData(profile.id);
     if (mine !== turn) return;
     session = { ...data, profile };
+    shared?.close(); shared = new SharedSettings(account, session); shared.receive(); void shared.flush();
     // Un profil protégé redemande son code à chaque ouverture de la page.
     store(PROFILE, profile.pinEnabled ? null : profile.id, keepSignedIn());
-    applyAppearance(session.theme); header();
+    applyAppearance(); header();
     if (location.hash.length > 1) await route(); else location.hash = "#/";
   } catch (error) {
     if (mine === turn && !expired(error)) show(failure(error), h("button", { class: "bouton doux", onclick: profilePage }, "Retour aux profils"));
@@ -154,35 +156,66 @@ async function route() {
     else if (page === "cloud") await cloudPage(alive);
     else if (page === "parametres") await settingsPage(args[0], {
       h, show, session, account, failure, alive, profilePage, signOut, debridForm,
-      debridKey: () => stored(DEBRID), setDebridKey: value => store(DEBRID, value, keepSignedIn()),
+      onSync: report => { shared.report = report; }, debridKey: () => stored(DEBRID), setDebridKey: value => store(DEBRID, value, keepSignedIn()),
     });
     else if (page === "bibliotheque") libraryPage();
     else homePage(alive);
   } catch (error) { if (alive() && !expired(error)) show(failure(error)); }
 }
 addEventListener("hashchange", route);
+/** Reprend ce qui a changé sur un autre appareil, au retour sur l'onglet et de temps en temps. Jamais pendant une vidéo. */
+let syncing = false;
+async function syncNow(least) {
+  if (!session || syncing || stopPlayer || document.hidden) return;
+  const mine = session; syncing = true;
+  try {
+    const news = await account.reload(mine, least);
+    if (session !== mine) return;
+    void shared.flush();
+    if (!news) return;
+    shared.receive(); applyAppearance();
+    const page = location.hash.slice(2).split("/")[0], at = scrollY;
+    if (stopPlayer || !["", "bibliotheque"].includes(page)) return;
+    if (page) libraryPage(); else { const visit = ++turn; homePage(() => visit === turn); }
+    scrollTo(0, at);
+  } catch (error) { if (session === mine) expired(error); } finally { syncing = false; }
+}
+document.addEventListener("visibilitychange", () => { void syncNow(60000); });
+addEventListener("online", () => { void shared?.flush(); });
+setInterval(() => { void syncNow(300000); }, 60000);
 
 const titleTile = (item, screen) => h("a", { class: "tuile", href: `#/titre/${item.type}/${encodeURIComponent(item.tmdbId ? `tmdb:${item.tmdbId}` : item.id)}` },
   h("span", { class: "cadre" }, picture(posterFor(session.posters, screen, item), item.name, item.poster)), item.name, h("small", {}, item.date.slice(0, 4)));
 
 /** Rangée « Continuer à regarder » : l'image et l'épisode suivant viennent de TMDB, pas du serveur de comptes. */
 function resumeRow(alive) {
-  const list = continueWatching(session.state.rows);
+  const list = continueWatching(session.state.rows, prefs.dismissed);
   if (!list.length) return null;
   const line = h("div", { class: "defile" }), row = h("section", { class: "rangee" }, h("h2", {}, "Continuer à regarder"), line);
   for (const entry of list) {
     const tile = h("a", { class: "tuile" }, h("span", { class: "cadre" }, h("span", { class: "sansimage" }, entry.title)), entry.title);
-    line.append(tile);
+    const box = h("div", { class: "reprise" }, tile);
+    line.append(box);
+    const drop = () => { box.remove(); if (!line.children.length) row.remove(); };
+    const remove = h("button", { class: "retirer", type: "button", "aria-label": `Retirer ${entry.title} de Continuer à regarder`, onclick: async () => {
+      remove.disabled = true;
+      try {
+        if (entry.next) setPref("dismissed", [...new Set([...prefs.dismissed, nextKey(entry)])]);
+        else await account.saveHistory(session, forgetRows(session.state.rows, entry.parentMetaId));
+        drop();
+      } catch (error) { if (!expired(error)) { remove.disabled = false; remove.title = "Le serveur ne répond pas. Réessayez."; } }
+    } }, "✕");
+    box.append(remove);
     void (async () => {
-      const drop = () => { tile.remove(); if (!line.children.length) row.remove(); };
       try {
         const type = entry.contentType === "movie" ? "movie" : "series";
         const item = await details(session, reference(type, entry.parentMetaId));
         let episode = type === "series" && entry.seasonNumber != null ? { season: entry.seasonNumber, number: entry.episodeNumber } : null;
-        if (entry.next) { episode = await following(item, episode); if (!episode) { if (alive()) drop(); return; } }
+        if (entry.next) { do episode = await following(item, episode); while (episode && isWatched(session.state.rows, item, episode)); if (!episode) { if (alive()) drop(); return; } }
         if (!alive()) return;
         tile.href = episode ? episodeLink(item, episode) : `#/titre/${type}/tmdb:${item.tmdbId}`;
         const bar = h("progress", { max: 100, "aria-label": "Déjà vu" }); bar.value = Math.round(fraction(entry) * 100);
+        tile.classList.toggle("flou", Boolean(entry.next && prefs.blurNext));
         tile.replaceChildren(h("span", { class: "cadre" }, picture(posterFor(session.posters, "continue_watching", item), item.name, item.poster)),
           entry.next ? "" : bar, item.name, h("small", {}, episode ? `${entry.next ? "Suivant : " : ""}S${episode.season} E${episode.number}` : "Film"));
       } catch { if (alive()) drop(); }
@@ -196,7 +229,7 @@ function libraryPage() {
   show(h("h1", {}, "Bibliothèque"), items.length ? h("div", { class: "grille" }, items.map(entry => titleTile({
     id: entry.id, type: entry.type === "movie" ? "movie" : "series", name: entry.name, date: String(entry.releaseInfo || ""),
     poster: /^https?:/.test(entry.poster || "") ? entry.poster.replace(/^http:/, "https:") : null,
-  }, "library"))) : h("p", { class: "vide" }, "Aucun titre enregistré. Ajoutez-en depuis une application Kovelyx."));
+  }, "library"))) : h("p", { class: "vide" }, "Aucun titre enregistré. Ouvrez la fiche d’un film ou d’une série, puis « Ajouter à la bibliothèque »."));
 }
 const episodeLink = (item, episode) => `#/episode/${item.tmdbId}/${episode.season}/${episode.number}`;
 /** Épisode suivant déjà diffusé, dans la saison ou au début de la prochaine. */
@@ -210,7 +243,7 @@ async function following(item, episode) {
 }
 
 function homePage(alive) {
-  account.refresh(session).catch(() => {}); // au plus une requête toutes les dix minutes
+  void syncNow(60000);
   const resume = prefs.continueWatching && resumeRow(alive);
   if (!session.collections.length && !resume) {
     show(h("h1", {}, "Aucune collection"), h("p", { class: "vide" }, "Ce profil n'a pas encore de collection synchronisée. Ouvrez-le une fois dans Kovelyx, ou publiez-le depuis Ma-Collection."));
@@ -263,27 +296,48 @@ async function titlePage(type, id, alive) {
   show(wait("Chargement de la fiche…"));
   const item = await details(session, reference(type, id));
   if (!alive()) return;
-  const body = h("section", {});
+  const body = h("section", {}), problem = h("div", {});
+  /** Bouton à deux états ; la page ne change qu'une fois l'envoi accepté par le compte. */
+  const switcher = (labels, state, run, style = "bouton doux") => {
+    const button = h("button", { class: style, type: "button", onclick: async () => {
+      button.disabled = true; problem.replaceChildren();
+      try { await run(!state()); } catch (error) { if (alive() && !expired(error)) problem.replaceChildren(failure(error)); }
+      button.disabled = false; draw();
+    } });
+    const draw = () => labels(button, state()); draw();
+    button.draw = draw; return button;
+  };
+  const words = (on, off) => (button, state) => { button.textContent = state ? on : off; button.setAttribute("aria-pressed", String(state)); };
+  const mark = (rows, on) => account.saveHistory(session, markRows(session.state.rows, item, rows, on));
+  const actions = h("div", { class: "actions" }, switcher(words("Retirer de la bibliothèque", "Ajouter à la bibliothèque"), () => libraryRows(session.state.rows, item).length > 0, on => account.saveLibrary(session, item, on)),
+    item.type === "movie" && switcher(words("Marquer comme non vu", "Marquer comme vu"), () => isWatched(session.state.rows, item, null), on => mark([null], on)));
   show(h("section", { class: "fiche" }, h("div", { class: "affiche" }, picture(posterFor(session.posters, "details", item), item.name, item.poster)),
     h("div", {}, h("h1", {}, item.name),
       h("p", { class: "meta" }, [item.year, item.runtime && `${item.runtime} min`, item.rating ? `${item.rating.toFixed(1).replace(".", ",")} / 10` : null, item.genres.join(", ")].filter(Boolean).join(" · ")),
-      h("p", {}, item.overview || "Pas de résumé en français."))), body);
+      h("p", {}, item.overview || "Pas de résumé en français."), actions, problem)), body);
   if (item.type === "movie") { await listStreams(body, item, null, alive); return; }
-  const list = h("ul", { class: "lignes" });
+  const list = h("ul", { class: "lignes" }), whole = h("div", { class: "actions" });
   const tabs = h("div", { class: "onglets" }, item.seasons.map(season => h("button", { onclick: () => open(season.number) }, season.name)));
-  body.append(h("h2", {}, "Épisodes"), tabs, list);
+  body.append(h("h2", {}, "Épisodes"), tabs, whole, list);
   let current = 0;
   async function open(number) {
     const mine = ++current;
     [...tabs.children].forEach((tab, i) => tab.setAttribute("aria-pressed", String(item.seasons[i].number === number)));
-    list.replaceChildren(h("li", {}, wait("Chargement…")));
+    list.replaceChildren(h("li", {}, wait("Chargement…"))); whole.replaceChildren();
     try {
       const rows = await episodes(session, item.tmdbId, number);
       if (!alive() || mine !== current) return;
-      list.replaceChildren(...rows.map(e => h("li", {}, h("button", { class: "ligne", onclick: () => {
-        location.hash = episodeLink(item, e);
-      } }, h("span", {}, `${e.number}. ${e.name}`), h("span", { class: `etat${isWatched(session.state.rows, item, e) ? " n0" : ""}` },
-        isWatched(session.state.rows, item, e) ? "Vu" : e.date && new Date(e.date).toLocaleDateString("fr-FR"))))));
+      const seen = e => isWatched(session.state.rows, item, e), redraw = [];
+      const refresh = () => { for (const draw of redraw) draw(); };
+      list.replaceChildren(...rows.map(e => {
+        const state = h("span", { class: "etat" }), button = switcher((node, on) => { node.textContent = on ? "✓" : "○"; node.setAttribute("aria-pressed", String(on)); node.setAttribute("aria-label", `Marquer l'épisode ${e.number} comme ${on ? "non vu" : "vu"}`); },
+          () => seen(e), async on => { await mark([e], on); refresh(); }, "vu");
+        redraw.push(() => { state.classList.toggle("n0", seen(e)); state.textContent = seen(e) ? "Vu" : e.date ? new Date(e.date).toLocaleDateString("fr-FR") : ""; button.draw(); });
+        return h("li", {}, h("button", { class: "ligne", onclick: () => { location.hash = episodeLink(item, e); } }, h("span", {}, `${e.number}. ${e.name}`), state), button);
+      }));
+      const today = new Date().toISOString().slice(0, 10), out = rows.filter(e => e.date && e.date <= today);
+      if (out.length) { const button = switcher(words("Marquer la saison comme non vue", "Marquer la saison comme vue"), () => out.every(seen), async on => { await mark(out, on); refresh(); }); whole.replaceChildren(button); redraw.push(button.draw); }
+      refresh();
     } catch (error) { if (alive() && mine === current) list.replaceChildren(h("li", {}, failure(error))); }
   }
   const first = item.seasons.find(season => season.number > 0) || item.seasons[0];

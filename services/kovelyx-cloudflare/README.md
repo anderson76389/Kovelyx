@@ -206,11 +206,11 @@ Ne pas synchroniser mots de passe, clés API de débrideurs, secrets OAuth, toke
 
 **État d'avancement :** le serveur et les premiers clients de connexion sont versionnés dans le dépôt. Pas de garantie de synchronisation intégrale, de session conservée après redémarrage, de déploiement Cloudflare effectif, de sécurité production ni de compatibilité sur tous les appareils avant tests.
 
-## Version web (essai)
+## Version web
 
 `public/web/` contient une version web légère, servie par ce même Worker à l'adresse `/web/`. Les fichiers statiques ne comptent pas dans les requêtes du Worker, et le mot de passe n'est envoyé qu'à ce serveur.
 
-- Elle lit le compte, les profils, les collections, la bibliothèque et les extensions par lien. Elle écrit la progression et les titres vus au format des applications, et deux réglages du profil quand on les change : les affiches et la langue.
+- Elle lit le compte, les profils, les collections, la bibliothèque et les extensions par lien. Elle écrit au format des applications la progression, les titres vus, la bibliothèque et les réglages du profil.
 - Peu de requêtes : une copie locale (`LocalCopy`) garde les collections par empreinte, et `mode=delta` ne rend que les nouveautés. Une page rechargée fait 2 appels au Worker. La progression part en quittant la vidéo, à la pause (une fois par minute au plus) et toutes les dix minutes. La copie est effacée à la déconnexion.
 - Sous-titres : ceux des extensions, un fichier, ou les pistes que le navigateur montre. Les sous-titres internes d'un MKV restent invisibles dans la plupart des navigateurs.
 - Les affiches personnalisées (Better Posters, RPDB, autre modèle) suivent les mêmes règles que `CustomPosterUrlResolver`. L'affiche d'origine revient si le service n'a pas le titre.
@@ -218,7 +218,11 @@ Ne pas synchroniser mots de passe, clés API de débrideurs, secrets OAuth, toke
 - Paramètres : mêmes rubriques, mêmes noms et même ordre que l'application PC. Une entrée qui n'existe que dans l'application reste visible, grisée.
 - Moteurs : celui du navigateur, Shaka Player 5.4.0 (`vendor/shaka`, Apache 2.0, version compilée d'origine) ou VLC. ExoPlayer n'existe que pour Android.
 - Icônes : Material Symbols Rounded (Google, Apache 2.0) dans `icones.svg`. Police : JetBrains Sans (OFL).
-- Les autres réglages restent dans le navigateur (`kovelyx.web.reglages`).
+- Réglages du profil : `synchro.js` relie langues du son et des sous-titres, épisode suivant, thème, largeur des affiches, badges de taille, floutage et Continuer à regarder aux mêmes lignes `profile_settings` que les applications. Un envoi ne change que la valeur choisie et garde les autres clés. Sans réseau, le choix attend dans `kovelyx.web.attente`. Une ligne d'apparence absente n'est jamais créée : elle remplacerait les réglages d'une application pas encore synchronisée.
+- Nouveautés des autres appareils : lues au retour sur l'onglet (une minute au moins après la dernière lecture), puis toutes les cinq minutes, jamais pendant une vidéo.
+- Les réglages propres à chaque appareil dans les applications (vitesse, couleurs des sous-titres, moteur) restent dans le navigateur (`kovelyx.web.reglages`).
+- Listes Trakt : avec l'identifiant client partagé par le profil. Trakt doit accepter l'adresse du site (« Javascript (cors) origins » de l'application Trakt), sinon la page l'explique.
+- Pas dans la version web : passer l'intro, modification des collections, connexion à Trakt, P2P, CloudStream.
 - Les vidéos vont du débrideur au navigateur, jamais par ce serveur. Seul AllDebrid est pris en charge : Real-Debrid et Torbox refusent les appels venant d'un navigateur.
 - Langue du son : `pistes.js` lit le fichier chez l'hébergeur (MKV, MP4), liste ses pistes dans le menu « Audio » et change de piste pendant la lecture, avec Media Source. La langue préférée est choisie dès l'ouverture. Mediabunny 1.66.8 (`vendor/mediabunny`, MPL 2.0) fait la lecture du fichier. Il décode aussi le Dolby Digital et le DTS, réécrits en stéréo. Le TrueHD n'est pas décodé.
 - Condition : l'hébergeur doit accepter les pages web (CORS). Sinon la vidéo se lit comme avant avec sa piste par défaut, et le menu « Audio » dit pourquoi il n'y a pas de choix. Un son Dolby ou DTS peut alors rester muet : la page propose VLC.

@@ -1,8 +1,8 @@
-// Kovelyx Web : réseau et règles, sans interface. Presque en lecture seule côté compte :
-// seuls la progression, les titres vus, les affiches et la langue sont écrits.
+// Kovelyx Web : réseau et règles, sans interface. Les écritures suivent le format des applications.
 // La page est servie par le serveur de comptes lui-même : aucun autre site ne reçoit le mot de passe.
 export const SERVER = globalThis.location?.origin ?? "";
 const TMDB = "https://api.themoviedb.org/3/";
+const TRAKT = "https://api.trakt.tv/";
 const ALLDEBRID = "https://api.alldebrid.com/";
 const VIDEO = /\.(mkv|mp4|m4v|webm|mov|avi|ts|m2ts|mpe?g|wmv|flv)$/i;
 
@@ -27,7 +27,7 @@ async function getJson(url, options = {}, label = "Le service") {
 
 /* ---------- Compte Kovelyx ---------- */
 export class Account {
-  constructor(token, store = null) { this.token = token; this.store = store; }
+  constructor(token, store = null) { this.token = token; this.store = store; this.news = false; /* vrai si un autre appareil a changé quelque chose */ }
   static async signIn(email, password) {
     const { data, headers } = await getJson(`${SERVER}/api/auth/sign-in/email`, {
       method: "POST", headers: { "content-type": "application/json" },
@@ -64,9 +64,9 @@ export class Account {
    * Réglages, extensions, bibliothèque et progression du profil. Après la première ouverture,
    * le serveur n'envoie que ce qui a changé : une seule requête au lieu d'une dizaine.
    */
-  async profileRows(profileId) {
+  async profileRows(profileId, known = null) {
     const name = `profil:${profileId}`;
-    let state = await this.store?.get(name), changed = false;
+    let state = known || await this.store?.get(name), changed = false;
     if (!state?.rows || !Number.isSafeInteger(state.cursor)) state = { cursor: 0, rows: {} };
     for (let resets = 0;;) {
       const page = await this.call(`/v1/sync?profileId=${profileId}&mode=delta&since=${state.cursor}`);
@@ -77,7 +77,9 @@ export class Account {
       }
       if (page.items.length && !(page.nextSince > state.cursor)) throw new ApiError("La synchronisation a échoué. Rechargez la page.");
       for (const { category, itemKey, payload, revision, deleted, updatedAt } of page.items) {
-        state.rows[`${category}|${itemKey}`] = { category, itemKey, payload, revision, deleted, updatedAt };
+        const id = `${category}|${itemKey}`;
+        if (state.rows[id]?.revision !== revision) this.news = true;
+        state.rows[id] = { category, itemKey, payload, revision, deleted, updatedAt };
         changed = true;
       }
       state.cursor = page.nextSince;
@@ -88,6 +90,11 @@ export class Account {
   }
   async profileData(profileId) {
     const state = await this.profileRows(profileId);
+    this.news = false;
+    return this.derive(profileId, state);
+  }
+  /** Données de la page, à partir des lignes du compte. */
+  async derive(profileId, state) {
     const row = (category, key) => { const found = state.rows[`${category}|${key}`]; return found && !found.deleted ? found : null; };
     const setting = key => row("profile_settings", key)?.payload || {};
     const [collections, layout, access] = await Promise.all([
@@ -95,27 +102,26 @@ export class Account {
       this.snapshot(profileId, "layout", row("preferences", "catalogue_layout")?.payload),
       this.access(profileId, row("profile_settings", "catalogue_access_v1")),
     ]);
-    const theme = setting("visual_theme_v1");
     return {
       state, syncedAt: Date.now(),
       collections: arrangeCollections(collections || [], layout),
       addons: (row("addons", "installed")?.payload?.items || []).filter(item => item.enabled !== false && /^https:\/\//.test(item.url || "")),
-      tmdbKey: access, language: normalizeLanguage(setting("metadata_language_v1").language),
+      tmdbKey: access.tmdbKey, traktId: access.traktClientId, language: normalizeLanguage(setting("metadata_language_v1").language),
       posters: setting("visual_custom_poster_v1"),
-      theme: { name: theme.selected_theme?.value || "", amoled: theme.amoled_enabled?.value === true },
     };
   }
-  /** Clé TMDB du profil, redemandée seulement si elle a changé. */
+  /** Clés TMDB et Trakt du profil, redemandées seulement si elles ont changé. */
   async access(profileId, row) {
-    if (!row) return "";
+    const none = { tmdbKey: "", traktClientId: "" };
+    if (!row) return none;
     const name = `acces:${profileId}`, kept = await this.store?.get(name);
-    if (kept?.revision === row.revision) return kept.tmdbKey;
+    if (kept?.revision === row.revision && kept.traktClientId !== undefined) return kept;
     try {
-      const { tmdbKey = "", revision } = await this.call(`/v1/catalogue-access?profileId=${profileId}`);
-      await this.store?.set(name, { revision, tmdbKey });
-      return tmdbKey;
+      const { tmdbKey = "", traktClientId = "", revision } = await this.call(`/v1/catalogue-access?profileId=${profileId}`);
+      await this.store?.set(name, { revision, tmdbKey, traktClientId });
+      return { tmdbKey, traktClientId };
     } catch (error) {
-      if (error.status === 409) return "";
+      if (error.status === 409) return none;
       throw error;
     }
   }
@@ -123,7 +129,37 @@ export class Account {
   async refresh(session, force = false) {
     if (!force && Date.now() - session.syncedAt < 600000) return;
     session.syncedAt = Date.now();
-    session.state = await this.profileRows(session.profile.id);
+    session.state = await this.profileRows(session.profile.id, session.state);
+  }
+  /** Relit tout ce que la page utilise. Rend vrai si un autre appareil a changé quelque chose. */
+  async reload(session, least) {
+    if (Date.now() - session.syncedAt < least) return false;
+    await this.refresh(session, true);
+    if (!this.news) return false;
+    const addons = JSON.stringify(session.addons);
+    Object.assign(session, await this.derive(session.profile.id, session.state)); this.news = false;
+    if (JSON.stringify(session.addons) !== addons) delete session.manifests;
+    return true;
+  }
+  /** Ajoute ou retire un titre de la bibliothèque. */
+  async saveLibrary(session, item, on) {
+    for (let tries = 0; ; tries++) {
+      const rows = session.state.rows, found = libraryRows(rows, item);
+      if (on === Boolean(found.length)) return;
+      const jobs = on ? [{ itemKey: `${item.type}:${item.imdbId || `tmdb:${item.tmdbId}`}`, payload: libraryPayload(item), deleted: false }]
+        : found.map(row => ({ itemKey: row.itemKey, payload: { id: row.payload.id, type: row.payload.type }, deleted: true }));
+      try {
+        for (const job of jobs) {
+          const id = `library|${job.itemKey}`;
+          const { revision } = await this.call("/v1/sync", { profileId: session.profile.id, category: "library", revision: rows[id]?.revision || 0, ...job });
+          rows[id] = { category: "library", ...job, revision, updatedAt: Date.now() };
+        }
+        return;
+      } catch (error) {
+        if (error.status !== 409 || tries) throw error;
+        await this.refresh(session, true);
+      }
+    }
   }
   /** Écriture avec révision : jamais par-dessus un changement fait sur un autre appareil. */
   async saveSetting(session, key, payload) {
@@ -136,14 +172,18 @@ export class Account {
       throw error;
     }
   }
-  /** Progression et titres vus : un seul envoi. En cas de conflit, le plus récent gagne. */
+  /** Progression et titres vus, par lots de 25. En cas de conflit, le plus récent gagne. */
   async saveHistory(session, entries, keepalive = false) {
+    for (let from = 0; from < entries.length; from += 25) await this.saveBatch(session, entries.slice(from, from + 25), keepalive);
+  }
+  async saveBatch(session, entries, keepalive) {
     for (let tries = 0; tries < 2; tries++) {
       const rows = session.state.rows, date = item => item.payload.lastUpdatedEpochMs ?? item.payload.markedAtEpochMs;
       const items = entries.filter(entry => {
         const row = rows[`${entry.category}|${entry.itemKey}`];
+        if (entry.deleted) return row && !row.deleted;
         return !row || (row.deleted ? row.updatedAt : date(row)) < date(entry);
-      }).map(entry => ({ ...entry, revision: rows[`${entry.category}|${entry.itemKey}`]?.revision || 0, deleted: false }));
+      }).map(entry => ({ ...entry, revision: rows[`${entry.category}|${entry.itemKey}`]?.revision || 0, deleted: Boolean(entry.deleted) }));
       if (!items.length) return;
       try {
         await this.call("/v1/sync-batch", { profileId: session.profile.id, items }, keepalive);
@@ -213,6 +253,21 @@ export class LocalCopy {
     if (!this.durable) return;
     try { await (await caches.open(LocalCopy.name)).put(this.path(name), new Response(blob, { headers: { "x-version": version } })); } catch { /* facultatif */ }
   }
+}
+
+/* ---------- Bibliothèque ---------- */
+/** Lignes de la bibliothèque pour ce titre, quel que soit l'identifiant choisi par l'application. */
+export function libraryRows(rows, item) {
+  const ids = [item.imdbId, `tmdb:${item.tmdbId}`].filter(Boolean), movie = item.type === "movie";
+  return Object.values(rows).filter(row => row.category === "library" && !row.deleted && row.payload?.id && (row.payload.type === "movie") === movie
+    && (ids.includes(row.payload.id) || (item.imdbId && row.payload.imdbId === item.imdbId)));
+}
+/** Même forme que LibraryItem ; un champ absent prend la valeur de départ de l'application. */
+export function libraryPayload(item, now = Date.now()) {
+  return Object.fromEntries(Object.entries({
+    id: item.imdbId || `tmdb:${item.tmdbId}`, type: item.type, name: item.name, poster: item.poster, banner: item.backdrop, logo: item.logo,
+    description: item.overview?.slice(0, 4000), releaseInfo: item.year, genres: item.genres, imdbId: item.imdbId, tmdbId: item.tmdbId, savedAtEpochMs: now,
+  }).filter(([, value]) => value !== null && value !== undefined && value !== ""));
 }
 
 export function normalizeLanguage(value) {
@@ -286,10 +341,34 @@ export function discoverQuery(source, page) {
   return { type: tv ? "tv" : "movie", query: Object.fromEntries(Object.entries(query).filter(([, v]) => v !== null && v !== undefined && v !== "")) };
 }
 
+/** Liste publique Trakt : mêmes paramètres que TraktPublicListSourceResolver. */
+async function loadTraktList(session, source, page) {
+  if (!session.traktId) throw new ApiError("Aucune clé Trakt partagée sur ce profil. Sur PC : Paramètres, Suivi, clés Trakt, puis « Partager mes accès catalogues » dans TMDB.");
+  if (!(source.traktListId > 0)) throw new ApiError("Cette liste Trakt n'a pas de numéro.");
+  const tv = ["tv", "series", "show"].includes(source.mediaType?.toLowerCase()), kind = tv ? "show" : "movie", limit = 50;
+  const query = new URLSearchParams({ extended: "full,images", page, limit, sort_by: traktSort(source.sortBy), sort_how: source.sortHow?.toLowerCase() === "desc" ? "desc" : "asc" });
+  let answer;
+  try { answer = await getJson(`${TRAKT}lists/${source.traktListId}/items/${kind}?${query}`, { headers: { accept: "application/json", "trakt-api-version": "2", "trakt-api-key": session.traktId } }, "Trakt"); }
+  catch (error) {
+    if ([401, 403, 404].includes(error.status)) throw new ApiError("Cette liste Trakt est privée ou n'existe plus.");
+    if (error.status) throw error;
+    throw new ApiError(`Trakt refuse cette page. Dans votre application Trakt (trakt.tv, Settings, Your API Apps), ajoutez ${SERVER} dans « Javascript (cors) origins », puis réessayez.`);
+  }
+  const rows = answer.data, pages = Number(answer.headers.get("x-pagination-page-count")) || (rows.length === limit ? page + 1 : page);
+  return { items: rows.map(row => traktItem(row[kind], tv)).filter(Boolean), next: rows.length && page < pages ? page + 1 : null };
+}
+const traktSort = value => { const sort = value?.trim().toLowerCase(); return ["rank", "added", "title", "released", "runtime", "popularity", "percentage", "votes"].includes(sort) ? sort : "rank"; };
+export function traktItem(raw, tv) {
+  if (!raw?.title || !(raw.ids?.tmdb || raw.ids?.imdb)) return null;
+  const picture = raw.images?.poster?.[0] || raw.images?.fanart?.[0];
+  return { ...(raw.ids.tmdb ? { tmdbId: raw.ids.tmdb } : { id: raw.ids.imdb }), type: tv ? "series" : "movie", name: raw.title,
+    poster: picture ? picture.replace(/^(https?:)?(\/\/)?/, "https://") : null, date: raw.released || raw.first_aired || String(raw.year || ""), rating: raw.rating || 0, votes: raw.votes || 0 };
+}
+
 /** Une page d'une source : { items, next } où next est la page suivante ou null. */
 export async function loadSource(session, source, page = 1) {
   const provider = (source.provider || "addon").toLowerCase();
-  if (provider === "trakt") throw new ApiError("Les listes Trakt ne sont pas encore prises en charge sur le web.");
+  if (provider === "trakt") return loadTraktList(session, source, page);
   if (provider !== "tmdb") return loadAddonCatalog(session, source, page);
   const kind = source.tmdbSourceType?.toUpperCase();
   const media = ["tv", "series"].includes(source.mediaType?.toLowerCase()) ? "tv" : "movie";
@@ -360,7 +439,7 @@ export async function details(session, item) {
   return {
     tmdbId, type: type === "movie" ? "movie" : "series", name: data.title || data.name, overview: data.overview,
     poster: image(data.poster_path), backdrop: image(data.backdrop_path, "w1280"), logo: image(logo?.file_path, "w500"),
-    year: (data.release_date || data.first_air_date || "").slice(0, 4), rating: data.vote_average,
+    language: data.original_language || "", year: (data.release_date || data.first_air_date || "").slice(0, 4), rating: data.vote_average,
     genres: (data.genres || []).map(genre => genre.name), runtime: data.runtime,
     imdbId: data.external_ids?.imdb_id || data.imdb_id || null,
     seasons: (data.seasons || []).filter(season => season.episode_count).map(season => ({ number: season.season_number, name: season.name })),

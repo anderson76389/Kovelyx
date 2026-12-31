@@ -24,8 +24,8 @@ const LABELS = {
   pauseOverlayWatchingLabel: "Vous regardez", nextEpisodeHeaderLabel: "Épisode suivant", nextEpisodeActionLabel: "Lire",
 };
 const alpha = (hex, value) => `rgba(${[1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16)).join(",")},${value})`;
-export function themeState(profileTheme) {
-  const { accent, strong, onAccent, focus, elevated, card, gradient } = palette(profileTheme);
+export function themeState(theme) {
+  const { accent, strong, onAccent, focus, elevated, card, gradient } = palette(theme);
   return { themeAccentColor: accent, themeAccentGradientColors: gradient, themeAccentStrongColor: strong, themeOnAccentColor: onAccent, themeFocusColor: focus,
     themeSelectedSurfaceColor: alpha(accent, .24), themeSelectedSurfaceHoverColor: alpha(accent, .34), themeSelectedRingColor: alpha(accent, .35),
     themeTimelineFillColor: accent, themeTimelineTrackColor: "rgba(255,255,255,.3)", themeBufferingColor: accent, themeBufferingTrackColor: alpha(accent, .28), themeControlForegroundColor: "#fff",
@@ -62,7 +62,7 @@ export function openPlayer(host, first, { h, session, account, prepare, leave, l
   let engine = null, stopEngine = null, stopFollow = null, attempt = 0, closed = false, started = false;
   let list = [], next = null, nextBusy = false, nextShown = false, chosen = null; // chosen : épisode ouvert dans le panneau des flux
   let ready = false, queued = false, once = {};
-  const state = { ...LABELS, ...themeState(session.theme), showExternalPlayer: true, isPlaying: true, isLoading: true, volumeLevel: prefs.volume,
+  const state = { ...LABELS, ...themeState(), showExternalPlayer: true, isPlaying: true, isLoading: true, volumeLevel: prefs.volume,
     pipLabel: document.pictureInPictureEnabled || video.webkitSupportsPresentationMode ? "Image dans l’image" : "", closeModalsToken: 0, notificationToken: 0,
     resizeModeLabel: FITS[prefs.fit], pauseOverlayEnabled: prefs.pauseOverlay, holdToSpeedEnabled: prefs.holdSpeed, holdToSpeedValue: Number(prefs.holdValue), blurUnwatchedEpisodes: prefs.blurUnwatched };
 
@@ -76,6 +76,7 @@ export function openPlayer(host, first, { h, session, account, prepare, leave, l
   const toast = text => push({ notificationMessage: text, notificationToken: state.notificationToken + 1 });
   const button = (label, onclick) => h("button", { class: "bouton doux", type: "button", onclick }, label);
   const warn = (text, vlc = false) => { notice.classList.remove("sous-erreur"); notice.replaceChildren(h("p", {}, text), h("div", { class: "actions" }, vlc && file && button("Ouvrir dans VLC", openVlc), button("Masquer", () => notice.replaceChildren()))); };
+  const voices = () => wanted(prefs.audio1, prefs.audio2, undefined, media?.item.language);
   /** Safari et Shaka montrent parfois les pistes. Sinon, ce sont celles lues dans le fichier par la page. */
   function audioTracks() {
     const shown = own ? [] : embeddedTracks(video, engine).audio;
@@ -147,12 +148,12 @@ export function openPlayer(host, first, { h, session, account, prepare, leave, l
       if (target.paused) video.pause();
       if (resume && resume < video.duration - 5) { video.currentTime = resume; if (target.at === undefined) toast(`Reprise à ${clock(resume)}`); }
       // Safari montre les pistes audio des fichiers : la langue préférée est choisie d'emblée.
-      const languages = wanted(prefs.audio1, prefs.audio2), best = !engine && !own && embeddedTracks(video).audio.map(track => ({ track, at: rank(track.language, languages) })).sort((a, b) => a.at - b.at)[0];
+      const languages = voices(), best = !engine && !own && embeddedTracks(video).audio.map(track => ({ track, at: rank(track.language, languages) })).sort((a, b) => a.at - b.at)[0];
       if (best && best.at < languages.length && !best.track.active) best.track.select();
       subtitles.choose(); tick(true);
     }, { once: true });
     subtitles.open(media);
-    const languages = wanted(prefs.audio1, prefs.audio2);
+    const languages = voices();
     // Safari change de piste lui-même. Un moteur choisi à la main est respecté.
     const track = target.track ?? (opened && !target.engine && !("audioTracks" in video) ? firstTrack(opened, language => rank(language, languages), languages.length) : -1);
     if (track >= 0 && opened) {

@@ -25,16 +25,21 @@ export function isWatched(rows, item, episode) {
   return titleIds(item).some(id => types.some(type => { const row = rows[`watched_items|${type}:${id}:${at}`]; return row && !row.deleted; }));
 }
 /** Un titre par film ou série, du plus récent au plus ancien ; un film fini disparaît. */
-export function continueWatching(rows, limit = 20) {
+export const nextKey = entry => `${entry.parentMetaId.trim()}|${entry.seasonNumber ?? -1}|${entry.episodeNumber ?? -1}`;
+export function continueWatching(rows, dismissed = [], limit = 20) {
   const newest = new Map();
-  for (const entry of entries(rows)) {
+  // Un épisode marqué comme vu n'a plus de position : il sert quand même à proposer le suivant.
+  const seen = Object.values(rows).filter(row => row.category === "watched_items" && !row.deleted && row.payload?.id && row.payload.season != null && row.payload.episode != null)
+    .map(({ payload }) => ({ contentType: "series", parentMetaId: payload.id, title: payload.name || "", seasonNumber: payload.season, episodeNumber: payload.episode, lastUpdatedEpochMs: payload.markedAtEpochMs || 0, isCompleted: true }));
+  const newer = (a, b) => a.lastUpdatedEpochMs - b.lastUpdatedEpochMs || a.seasonNumber - b.seasonNumber || a.episodeNumber - b.episodeNumber;
+  for (const entry of [...entries(rows), ...seen]) {
     if (!/^(tt\d+|tmdb:\d+)$/.test(entry.parentMetaId)) continue;
     const old = newest.get(entry.parentMetaId);
-    if (!old || entry.lastUpdatedEpochMs > old.lastUpdatedEpochMs) newest.set(entry.parentMetaId, entry);
+    if (!old || newer(entry, old) > 0) newest.set(entry.parentMetaId, entry);
   }
   // Un épisode fini est rendu avec next : la page cherche alors l'épisode suivant.
   return [...newest.values()].map(entry => ({ ...entry, next: isDone(entry) }))
-    .filter(entry => entry.next ? entry.seasonNumber != null && entry.episodeNumber != null : entry.lastPositionMs >= 1000)
+    .filter(entry => entry.next ? entry.seasonNumber != null && entry.episodeNumber != null && !dismissed.includes(nextKey(entry)) : entry.lastPositionMs >= 1000)
     .sort((a, b) => b.lastUpdatedEpochMs - a.lastUpdatedEpochMs).slice(0, limit);
 }
 
@@ -54,6 +59,28 @@ export function historyRows(rows, item, episode, positionMs, durationMs, ended, 
   if (completed && !isWatched(rows, item, episode)) result.push({ category: "watched_items", itemKey: `${item.type}:${id}:${season ?? -1}:${number ?? -1}`, payload: {
     id, type: item.type, name, markedAtEpochMs: now, ...(episode ? { season, episode: number } : {}),
   } });
+  return result;
+}
+
+/** Retire toutes les positions d'un titre, comme « Retirer » dans l'application. */
+export const forgetRows = (rows, id) => Object.values(rows).filter(row => row.category === "watch_progress" && !row.deleted && row.payload?.parentMetaId === id)
+  .map(({ category, itemKey }) => ({ category, itemKey, payload: { removed: true }, deleted: true }));
+
+/** Lignes qui marquent des épisodes (ou un film : [null]) comme vus ou non vus. Comme dans l'application, la reprise en cours est effacée. */
+export function markRows(rows, item, episodes, on, now = Date.now()) {
+  const ids = titleIds(item), types = item.type === "movie" ? ["movie", "film"] : ["series", "show", "tv", "tvshow", "anime"], result = [];
+  const gone = (category, itemKey) => { const row = rows[`${category}|${itemKey}`]; if (row && !row.deleted) result.push({ category, itemKey, payload: { removed: true }, deleted: true }); };
+  for (const episode of episodes) {
+    const season = episode ? Number(episode.season) : null, number = episode ? Number(episode.number) : null, at = `${season ?? -1}:${number ?? -1}`;
+    const seen = ids.some(id => types.some(type => { const row = rows[`watched_items|${type}:${id}:${at}`]; return row && !row.deleted; }));
+    if (on && !seen) {
+      const id = findProgress(rows, item, episode)?.parentMetaId || item.imdbId || `tmdb:${item.tmdbId}`;
+      result.push({ category: "watched_items", itemKey: `${item.type}:${id}:${at}`, payload: { id, type: item.type, name: item.name.slice(0, 500), markedAtEpochMs: now, ...(episode ? { season, episode: number } : {}) } });
+    }
+    if (!on) for (const id of ids) for (const type of types) gone("watched_items", `${type}:${id}:${at}`);
+    for (const [key, row] of Object.entries(rows)) if (row.category === "watch_progress" && !row.deleted && ids.includes(row.payload?.parentMetaId) && sameEpisode(row.payload, episode)) gone("watch_progress", key.slice("watch_progress|".length));
+  }
+  if (!on && item.type !== "movie") for (const id of ids) for (const type of types) gone("watched_items", `${type}:${id}:-1:-1`); // la série n'est plus entièrement vue
   return result;
 }
 

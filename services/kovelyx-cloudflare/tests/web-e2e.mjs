@@ -51,12 +51,14 @@ try {
     await api("/v1/catalogue-manifest",{profileId,kind,sha256,parts:parts.length,utf8Bytes:Buffer.byteLength(text),revision:0},token);
   }
   await api("/v1/sync",{profileId,category:"addons",itemKey:"installed",revision:0,deleted:false,payload:{items:[{url:"https://addon.example/cfg/manifest.json",name:"Démo",enabled:true},{url:"https://panne.example/manifest.json",name:"En panne",enabled:true}]}},token);
-  await api("/v1/catalogue-access",{profileId,consent:true,tmdbKey:"0123456789abcdef0123456789abcdef",traktClientId:"",revision:0},token);
+  await api("/v1/catalogue-access",{profileId,consent:true,tmdbKey:"0123456789abcdef0123456789abcdef",traktClientId:"a".repeat(64),revision:0},token);
   await api("/v1/sync",{profileId,category:"watch_progress",itemKey:"tt0000020_s1e1",revision:0,deleted:false,payload:{contentType:"series",parentMetaId:"tt0000020",parentMetaType:"series",videoId:"tt0000020:1:1",title:"Série Démo",lastPositionMs:1290000,durationMs:1300000,lastUpdatedEpochMs:1700000000000,isCompleted:true,seasonNumber:1,episodeNumber:1}},token);
   await api("/v1/sync",{profileId,category:"library",itemKey:"movie:tt0000011",revision:0,deleted:false,payload:{id:"tt0000011",type:"movie",name:"Film gardé",savedAtEpochMs:1}},token);
-  const setting=(itemKey,payload)=>api("/v1/sync",{profileId,category:"profile_settings",itemKey,revision:0,deleted:false,payload},token);
+  const setting=(itemKey,payload,revision=0)=>api("/v1/sync",{profileId,category:"profile_settings",itemKey,revision,deleted:false,payload},token);
   await setting("visual_custom_poster_v1",{pattern:"https://btttr.cc/poster/imdb/poster-default/{imdb_id}.jpg?lang=fr",screens:[],allScreens:true});
-  await setting("visual_theme_v1",{selected_theme:{type:"string",value:"OCEAN"},amoled_enabled:{type:"boolean",value:false}});
+  await setting("visual_theme_v1",{selected_theme:{type:"string",value:"OCEAN"},amoled_enabled:{type:"boolean",value:false},autre:{type:"int",value:7}});
+  await setting("visual_continue_watching_v1",{value:JSON.stringify({isVisible:true,style:"Wide"})});
+  await setting("player_choices_v1",{preferred_audio_language:"fr",skip_intro_enabled:true});
 
   const video=join(dir,"film.webm");
   assert.equal(spawnSync("ffmpeg",["-loglevel","error","-f","lavfi","-i","testsrc2=s=640x360:d=8","-f","lavfi","-i","sine=d=8","-c:v","libvpx","-b:v","600k","-c:a","libopus","-shortest",video]).status,0);
@@ -81,7 +83,7 @@ try {
   page.on("console",m=>{if(/Content Security|CSP/i.test(m.text()))problems.push(m.text())});
   page.on("dialog",d=>{problems.push("alerte ouverte");void d.dismiss()});
   const json=(route,body)=>route.fulfill({json:body,headers:{"access-control-allow-origin":"*","access-control-allow-headers":"*"}});
-  let language="fr-FR";
+  let language="fr-FR",traktOpen=false;
   const episodeRows=[1,2,3].map(n=>({episode_number:n,name:"Épisode "+n,air_date:"2020-01-0"+n,still_path:"/e.jpg",overview:"Résumé "+n}));
   const film={id:11,title:"Film Démo",release_date:"2024-05-01",poster_path:"/p.jpg",vote_average:7.5};
   await context.route(url=>url.protocol==="https:",async route=>{
@@ -107,6 +109,10 @@ try {
     if(url.host==="api.themoviedb.org"&&at==="/3/tv/20")return json(route,{id:20,name:"Série Démo",first_air_date:"2020-01-01",poster_path:"/s.jpg",backdrop_path:"/fond.jpg",seasons:[{season_number:1,name:"Saison 1",episode_count:3}],external_ids:{imdb_id:"tt0000020"},
       ...(url.searchParams.get("append_to_response")==="season/1"&&{"season/1":{episodes:episodeRows}})});
     if(url.host==="api.themoviedb.org"&&at==="/3/tv/20/season/1")return json(route,{episodes:episodeRows});
+    if(url.host==="api.trakt.tv") {
+      assert.equal(route.request().headers()["trakt-api-key"],"a".repeat(64));assert.equal(at,"/lists/9/items/movie");
+      return traktOpen?json(route,[{movie:{title:"Film Trakt",year:2023,ids:{tmdb:11,imdb:"tt0000011"}}}]):route.fulfill({json:[],headers:{"access-control-allow-origin":"https://autre.example"}});
+    }
     if(url.host==="sous-titres.example")return route.fulfill({headers:{"access-control-allow-origin":"*"},contentType:"text/plain",
       body:Buffer.from(at==="/fr.srt"?"1\r\n00:00:00,500 --> 00:02:00,000\r\n<i>Déjà</i> [bruit] vu\r\n":"1\n00:00:00,500 --> 00:02:00,000\nHello\n","latin1")});
     if(url.host==="addon.example") {
@@ -177,12 +183,21 @@ try {
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue("--lav").trim()),"#1e88e5","Thème du profil");
   await shot("3b-affiches");
   await page.getByRole("button",{name:"Trakt"}).click();
-  await page.getByText(/listes Trakt ne sont pas encore/).waitFor();
+  await page.getByText(/Trakt refuse cette page.*cors/).waitFor();traktOpen=true;
+  await page.getByRole("button",{name:"Films"}).click();await page.getByRole("button",{name:"Trakt"}).click();await page.getByRole("link",{name:/Film Trakt/}).waitFor();
   await page.getByRole("button",{name:"Films"}).click();
   await page.getByRole("link",{name:/Film Démo/}).first().click();
   await page.getByRole("heading",{name:"Film Démo"}).waitFor();
   await page.getByText(/En panne :/).waitFor();
   await page.locator('.affiche img[src="https://btttr.cc/poster/imdb/poster-default/tt0000011.jpg?lang=fr"]').waitFor();
+  // Bibliothèque et « vu » : écrits dans le compte, effacés de même.
+  const row=async(category,key)=>(await api(`/v1/sync?profileId=${profileId}&mode=delta&since=0`,null,token)).data.items.find(r=>r.category===category&&r.itemKey===key);
+  await page.getByRole("button",{name:"Retirer de la bibliothèque"}).click();await page.getByRole("button",{name:"Ajouter à la bibliothèque"}).waitFor();
+  assert.equal((await row("library","movie:tt0000011")).deleted,true);
+  await page.getByRole("button",{name:"Ajouter à la bibliothèque"}).click();await page.getByRole("button",{name:"Retirer de la bibliothèque"}).waitFor();
+  assert.equal((await row("library","movie:tt0000011")).payload.name,"Film Démo");
+  await page.getByRole("button",{name:"Marquer comme vu"}).click();await page.getByRole("button",{name:"Marquer comme non vu"}).click();await page.getByRole("button",{name:"Marquer comme vu"}).waitFor();
+  assert.equal((await row("watched_items","movie:tt0000011:-1:-1")).deleted,true);
   const links=page.locator(".ligne");
   assert.equal(await links.count(),5);
   assert.match(await links.last().innerText(),/Illisible ici : vidéo HEVC/);
@@ -249,7 +264,7 @@ try {
   await page.reload();await page.getByText("Résultats pour « démo »").waitFor();
   // Rien n'a changé : les profils et un seul contrôle de nouveautés, sans recharger les collections.
   assert.equal(calls.length,2,calls.join(" "));
-  await page.getByRole("button",{name:"Bibliothèque"}).click();await page.getByRole("link",{name:/Film gardé/}).waitFor();
+  await page.getByRole("button",{name:"Bibliothèque"}).click();await page.getByRole("link",{name:/Film Démo/}).waitFor();
 
   // Paramètres : chaque page s'ouvre, puis affiches, langue, lecteur et moteur changent vraiment.
   await page.getByRole("button",{name:"Paramètres"}).click();
@@ -266,7 +281,15 @@ try {
   await section("addons");await page.getByText("Ne répond pas au navigateur").waitFor();
   await page.goto(base+"/web/#/parametres");await page.getByLabel("Rechercher dans les paramètres").fill("theme");
   await page.locator(".r-colonne").getByRole("link",{name:/^Apparence/}).click();
-  await page.getByRole("button",{name:"Cramoisi"}).click();await page.locator('.r-theme[aria-pressed=true]',{hasText:"Cramoisi"}).waitFor();
+  await page.getByRole("button",{name:"Cramoisi"}).click();await page.locator('.r-theme[aria-pressed=true]',{hasText:"Cramoisi"}).waitFor();await page.getByText("Réglage enregistré sur le profil.").waitFor();
+  // Un autre appareil change le thème et la langue entre-temps : la valeur choisie ici est reposée sans effacer le reste, et l'accueil suit.
+  // Le message d'un envoi précédent peut encore être affiché : on attend la ligne du compte.
+  const themeRow=async(name,amoled)=>{for(let i=0;;i++){const found=await row("profile_settings","visual_theme_v1"),got=[found.payload.selected_theme.value,found.payload.amoled_enabled.value];if(got.join()===[name,amoled].join())return found;assert.ok(i<40,"Compte : "+got);await sleep(100);}};
+  const theme=await themeRow("CRIMSON",false);assert.equal(theme.payload.autre.value,7,"Les clés inconnues restent");
+  await setting("visual_theme_v1",{...theme.payload,selected_theme:{type:"string",value:"JADE"}},theme.revision);
+  await page.getByLabel("Noir AMOLED").check();await themeRow("JADE",true);
+  await page.reload();await page.locator('.r-theme[aria-pressed=true]',{hasText:"Jade"}).waitFor();
+  await page.getByLabel("Noir AMOLED").uncheck();await page.getByRole("button",{name:"Cramoisi"}).click();await themeRow("CRIMSON",false);
   await section("affiches");await page.getByRole("button",{name:/^Source des affiches Better Posters/}).waitFor();
   await page.getByLabel("Qualité sur l'affiche").check();
   await page.getByLabel("Recherche",{exact:true}).uncheck();
@@ -331,6 +354,11 @@ try {
   await quit();await page.getByRole("heading",{name:/épisode 3/}).waitFor();
   await page.waitForTimeout(300);
 
+  // Retrait de l'épisode suivant, retenu sur le profil. Un épisode vu depuis la liste, puis non vu.
+  await page.goto(base+"/web/#/titre/series/tmdb:20");await page.getByRole("button",{name:/Marquer l'épisode 3 comme vu/}).click();await page.getByRole("button",{name:/Marquer l'épisode 3 comme non vu/}).click();await page.getByRole("button",{name:/Marquer l'épisode 3 comme vu/}).waitFor();await shot("14-serie");
+  await page.goto(base+"/web/#/");await page.getByRole("link",{name:/Série Démo/}).getByText("Suivant : S1 E3").waitFor();await page.locator(".reprise").hover();await shot("15-reprise");
+  await page.getByRole("button",{name:/^Retirer Série Démo/}).click();await page.getByRole("heading",{name:"Continuer à regarder"}).waitFor({state:"detached"});
+
   await page.setViewportSize({width:390,height:844});
   await page.goto(base+"/web/#/");await page.getByRole("heading",{name:"Studios"}).waitFor();await shot("6-telephone");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Pas de débordement sur téléphone");
@@ -346,7 +374,7 @@ try {
   await control("Sous-titres").click();await page.waitForTimeout(400);await shot("13b-sous-titres-telephone");
   await cdp.send("Emulation.setTouchEmulationEnabled",{enabled:false});await page.goto(base+"/web/#/");await page.getByRole("heading",{name:"Studios"}).waitFor();
   await page.getByRole("button",{name:"Paramètres"}).click();await page.locator(".r-tout").getByRole("link",{name:/^Lecture/}).waitFor();await shot("9-parametres-telephone");
-  await section("affiches");await shot("9b-affiches-telephone");
+  await section("affiches");await pick(/^Largeur de carte/,"Grand");assert.equal(await page.evaluate(()=>document.documentElement.style.getPropertyValue("--affiche")),"168px");await shot("9b-affiches-telephone");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Pas de débordement dans Paramètres");
   await section("soustitres");await shot("9c-sous-titres-telephone");
   await section("compte");
@@ -365,10 +393,13 @@ try {
   await page.getByLabel("Adresse e-mail").waitFor();
   await page.waitForFunction(async()=>!(await caches.keys()).length);
   assert.deepEqual(problems,[]);
-  // Seuls les deux réglages changés ont été écrits, au format des applications, et l'API reste servie par le Worker.
+  // Les réglages changés ont été écrits, au format des applications, et l'API reste servie par le Worker.
   const rows=(await api(`/v1/sync?profileId=${profileId}&mode=delta&since=0`,null,token)).data.items;
-  assert.deepEqual(Object.fromEntries(rows.filter(r=>r.revision!==1&&r.category==="profile_settings").map(r=>[r.itemKey,[r.revision,r.payload]])),{
+  assert.deepEqual(Object.fromEntries(rows.filter(r=>r.itemKey==="visual_custom_poster_v1").map(r=>[r.itemKey,[r.revision,r.payload]])),{
     visual_custom_poster_v1:[2,{pattern:"https://btttr.cc/poster-q/imdb/poster-default/{imdb_id}.jpg?lang=fr",screens:["collections","continue_watching","details","home","library"],allScreens:false}]});
+  assert.deepEqual(rows.find(r=>r.itemKey==="player_choices_v1").payload,{preferred_audio_language:"fr",skip_intro_enabled:true,subtitle_preferred_language:"fr",subtitle_strip_sdh:true,stream_auto_play_next_episode_enabled:true});
+  assert.deepEqual(JSON.parse(rows.find(r=>r.itemKey==="visual_continue_watching_v1").payload.value),{isVisible:true,style:"Wide",dismissedNextUpKeys:["tt0000020|1|2"]});
+  assert.ok(!rows.some(r=>r.itemKey==="visual_posters_v1"),"Une ligne d'apparence absente n'est pas créée");
   assert.deepEqual(rows.find(r=>r.itemKey==="metadata_language_v1").payload,{language:"en-US"});
   const progress=rows.find(r=>r.itemKey==="tt0000020_s1e2").payload;
   assert.equal(progress.isCompleted,true);assert.equal(progress.videoId,"tt0000020:1:2");assert.ok(progress.durationMs>149000);
