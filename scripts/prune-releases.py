@@ -7,11 +7,14 @@ import subprocess
 
 REPOSITORY = "anderson76389/Kovelyx"
 LEGACY_UPDATER_BRIDGE_TAG = "v1.1.1167"
+# Seules publications visibles par les TV restées en 1.1.1378 ou avant.
+TV_BRIDGE_PREFIX = "tv-v"
 
 
 def is_native_archive(release):
     return bool(re.fullmatch(r"(?:native|build)-vault-v[0-9]+", release.get("tag_name", ""))) or (
         release.get("tag_name") == LEGACY_UPDATER_BRIDGE_TAG
+        or release.get("tag_name", "").startswith(TV_BRIDGE_PREFIX)
     )
 
 

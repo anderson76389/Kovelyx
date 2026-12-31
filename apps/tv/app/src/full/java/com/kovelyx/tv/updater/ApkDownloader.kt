@@ -41,6 +41,11 @@ class ApkDownloader @Inject constructor(
             // All published Kovelyx APKs have a matching GitHub .sha256 sidecar.
             // Verify it BEFORE opening Android Package Installer.
             val expectedSha256 = downloadChecksum(url, destinationFile.name)
+            // Android peut fermer l'application quand l'installation est autorisée :
+            // reprendre l'APK déjà complet au lieu de le télécharger une seconde fois.
+            if (destinationFile.isFile && sha256(destinationFile).equals(expectedSha256, ignoreCase = true)) {
+                return@runCatching destinationFile
+            }
             destinationFile.parentFile?.mkdirs()
             val temporary = File(destinationFile.parentFile, destinationFile.name + ".part")
             temporary.delete()
@@ -112,6 +117,20 @@ class ApkDownloader @Inject constructor(
                 temporary.delete()
             }
         }
+    }
+
+    private suspend fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun downloadChecksum(url: String, fileName: String): String {
