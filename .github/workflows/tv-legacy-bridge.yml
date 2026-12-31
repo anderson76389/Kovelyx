@@ -56,18 +56,26 @@ jobs:
         run: python3 scripts/publish-tv-legacy-bridge.py --publish
 
   ancienne-tv:
-    name: Mettre à jour une TV 1.1.1167 depuis l'application
-    needs: publier
+    name: Mettre à jour une TV 1.1.1378 depuis l'application
+    needs: [verifier, publier]
+    # Sur une PR, rien n'est publié : l'ancienne TV utilise le relais déjà en ligne.
+    if: ${{ !cancelled() && needs.verifier.result == 'success' && needs.publier.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
-      - name: Récupérer l'ancienne version officielle
+      - name: Récupérer la dernière version bloquée, signée par Kovelyx
         env:
           GH_TOKEN: ${{ github.token }}
+        # La 1.1.1378 montre la bannière avant connexion, contrairement à la 1.1.1167.
+        # Sa Release est nettoyée : son build signé reste sur Actions jusqu'au 20 janvier 2027.
         run: |
-          gh release download v1.1.1167 --repo "$GITHUB_REPOSITORY" --dir /tmp/ancienne --pattern 'Kovelyx-TV-*'
-          cd /tmp/ancienne && sha256sum -c ./*.sha256
+          gh run download 50785092153 --repo "$GITHUB_REPOSITORY" --name kovelyx-tv-debug --dir /tmp/build
+          mkdir -p /tmp/ancienne
+          mv "$(find /tmp/build -type f -iname '*universal*.apk' -print -quit)" /tmp/ancienne/tv.apk
       - name: Accès KVM
         run: |
           if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
@@ -82,7 +90,7 @@ jobs:
           ram-size: 2048M
           disk-size: 6144M
           disable-animations: true
-          script: python3 scripts/tests/tv_stranded_update.py /tmp/ancienne/Kovelyx-TV-v1.1.1167-universal.apk
+          script: python3 scripts/tests/tv_stranded_update.py /tmp/ancienne/tv.apk
       - name: Conserver les captures
         if: always()
         uses: actions/upload-artifact@v4
