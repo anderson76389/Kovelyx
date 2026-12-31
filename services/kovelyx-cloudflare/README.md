@@ -212,7 +212,7 @@ Ne pas synchroniser mots de passe, clés API de débrideurs, secrets OAuth, toke
 
 - Elle lit le compte, les profils, les collections, la bibliothèque et les extensions par lien. Elle écrit la progression et les titres vus au format des applications, et deux réglages du profil quand on les change : les affiches et la langue.
 - Peu de requêtes : une copie locale (`LocalCopy`) garde les collections par empreinte, et `mode=delta` ne rend que les nouveautés. Une page rechargée fait 2 appels au Worker. La progression part en quittant la vidéo, à la pause (une fois par minute au plus) et toutes les dix minutes. La copie est effacée à la déconnexion.
-- Sous-titres : ceux des extensions, un fichier, ou les pistes que le navigateur montre. Les pistes internes d'un MKV restent invisibles dans la plupart des navigateurs.
+- Sous-titres : ceux des extensions, un fichier, ou les pistes que le navigateur montre. Les sous-titres internes d'un MKV restent invisibles dans la plupart des navigateurs.
 - Les affiches personnalisées (Better Posters, RPDB, autre modèle) suivent les mêmes règles que `CustomPosterUrlResolver`. L'affiche d'origine revient si le service n'a pas le titre.
 - Interface du lecteur : `public/web/lecteur/` est la page du lecteur PC (`player-ui`), copiée par `npm run lecteur` et posée sur la vidéo du navigateur. Après un changement du lecteur PC, relancez cette commande : `npm test` échoue si la copie n'est plus à jour. Seuls `pont.js` et `adaptations.css` sont propres au web.
 - Paramètres : mêmes rubriques, mêmes noms et même ordre que l'application PC. Une entrée qui n'existe que dans l'application reste visible, grisée.
@@ -220,7 +220,8 @@ Ne pas synchroniser mots de passe, clés API de débrideurs, secrets OAuth, toke
 - Icônes : Material Symbols Rounded (Google, Apache 2.0) dans `icones.svg`. Police : JetBrains Sans (OFL).
 - Les autres réglages restent dans le navigateur (`kovelyx.web.reglages`).
 - Les vidéos vont du débrideur au navigateur, jamais par ce serveur. Seul AllDebrid est pris en charge : Real-Debrid et Torbox refusent les appels venant d'un navigateur.
-- Un son DTS n'est lisible dans aucun navigateur, et le Dolby seulement dans certains. La page le signale et propose VLC.
+- Langue du son : `pistes.js` lit le fichier chez l'hébergeur (MKV, MP4), liste ses pistes dans le menu « Audio » et change de piste pendant la lecture, avec Media Source. La langue préférée est choisie dès l'ouverture. Mediabunny 1.66.8 (`vendor/mediabunny`, MPL 2.0) fait la lecture du fichier. Il décode aussi le Dolby Digital et le DTS, réécrits en stéréo. Le TrueHD n'est pas décodé.
+- Condition : l'hébergeur doit accepter les pages web (CORS). Sinon la vidéo se lit comme avant avec sa piste par défaut, et le menu « Audio » dit pourquoi il n'y a pas de choix. Un son Dolby ou DTS peut alors rester muet : la page propose VLC.
 - Elle est mise en ligne avec le Worker, par le déploiement manuel habituel. Une fusion seule ne la publie pas. Le serveur portable ne la sert pas encore.
 
 Tests : `npm test` pour les règles, puis `node tests/web-e2e.mjs` dans un vrai Chromium (demande Playwright et ffmpeg).

@@ -423,14 +423,17 @@ const element = () => document.createElement("video");
 export function compatibility(name, can = type => element().canPlayType(type) !== "") {
   const text = (name || "").replace(/[._]/g, " ");
   const reasons = [];
-  if (/\b(dts|dts-?hd|truehd)\b/i.test(text)) reasons.push("son DTS ou TrueHD");
-  else if (/\b(ddp?a?|dd\+|e-?ac-?3|ac-?3|atmos)(\s?[257]\s?[01])?(?![a-z])/i.test(text) && !can('audio/mp4; codecs="ec-3"')) reasons.push("son Dolby");
+  let sound = ""; // Dolby et DTS : lisibles si l'hébergeur laisse la page décoder le fichier (pistes.js)
+  if (/\btruehd\b/i.test(text)) reasons.push("son TrueHD");
+  else if (/\bdts(-?hd)?\b/i.test(text)) sound = "DTS";
+  else if (/\b(ddp?a?|dd\+|e-?ac-?3|ac-?3|atmos)(\s?[257]\s?[01])?(?![a-z])/i.test(text) && !can('audio/mp4; codecs="ec-3"')) sound = "Dolby";
   if (/\b(hevc|[hx]\s?265)\b/i.test(text) && !can('video/mp4; codecs="hvc1.1.6.L120.B0"')) reasons.push("vidéo HEVC");
   if (/\bav1\b/i.test(text) && !can('video/mp4; codecs="av01.0.08M.08"')) reasons.push("vidéo AV1");
   const file = (name || "").trim();
   if (/\.(avi|wmv|flv|ts|m2ts|mpe?g)\b/i.test(file)) reasons.push("format de fichier ancien");
   else if (/\.mkv\b/i.test(file) && !can('video/x-matroska; codecs="avc1.640028"') && !can("video/x-matroska")) reasons.push("fichier MKV");
   if (reasons.length) return { level: 2, label: `Illisible ici : ${reasons.join(", ")}` };
+  if (sound) return { level: 1.5, label: `À essayer : son ${sound}` };
   return /\.(mp4|m4v|webm)\b/i.test(file) || /\b(aac|opus)\b/i.test(text)
     ? { level: 0, label: "Devrait marcher" } : { level: 1, label: "À essayer" };
 }

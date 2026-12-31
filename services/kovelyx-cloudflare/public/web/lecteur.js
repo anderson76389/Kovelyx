@@ -2,7 +2,8 @@
 import { allEpisodes } from "./core.js";
 import { StreamSearch, sizeLabel } from "./liens.js";
 import { subtitleMenu } from "./menu-soustitres.js";
-import { ENGINES, embeddedTracks, externalLink, start } from "./player.js";
+import { REASONS, openFile, playFile, trackLabel } from "./pistes.js";
+import { ENGINES, adaptive, embeddedTracks, externalLink, firstTrack, start } from "./player.js";
 import { FITS, SPEEDS, palette, prefs, setPref } from "./prefs.js";
 import { findProgress, follow, isDone, isWatched } from "./progress.js";
 import { languageName, rank, wanted } from "./subtitles.js";
@@ -40,7 +41,7 @@ const firstLine = text => String(text || "").split("\n")[0];
 /** Liste des sources telle que la page du lecteur l'attend. */
 export function sourceItems(search, playing) {
   return search.visible.map(entry => ({ index: entry.index, filterId: entry.addonId || entry.addon, label: entry.stream.name || entry.addon,
-    subtitle: [entry.fit.level === 2 && entry.fit.label, entry.stream.title || entry.stream.description].filter(Boolean).join("\n"), addonName: entry.addon, addonLogo: entry.logo || "", showAddonLogo: prefs.addonLogos,
+    subtitle: [entry.fit.level > 1 && entry.fit.label, entry.stream.title || entry.stream.description].filter(Boolean).join("\n"), addonName: entry.addon, addonLogo: entry.logo || "", showAddonLogo: prefs.addonLogos,
     isCurrent: entry.stream === playing, isEnabled: true, badges: [], formattedSize: prefs.sizeBadges ? sizeLabel(entry.stream) : "", badgePlacement: "BOTTOM" }));
 }
 const filters = search => search.groups.length > 1 ? [{ id: "", label: "Tous" }, ...search.groups] : [];
@@ -57,6 +58,7 @@ export function openPlayer(host, first, { h, session, account, prepare, leave, l
   const stage = h("section", { class: "scene", "aria-label": "Lecteur" }, video, layer, frame, notice);
 
   let media = null, search = null, unwatch = null, file = null, title = "", used = "navigateur";
+  let own = null, opened = null; // own : lecture par pistes.js ; opened : fichier dont la page connaît les pistes
   let engine = null, stopEngine = null, stopFollow = null, attempt = 0, closed = false, started = false;
   let list = [], next = null, nextBusy = false, nextShown = false, chosen = null; // chosen : épisode ouvert dans le panneau des flux
   let ready = false, queued = false, once = {};
@@ -74,7 +76,29 @@ export function openPlayer(host, first, { h, session, account, prepare, leave, l
   const toast = text => push({ notificationMessage: text, notificationToken: state.notificationToken + 1 });
   const button = (label, onclick) => h("button", { class: "bouton doux", type: "button", onclick }, label);
   const warn = (text, vlc = false) => { notice.classList.remove("sous-erreur"); notice.replaceChildren(h("p", {}, text), h("div", { class: "actions" }, vlc && file && button("Ouvrir dans VLC", openVlc), button("Masquer", () => notice.replaceChildren()))); };
-  const audioTracks = () => embeddedTracks(video, engine).audio;
+  /** Safari et Shaka montrent parfois les pistes. Sinon, ce sont celles lues dans le fichier par la page. */
+  function audioTracks() {
+    const shown = own ? [] : embeddedTracks(video, engine).audio;
+    if (shown.length > 1 || !opened) return shown;
+    return opened.tracks.map((track, index) => ({ label: trackLabel(track, languageName), language: "", active: index === (own ? own.index : opened.natural), select: () => selectOwn(index) }));
+  }
+  async function selectOwn(index) {
+    if (index === (own ? own.index : opened.natural)) return;
+    if (!own) { void play({ media, file, search, at: video.currentTime, track: index, paused: video.paused }); return; }
+    const mine = attempt;
+    try { await own.select(index); } catch { if (mine === attempt) toast("Ce navigateur ne sait pas lire cette piste"); }
+    if (mine === attempt) tick(true);
+  }
+  function forget() { opened?.close(); opened = null; }
+  /** Lit les pistes du fichier, sans jamais retarder la vidéo de plus de quelques secondes. */
+  async function readTracks(target, alive) {
+    if (opened?.of === file) return;
+    forget(); push({ noAudioTracksLabel: "Lecture des pistes audio du fichier…" });
+    const of = file, explain = text => { if (alive()) push({ noAudioTracksLabel: text }); };
+    if (adaptive(of.url)) { explain(LABELS.noAudioTracksLabel); return; }
+    const work = openFile(of.url).then(result => { if (!alive() || file !== of) { result.close(); return; } opened = Object.assign(result, { of }); tick(true); }, error => explain(REASONS[error.reason] || REASONS.format));
+    if (!target.engine) await Promise.race([work, new Promise(resolve => setTimeout(resolve, 4000))]);
+  }
   function tick(tracks = false) {
     if (!ready || closed) return;
     frame.contentWindow.playerUpdate({ duration: Number.isFinite(video.duration) ? video.duration : 0, position: video.currentTime, paused: video.paused, volumeLevel: video.muted ? 0 : video.volume,
@@ -96,9 +120,10 @@ export function openPlayer(host, first, { h, session, account, prepare, leave, l
   async function play(target) {
     const mine = ++attempt, alive = () => mine === attempt && !closed;
     stopFollow?.(); stopFollow = null;
-    const old = stopEngine; stopEngine = null; engine = null; started = false; nextBusy = false; nextShown = false;
+    const old = stopEngine; stopEngine = null; engine = null; own = null; started = false; nextBusy = false; nextShown = false;
     subtitles.close(); notice.replaceChildren(); video.pause();
     ({ media = null, file = null } = target); if (target.title) title = target.title;
+    if (opened && opened.of !== file) forget();
     if (target.search) bind(target.search);
     describe();
     push({ playbackErrorMessage: "", showOpeningOverlay: prefs.loadingOverlay, openingMessage: "Préparation du flux…", nextEpisodeVisible: false, nextEpisodeStatus: "", playbackSpeedLabel: `${Number(prefs.speed)}x`,
@@ -111,23 +136,46 @@ export function openPlayer(host, first, { h, session, account, prepare, leave, l
     describe(); push({ openingMessage: "Mise en mémoire tampon…" });
     if (!file.url.startsWith("https://")) { fail("Ce lien n'est pas sécurisé (http) : le navigateur le bloque. Ouvrez-le dans VLC."); offerVlc(); return; }
 
+    await readTracks(target, alive);
+    if (!alive()) return;
     const saved = media && findProgress(session.state.rows, media.item, media.episode);
     const resume = target.at ?? (saved && !isDone(saved) && saved.lastPositionMs >= 10000 ? saved.lastPositionMs / 1000 : 0);
     if (media) stopFollow = follow(video, account, session, media.item, media.episode);
     video.addEventListener("loadedmetadata", () => {
       if (!alive()) return;
       video.defaultPlaybackRate = video.playbackRate = Number(prefs.speed);
+      if (target.paused) video.pause();
       if (resume && resume < video.duration - 5) { video.currentTime = resume; if (target.at === undefined) toast(`Reprise à ${clock(resume)}`); }
       // Safari montre les pistes audio des fichiers : la langue préférée est choisie d'emblée.
-      const languages = wanted(prefs.audio1, prefs.audio2), best = !engine && audioTracks().map(track => ({ track, at: rank(track.language, languages) })).sort((a, b) => a.at - b.at)[0];
+      const languages = wanted(prefs.audio1, prefs.audio2), best = !engine && !own && embeddedTracks(video).audio.map(track => ({ track, at: rank(track.language, languages) })).sort((a, b) => a.at - b.at)[0];
       if (best && best.at < languages.length && !best.track.active) best.track.select();
       subtitles.choose(); tick(true);
     }, { once: true });
     subtitles.open(media);
-    const result = await start(video, file.url, target.engine || prefs.engine, wanted(prefs.audio1, prefs.audio2), () => { if (alive()) { fail("Ce navigateur ne peut pas lire ce fichier. Essayez un autre lien, ou ouvrez-le dans VLC."); offerVlc(); } });
+    const languages = wanted(prefs.audio1, prefs.audio2);
+    // Safari change de piste lui-même. Un moteur choisi à la main est respecté.
+    const track = target.track ?? (opened && !target.engine && !("audioTracks" in video) ? firstTrack(opened, language => rank(language, languages), languages.length) : -1);
+    if (track >= 0 && opened) {
+      const again = (error, retry) => { if (alive()) void play({ media, file, search, at: video.currentTime || resume, ...(retry ? { track: own?.index ?? track } : { engine: "navigateur", lost: true }) }); };
+      try {
+        const playing = await playFile(video, opened, track, resume, again);
+        if (!alive()) { playing.stop(); return; }
+        own = playing; stopEngine = async () => playing.stop(); used = stage.dataset.moteur = "pistes";
+        subtitles.refresh(); subtitles.choose(); tick(true);
+      } catch (error) { again(error); }
+      return;
+    }
+    const result = await start(video, file.url, target.engine || prefs.engine, languages, () => {
+      if (!alive()) return;
+      // Format que ce navigateur n'ouvre pas (MKV dans Firefox ou Safari) : la page le lit elle-même.
+      const best = opened ? firstTrack(opened, language => rank(language, languages), languages.length) : -1;
+      if (opened && !target.lost) { void play({ media, file, search, at: video.currentTime || target.at, track: best >= 0 ? best : Math.max(0, opened.natural) }); return; }
+      fail("Ce navigateur ne peut pas lire ce fichier. Essayez un autre lien, ou ouvrez-le dans VLC."); offerVlc();
+    });
     if (!alive()) { void result.stop(); return; }
     stopEngine = result.stop; engine = result.player || null; used = result.engine; stage.dataset.moteur = used;
     subtitles.refresh(); subtitles.choose(); tick(true);
+    if (target.lost) toast("Le changement de langue n’a pas marché avec ce fichier");
     if (result.fallback) warn("Shaka Player n'a pas pu ouvrir ce fichier. Le lecteur du navigateur a pris le relais.");
   }
   const offerVlc = () => { notice.classList.add("sous-erreur"); notice.replaceChildren(h("div", { class: "actions" }, button("Ouvrir dans VLC", openVlc))); };
@@ -276,7 +324,7 @@ export function openPlayer(host, first, { h, session, account, prepare, leave, l
 
   return function stop() {
     if (closed) return;
-    closed = true; attempt++; stopFollow?.(); void stopEngine?.(); subtitles.close(); unwatch?.(); chosen?.unwatch(); void leaveFull();
+    closed = true; attempt++; forget(); stopFollow?.(); void stopEngine?.(); subtitles.close(); unwatch?.(); chosen?.unwatch(); void leaveFull();
     video.pause(); video.removeAttribute("src"); video.load();
     document.removeEventListener("fullscreenchange", fullChanged); document.removeEventListener("webkitfullscreenchange", fullChanged);
     document.documentElement.classList.remove("en-lecture");
