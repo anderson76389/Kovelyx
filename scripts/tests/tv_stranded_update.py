@@ -19,13 +19,29 @@ def github_quota():
         return json.load(response)["resources"]["core"]["remaining"]
 
 
-def press_download(root):
-    parents = {child: node for node in root.iter() for child in node}
-    node = next(n for n in root.iter("node") if n.get("text", "").strip().casefold() in BUTTONS)
-    while node.get("clickable") != "true" and node in parents:
-        node = parents[node]
-    left, top, right, bottom = map(int, node.get("bounds").strip("[]").replace("][", ",").split(","))
-    adb("shell", "input", "tap", str((left + right) // 2), str((top + bottom) // 2))
+def focused_label(root):
+    node = next((n for n in root.iter("node") if n.get("focused") == "true"), None)
+    if node is None:
+        return ""
+    return " ".join(value for child in node.iter("node") for value in (child.get("text"), child.get("content-desc"))
+                    if value).strip().casefold()
+
+
+def press_download():
+    """Les boutons Android TV n'obéissent qu'à la télécommande, pas au toucher."""
+    banner = ("notes de version", "release notes", "fermer", "close")
+    path = []
+    for _ in range(20):
+        label = focused_label(ui_dump("bridge-focus"))
+        path.append(label)
+        if label in BUTTONS:
+            adb("shell", "input", "keyevent", "KEYCODE_DPAD_CENTER")
+            print("PASS: « Télécharger » choisi à la télécommande", flush=True)
+            return
+        key = "UP" if label not in banner else "RIGHT" if label in banner[:2] else "LEFT"
+        adb("shell", "input", "keyevent", "KEYCODE_DPAD_" + key)
+        time.sleep(0.5)
+    raise AssertionError(f"« Télécharger » inaccessible à la télécommande : {path}")
 
 
 def main():
@@ -51,11 +67,15 @@ def main():
         reason = " (quota GitHub de la machine épuisé, essai non concluant)" if quota == 0 else ""
         raise AssertionError(f"La TV {STRANDED} ne voit pas {BRIDGE}{reason}")
     print(f"PASS: la TV {STRANDED} affiche {BRIDGE}", flush=True)
-    press_download(root)
-    for _ in range(60):
+    press_download()
+    for step in range(60):
         time.sleep(5)
-        if "packageinstaller" in adb("shell", "dumpsys", "activity", "activities").split("ResumedActivity", 1)[-1][:300]:
+        resumed = [line.strip() for line in adb("shell", "dumpsys", "activity", "activities").splitlines()
+                   if "ResumedActivity" in line]
+        if any("packageinstaller" in line.casefold() for line in resumed):
             break
+        if step % 6 == 0:
+            print("Attente :", resumed[:1], texts(ui_dump("bridge-wait"))[:6], flush=True)
     else:
         capture(OUTPUT, "sans-installateur", ui_dump("bridge-fail"))
         raise AssertionError("Téléchargement ou ouverture de l'installateur Android impossible")
