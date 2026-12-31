@@ -144,7 +144,8 @@ class UpdateViewModel @Inject constructor(
                             errorMessage = null,
                             feedbackMessage = if (showNoUpdateFeedback) {
                                 if (error is NoEligibleUpdateException) {
-                                    noUpdateFeedback(channel)
+                                    // Aucune version lisible ne prouve pas que celle-ci est la dernière.
+                                    noEligibleFeedback(channel)
                                 } else {
                                     error.message ?: context.getString(R.string.update_error_check_failed)
                                 }
@@ -156,6 +157,13 @@ class UpdateViewModel @Inject constructor(
                 }
         }
     }
+
+    private fun noEligibleFeedback(channel: UpdateChannel): String =
+        if (channel == UpdateChannel.STABLE && VersionUtils.isPrerelease(BuildConfig.VERSION_NAME)) {
+            context.getString(R.string.update_waiting_for_stable)
+        } else {
+            context.getString(R.string.update_error_check_failed)
+        }
 
     private fun noUpdateFeedback(channel: UpdateChannel): String =
         if (channel == UpdateChannel.STABLE && VersionUtils.isPrerelease(BuildConfig.VERSION_NAME)) {

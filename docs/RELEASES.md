@@ -19,7 +19,7 @@ GitHub affiche aussi quatre petits fichiers `.sha256`. Les anciennes versions de
 
 ## Compatibilité et conservation
 
-La [v1.1.1167](https://github.com/anderson76389/Kovelyx/releases/tag/v1.1.1167) reste disponible pour les anciennes installations. La v1.1.1168 utilisait des archives ZIP. Depuis la v1.1.1169, les quatre installateurs sont directement téléchargeables avec leurs empreintes.
+La [v1.1.1167](https://github.com/anderson76389/Kovelyx/releases/tag/v1.1.1167) reste disponible pour les anciennes installations. La `tv-v1.1.1405` est un relais permanent pour les TV restées en 1.1.1378 ou avant : elles ne voient que les tags `tv-v…`. La v1.1.1168 utilisait des archives ZIP. Depuis la v1.1.1169, les quatre installateurs sont directement téléchargeables avec leurs empreintes.
 
 La [publication automatique](../scripts/publish-verified-preview.py) vérifie la provenance des quatre applications, les signatures Android et les empreintes des fichiers. Le [nettoyage](../scripts/prune-releases.py) conserve les quatre premières publications et les quatre plus récentes, ainsi que la version de transition et le coffre de dépendances natives. Les tags Git sont conservés.
 

@@ -56,6 +56,12 @@ class RetentionTests(unittest.TestCase):
         self.assertNotIn(1167, {r["id"] for r in removed})
         self.assertEqual({5, 6, 7, 8}, {r["id"] for r in removed})
 
+    def test_tv_bridge_is_permanent_and_does_not_consume_app_quota(self):
+        releases = self.app_releases(12) + [
+            dict(id=1405, tag_name="tv-v1.1.1405", draft=False, published_at="2026-12-31T06:00:00Z")
+        ]
+        self.assertEqual({5, 6, 7, 8}, {r["id"] for r in prune.obsolete_releases(releases)})
+
     def test_current_three_public_app_releases_and_native_vault_stay_intact(self):
         releases = [
             dict(id=438054302, tag_name="v1.1.1072", draft=False, published_at="2026-11-08T05:32:55Z"),
