@@ -22,7 +22,7 @@ export class StreamSearch {
   /** find a la même forme que streams() ; remplaçable dans les tests. */
   constructor(session, item, episode, find = streams) {
     this.found = []; this.groups = []; this.errors = []; this.loading = true; this.listeners = new Set(); this.count = 0;
-    const languages = prefs.audioFirst ? wanted(prefs.audio1, prefs.audio2) : [];
+    const languages = prefs.audioFirst ? wanted(prefs.audio1, prefs.audio2, undefined, item.language) : [];
     this.done = find(session, item.type, videoId(item, episode), result => {
       const group = this.groups.find(entry => entry.id === result.id);
       if (group) { group.isLoading = false; group.hasError = Boolean(result.error); }

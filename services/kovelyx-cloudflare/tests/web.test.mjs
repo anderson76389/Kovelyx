@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {addonUrl,arrangeCollections,compatibility,discoverQuery,flatten,normalizeLanguage,pickFile,sortItems,supportsStream} from "../public/web/core.js";
+import {traktItem,addonUrl,arrangeCollections,compatibility,discoverQuery,flatten,normalizeLanguage,pickFile,sortItems,supportsStream} from "../public/web/core.js";
 import {buildBttr,parseBttr,posterFor,posterIds,resolvePoster} from "../public/web/posters.js";
-import {continueWatching,findProgress,historyRows,isWatched} from "../public/web/progress.js";
+import {continueWatching,findProgress,historyRows,isWatched,markRows} from "../public/web/progress.js";
 import {audioRank,decode,languageCode,languageName,parseSubtitles,rank,stripSdh,styleRule,wanted} from "../public/web/subtitles.js";
 import {REASONS,trackLabel,unusualAac} from "../public/web/pistes.js";
 import {adaptive,chooseEngine,externalLink,firstTrack} from "../public/web/player.js";
 import {StreamSearch,sizeLabel} from "../public/web/liens.js";
 import {sourceItems,themeState} from "../public/web/lecteur.js";
-import {migrate} from "../public/web/prefs.js";
+import {migrate,palette} from "../public/web/prefs.js";
+import {FIELDS,readShared} from "../public/web/synchro.js";
 import {CATEGORIES,PAGES,searchSettings} from "../public/web/settings.js";
 import {outdated} from "../scripts/sync-web-player.mjs";
 
@@ -150,6 +151,27 @@ test("compte : seules les nouveautés sont demandées, et une écriture ancienne
   answers=[conflict,{syncVersion:1,items:[row(5,"c",50)],nextSince:5,partial:false}];calls.length=0;
   await account.saveHistory(session,[{category:"watch_progress",itemKey:"c",payload:{lastUpdatedEpochMs:10}}]);
   assert.equal(calls.length,2,"La position plus récente de l'autre appareil est gardée");
+});
+test("réglages partagés : valeurs des applications lues et rendues telles quelles",()=>{
+  const line=(key,payload)=>({[`profile_settings|${key}`]:{payload}});
+  const shared=readShared({...line("player_choices_v1",{preferred_audio_language:"device",subtitle_preferred_language:"none",secondary_preferred_audio_language:"pt-br",subtitle_bold:true,subtitle_strip_sdh:"oui"}),...line("visual_posters_v1",{value:'{"widthDp":104}'}),...line("visual_meta_v1",{value:"abîmé"})});
+  assert.deepEqual([shared.audio1,shared.sub1,shared.audio2,shared.subBold,shared.subSdh,shared.posterWidth,shared.blurUnwatched],["appareil","aucun","pt-br",true,false,104,false]);
+  assert.equal(FIELDS.sub1.put({},"aucun").subtitle_preferred_language,"none");assert.equal(FIELDS.audio2.put({a:1},"").secondary_preferred_audio_language,"");
+  assert.deepEqual(JSON.parse(FIELDS.posterWidth.put({value:'{"x":1}'},134).value),{x:1,widthDp:134,heightDp:201});
+  assert.deepEqual(JSON.parse(FIELDS.dismissed.put({value:'{"dismissedNextUpKeys":["a"]}'},["b"]).value).dismissedNextUpKeys,["a","b"]);
+  assert.equal(palette({name:"CUSTOM",colors:"#000000,#ffffff,#ff0000"}).onAccent,"#000000");
+});
+test("vu, non vu : mêmes lignes que l'application, reprise effacée",()=>{
+  const item={type:"series",imdbId:"tt5",tmdbId:9,name:"Série"},[half]=historyRows({},item,{season:1,number:2},1e6,2e6,false,7),rows={"watch_progress|tt5_s1e2":half};
+  const on=markRows(rows,item,[{season:1,number:2}],true,8);
+  assert.deepEqual(on.map(r=>[r.itemKey,Boolean(r.deleted)]),[["series:tt5:1:2",false],["tt5_s1e2",true]]);
+  const after={"watched_items|series:tt5:1:2":on[0],"watched_items|series:tt5:-1:-1":{category:"watched_items",payload:{}}};
+  assert.deepEqual(continueWatching(after).map(e=>[e.episodeNumber,e.next]),[[2,true]]);assert.deepEqual(continueWatching(after,["tt5|1|2"]),[]);
+  assert.deepEqual(markRows(after,item,[{season:1,number:2}],false).map(r=>r.itemKey),["series:tt5:1:2","series:tt5:-1:-1"]);
+});
+test("listes Trakt : fiche au format de la page",()=>{
+  const got=traktItem({title:"F",year:2020,ids:{tmdb:3},images:{poster:["media.trakt.tv/a.webp"]}},false);
+  assert.deepEqual([got.tmdbId,got.type,got.poster],[3,"movie","https://media.trakt.tv/a.webp"]);assert.equal(traktItem({title:"F",ids:{}},false),null);
 });
 test("lecteur : la page copiée est celle de l'application PC",()=>{
   assert.deepEqual(outdated(),[],"Lancez npm run lecteur");

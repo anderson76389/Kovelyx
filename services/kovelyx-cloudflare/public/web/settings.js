@@ -2,10 +2,11 @@
 import { AllDebrid, ApiError, browserSupport, manifests, normalizeLanguage } from "./core.js";
 import { ENGINES } from "./player.js";
 import { POSTER_SCREENS, buildBttr, parseBttr, resolvePoster } from "./posters.js";
-import { BACKGROUNDS, FITS, OUTLINE_COLORS, SPEEDS, TEXT_COLORS, THEMES, applyAppearance, palette, prefs, resetPrefs, setPref, subtitleStyle } from "./prefs.js";
+import { BACKGROUNDS, FITS, OUTLINE_COLORS, SPEEDS, TEXT_COLORS, THEMES, SHARED, applyAppearance, palette, prefs, resetPrefs, setPref, subtitleStyle } from "./prefs.js";
 import { LANGUAGE_CODES, applySubtitleStyle, argb, languageName } from "./subtitles.js";
 
 const LANGUAGES = { "fr-FR": "Français", "en-US": "Anglais", "es-ES": "Espagnol", "de-DE": "Allemand", "it-IT": "Italien", "pt-PT": "Portugais" };
+const WIDTHS = { 104: "Compact", 112: "Dense", 120: "Standard", 126: "Équilibré", 134: "Confortable", 140: "Grand" };
 const RPDB = "https://api.ratingposterdb.com/t0-free-rpdb/imdb/poster-default/{imdb_id}.jpg";
 const IN_APP = "Dans l’application", NOT_HERE = "Impossible dans un navigateur";
 const SVG = "http://www.w3.org/2000/svg";
@@ -73,7 +74,8 @@ export async function settingsPage(asked, ctx) {
     svg.setAttribute("aria-hidden", "true"); use.setAttribute("href", `./icones.svg#${name}`); svg.append(use); return svg;
   };
   let count = 0;
-  const texts = (title, help) => [h("span", { class: "r-titre" }, title), help && h("span", { class: "r-aide" }, help)];
+  // Petite marque des réglages qui suivent le profil sur tous les appareils.
+  const texts = (title, help, change) => [h("span", { class: "r-titre" }, title, SHARED.has(change?.pref) && h("span", { class: "r-profil", "aria-hidden": "true" }, "Profil")), help && h("span", { class: "r-aide" }, help)];
   const link = id => {
     const page = PAGES[id], inside = [h("span", { class: "r-puce" }, icon(page.icon)), h("span", { class: "r-texte" }, texts(page.title, page.help))];
     return page.blocked ? h("div", { class: "r-ligne r-bloque", "aria-disabled": "true" }, inside, h("span", { class: "r-valeur" }, page.blocked))
@@ -82,16 +84,17 @@ export async function settingsPage(asked, ctx) {
   const blocked = (title, help, value = IN_APP) => h("div", { class: "r-ligne r-bloque", "aria-disabled": "true" }, h("span", { class: "r-texte" }, texts(title, help)), h("span", { class: "r-valeur" }, value));
   const info = (title, value, help, good) => h("div", { class: "r-ligne" }, h("span", { class: "r-texte" }, texts(title, help)), h("span", { class: `r-valeur${good === undefined ? "" : good ? " n0" : " n2"}` }, value));
   const action = (title, help, run, danger) => h("button", { class: `r-ligne${danger ? " r-danger" : ""}`, type: "button", onclick: run }, h("span", { class: "r-texte" }, texts(title, help)));
-  const labelled = (title, help, control) => {
+  const labelled = (title, help, control, change) => {
     const id = `reglage-${++count}`; control.setAttribute("id", id);
-    return h("label", { class: "r-ligne", for: id }, h("span", { class: "r-texte" }, texts(title, help)), control);
+    return h("label", { class: "r-ligne", for: id }, h("span", { class: "r-texte" }, texts(title, help, change)), control);
   };
   const toggle = (title, help, value, change) => {
     const input = h("input", { type: "checkbox", role: "switch", class: "inter", "aria-label": title, onchange: () => change(input.checked) });
-    input.checked = value; return labelled(title, help, input);
+    input.checked = value; return labelled(title, help, input, change);
   };
   /** Ligne qui montre la valeur choisie et ouvre une fenêtre de choix, comme dans l'application. */
   const choice = (title, help, options, value, change) => {
+    if (!(value in options)) options = { ...options, [value]: languageName(value) };
     const text = id => Array.isArray(options[id]) ? options[id][0] : options[id];
     const shown = h("span", { class: "r-choisi" }, text(value) ?? value);
     const row = h("button", { class: "r-ligne r-choix", type: "button", "aria-haspopup": "dialog", onclick: () => {
@@ -100,7 +103,7 @@ export async function settingsPage(asked, ctx) {
           h("span", {}, text(id), Array.isArray(options[id]) && h("small", {}, options[id][1])), id === String(value) && h("span", { class: "coche", "aria-hidden": "true" }))),
         h("div", { class: "actions" }, h("button", { class: "bouton doux", type: "button", onclick: () => dialog.close() }, "Fermer")));
       document.body.append(dialog); dialog.showModal(); dialog.querySelector("[aria-pressed=true]")?.focus();
-    } }, h("span", { class: "r-texte" }, texts(title, help), shown));
+    } }, h("span", { class: "r-texte" }, texts(title, help, change), shown));
     return row;
   };
   const slider = (title, help, { min, max, step, value, unit }, change) => {
@@ -122,8 +125,11 @@ export async function settingsPage(asked, ctx) {
   const button = (label, onclick, soft = true) => h("button", { class: `bouton${soft ? " doux" : ""}`, type: "button", onclick }, label);
   const small = text => h("p", { class: "r-note" }, text);
   const here = () => small("Ces réglages concernent seulement ce navigateur.");
-  const shared = () => small("Ces réglages sont ceux du profil : les changer ici les change aussi sur vos autres appareils.");
-  const set = name => value => setPref(name, value);
+  const mixed = () => small("Les réglages marqués « Profil » changent aussi dans l’application Kovelyx. Les autres restent sur cet appareil, comme dans l’application.");
+  const shared = () => small("Ces réglages sont ceux du profil : les changer ici les change aussi dans l’application Kovelyx, et inversement.");
+  const tag = (name, change) => Object.assign(change, { pref: name });
+  const set = name => tag(name, value => setPref(name, value));
+  ctx.onSync(error => { if (alive()) { if (error) message.replaceChildren(h("p", { class: "erreur", role: "alert" }, "Réglage gardé ici. Il sera envoyé à votre profil dès que le serveur répondra.")); else say("Réglage enregistré sur le profil."); } });
   const pref = (name, title, help) => toggle(title, help, prefs[name], set(name));
 
   /* ---------- Contenu des pages ---------- */
@@ -137,23 +143,22 @@ export async function settingsPage(asked, ctx) {
         group("Session", action("Se déconnecter", "Vous serez redirigé vers l’écran de connexion.", ctx.signOut, true), blocked("Supprimer le compte", "Supprime définitivement votre compte et toutes les données associées."))];
     },
     apparence() {
-      const profileName = THEMES[session.theme?.name]?.[0] || "Blanc";
-      const draw = () => { applyAppearance(session.theme); void settingsPage("apparence", ctx); };
-      const current = prefs.theme === "profil" ? (THEMES[session.theme?.name] ? session.theme.name : "WHITE") : prefs.theme;
-      const circles = h("div", { class: "r-themes", role: "group", "aria-label": "Thème" }, Object.entries(THEMES).map(([id, theme]) => {
-        const dot = h("span", { class: "r-rond" }), [first, ...rest] = theme[8] || [theme[1]];
-        dot.style.background = rest.length ? `linear-gradient(135deg,${[first, ...rest].join(",")})` : first; dot.style.color = theme[3];
-        if (id === current) dot.append(icon("check"));
-        return h("button", { type: "button", class: "r-theme", "aria-pressed": String(id === current), onclick: () => { setPref("theme", id); draw(); } }, dot, theme[0]);
+      const custom = prefs.theme === "CUSTOM" || prefs.themeColors, themes = { ...THEMES, ...(custom && { CUSTOM: ["Personnalisé"] }) };
+      const circles = h("div", { class: "r-themes", role: "group", "aria-label": "Thème" }, Object.entries(themes).map(([id, [title]]) => {
+        const dot = h("span", { class: "r-rond" }), { accent, onAccent, gradient } = palette({ name: id, colors: prefs.themeColors });
+        dot.style.background = new Set(gradient).size > 1 ? `linear-gradient(135deg,${gradient.join(",")})` : accent; dot.style.color = onAccent;
+        if (id === prefs.theme) dot.append(icon("check"));
+        return h("button", { type: "button", class: "r-theme", "aria-pressed": String(id === prefs.theme), onclick: () => { setPref("theme", id); applyAppearance(); void settingsPage("apparence", ctx); } }, dot, title);
       }));
-      return [here(), group("Thème", circles, toggle("Suivre le thème du profil", `Dans l’application, ce profil utilise ${profileName}.`, prefs.theme === "profil", on => { setPref("theme", on ? "profil" : current); draw(); })),
-        group("Affichage", toggle("Noir AMOLED", "Utilise des fonds noirs purs pour les écrans OLED.", palette(session.theme).amoled, on => { setPref("amoled", on ? "oui" : "non"); applyAppearance(session.theme); }))];
+      return [shared(), group("Thème", circles),
+        group("Affichage", toggle("Noir AMOLED", "Utilise des fonds noirs purs pour les écrans OLED.", prefs.amoled, tag("amoled", on => { setPref("amoled", on); applyAppearance(); })))];
     },
     disposition: () => [group("Accueil", ["accueil", "collections", "continuer", "affiches", "survol"].map(link)), group("Flux", link("flux")), group("Fiches", link("fiches"))],
-    continuer: () => [here(), group("Visibilité", pref("continueWatching", "Afficher Continuer à regarder", "Afficher le bandeau Continuer à regarder sur l’écran d’accueil."))],
-    flux: () => [here(), group("Style Fusion", pref("sizeBadges", "Badges de taille", "Affiche les badges de taille de fichier dans les résultats de flux et les panneaux de source du lecteur."),
+    continuer: () => [mixed(), group("Visibilité", pref("continueWatching", "Afficher Continuer à regarder", "Afficher le bandeau Continuer à regarder sur l’écran d’accueil.")),
+      group("À suivre", pref("blurNext", "Flouter le contenu non vu dans Continuer à regarder", "Floute les vignettes du prochain épisode dans Continuer à regarder pour éviter les spoilers."))],
+    flux: () => [mixed(), group("Style Fusion", pref("sizeBadges", "Badges de taille", "Affiche les badges de taille de fichier dans les résultats de flux et les panneaux de source du lecteur."),
       blocked("URL de badges Fusion")), group("Affichage", pref("addonLogos", "Logo de l’addon", "Affiche le logo et le nom de l’addon à côté des sources de flux."))],
-    fiches: () => [here(), group("Épisodes", pref("blurUnwatched", "Flouter les épisodes non vus", "Floute les vignettes d’épisodes jusqu’à leur visionnage pour éviter les spoilers."))],
+    fiches: () => [mixed(), group("Épisodes", pref("blurUnwatched", "Flouter les épisodes non vus", "Floute les vignettes d’épisodes jusqu’à leur visionnage pour éviter les spoilers."))],
     affiches: () => posterPage(),
     contenu: () => [group("Sources", ["addons", "plugins"].map(link)), group("Serveurs multimédias", link("serveurs"))],
     addons() {
@@ -180,22 +185,22 @@ export async function settingsPage(asked, ctx) {
     group("Sélection du flux", pref("hideUnreadable", "Masquer les liens illisibles", "Cache les flux que ce navigateur ne sait pas lire. Sans effet avec le lecteur externe."),
       pref("audioFirst", "Flux dans ma langue d’abord", "Trie les flux d’après leur nom : VF, MULTI, VOSTFR.")),
     group("Streaming P2P", blocked("Activer le P2P", "Torrent, profil et cache.", NOT_HERE))],
-    episodes: () => [here(), group("Épisode suivant",
+    episodes: () => [mixed(), group("Épisode suivant",
       pref("nextEpisode", "Lecture automatique de l’épisode suivant", "Rechercher et lire automatiquement l’épisode suivant lorsque le seuil est atteint."),
       pref("bingeGroup", "Préférer le groupe binge", "Lors de la lecture automatique, préférer un flux du même groupe binge que le flux actuel."),
       slider("Pourcentage de seuil", "Afficher la carte de l’épisode suivant lorsque la lecture atteint ce pourcentage.", { min: 90, max: 100, step: 0.5, value: prefs.nextThreshold, unit: " %" }, set("nextThreshold"))),
     group("Passer les segments", blocked("Passage automatique", "Intros, résumés et génériques."))],
-    audio: () => [here(), group("Audio",
-      choice("Langue audio préférée", null, { appareil: "Langue de l’appareil", ...languages }, prefs.audio1, set("audio1")),
+    audio: () => [mixed(), group("Audio",
+      choice("Langue audio préférée", null, { appareil: "Langue de l’appareil", default: "Par défaut", original: "Langue originale", ...languages }, prefs.audio1, set("audio1")),
       choice("Langue audio secondaire", null, { "": "Aucune", ...languages }, prefs.audio2, set("audio2"))),
     group("Décodeurs de ce navigateur", Object.entries(browserSupport()).map(([name, ok]) => info(name, ok ? "Oui" : "Non", null, ok))),
     small("Un « non » pour le son explique une vidéo muette. Choisissez alors un autre flux, ou le lecteur externe.")],
     soustitres() {
       const sample = h("p", { class: "soustitres" }, h("span", {}, "Un exemple de sous-titre")), preview = h("div", { class: "r-apercu" }, sample);
-      const style = name => value => { setPref(name, value); applySubtitleStyle(subtitleStyle()); };
+      const style = name => tag(name, value => { setPref(name, value); applySubtitleStyle(subtitleStyle()); });
       const opacity = Math.round(parseInt(prefs.subText.slice(1, 3), 16) / 2.55);
-      return [here(), group("Sous-titres",
-        choice("Langue des sous-titres préférée", null, { aucun: "Aucun", appareil: "Langue de l’appareil", ...languages }, prefs.sub1, set("sub1")),
+      return [mixed(), group("Sous-titres",
+        choice("Langue des sous-titres préférée", null, { aucun: "Aucun", appareil: "Langue de l’appareil", forced: "Forcé", ...languages }, prefs.sub1, set("sub1")),
         choice("Langue des sous-titres secondaire", null, { "": "Aucune", ...languages }, prefs.sub2, set("sub2")),
         toggle("Nettoyer les sous-titres pour malentendants", "Masquer les descriptions sonores et les noms des intervenants dans les sous-titres textuels.", prefs.subSdh, style("subSdh")),
         pref("subForced", "Utiliser les sous-titres forcés", "Privilégie les sous-titres forcés selon vos préférences de langue de sous-titres."),
@@ -227,7 +232,7 @@ export async function settingsPage(asked, ctx) {
       !session.tmdbKey && small("Pour partager la clé : sur PC, Paramètres, TMDB, « Partager mes accès catalogues ».")];
     },
     avance: () => [group("Démarrage", blocked("Mémoriser le dernier profil", "Ouvrir le dernier profil utilisé sur cet appareil.", "Toujours actif")),
-      group("Ce navigateur", action("Réinitialiser les réglages de ce navigateur", "Remet le lecteur, les sous-titres et l’apparence à leurs valeurs de départ.", () => { resetPrefs(); applyAppearance(session.theme); say("Réglages de ce navigateur remis à zéro."); }))],
+      group("Ce navigateur", action("Réinitialiser les réglages de ce navigateur", "Remet à zéro ce qui n’est pas marqué « Profil » : vitesse, format d’image, couleurs des sous-titres.", () => { resetPrefs(); applyAppearance(); say("Réglages de ce navigateur remis à zéro."); }))],
     licences() {
       const out = (href, label) => h("a", { href, target: "_blank", rel: "noopener noreferrer", class: "souligne" }, label);
       const text = (title, ...rest) => h("div", { class: "r-ligne" }, h("span", { class: "r-texte" }, h("span", { class: "r-titre" }, title), h("span", { class: "r-aide" }, rest)));
@@ -281,7 +286,7 @@ export async function settingsPage(asked, ctx) {
         const everywhere = screens.size === 6, payload = { pattern: value, screens: everywhere ? [] : [...screens].sort(), allScreens: everywhere };
         void save("visual_custom_poster_v1", payload, () => { session.posters = payload; });
       }, false)), shared(),
-      group("Style de carte d’affiche", choice("Largeur de carte", "Concerne seulement ce navigateur.", { petite: "Compact", normale: "Standard", grande: "Grand" }, prefs.posterSize, value => { setPref("posterSize", value); applyAppearance(session.theme); }))];
+      group("Style de carte d’affiche", choice("Largeur de carte", null, WIDTHS[prefs.posterWidth] ? WIDTHS : { ...WIDTHS, [prefs.posterWidth]: `${prefs.posterWidth}` }, prefs.posterWidth, tag("posterWidth", value => { setPref("posterWidth", Number(value)); applyAppearance(); })))];
   }
 
   /* ---------- Mise en page ---------- */

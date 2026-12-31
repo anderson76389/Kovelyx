@@ -59,11 +59,12 @@ export function subtitleMenu({ video, layer, session, push, warn, engine }) {
   }
   /** Choix automatique : sous-titres forcés ou de la langue voulue, tant que la personne n'a rien choisi. */
   function choose() {
-    if (touched || current || !languages.length) return;
-    const best = rows => rows.filter(row => row.at < languages.length).sort((a, b) => a.at - b.at)[0];
-    const inside = embedded().map(track => ({ track, at: rank(track.language, languages) }));
-    const track = (prefs.subForced && best(inside.filter(row => row.track.forced))) || best(inside.filter(row => !row.track.forced));
-    const offer = best(offers.map(entry => ({ entry, at: rank(languageOf(entry.entry), languages) })));
+    const forced = prefs.sub1 === "forced", asked = forced ? wanted(prefs.audio1, prefs.audio2, undefined, media?.item.language) : languages;
+    if (touched || current || !asked.length) return;
+    const best = rows => rows.filter(row => row.at < asked.length).sort((a, b) => a.at - b.at)[0];
+    const inside = embedded().map(track => ({ track, at: rank(track.language, asked) }));
+    const track = ((forced || prefs.subForced) && best(inside.filter(row => row.track.forced))) || (!forced && best(inside.filter(row => !row.track.forced)));
+    const offer = !forced && best(offers.map(entry => ({ entry, at: rank(languageOf(entry.entry), asked) })));
     if (track && (!offer || track.at <= offer.at)) pickEmbedded(track.track);
     else if (offer && !loading) void pickOffer(offer.entry);
   }
