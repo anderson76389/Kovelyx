@@ -68,7 +68,7 @@ try {
   assert.equal(spawnSync("ffmpeg",["-loglevel","error","-i",video,"-c:v","libvpx-vp9","-b:v","400k","-deadline","realtime","-cpu-used","8","-c:a","copy","-strict","-2","-f","dash","-seg_duration","2","-use_template","1","-dash_segment_type","mp4",dash]).status,0);
 
   browser=await chromium.launch();
-  const context=await browser.newContext({viewport:{width:1280,height:800},locale:"fr-FR"});
+  const context=await browser.newContext({viewport:{width:1280,height:800},locale:"fr-FR",deviceScaleFactor:shots?2:1});
   context.setDefaultTimeout(12000);
   const page=await context.newPage(),problems=[],outside=[],posters=[],calls=[];
   page.on("request",q=>{const url=new URL(q.url());if(url.origin===base&&!url.pathname.startsWith("/web/"))calls.push(url.pathname+url.search);});
@@ -77,6 +77,7 @@ try {
   page.on("dialog",d=>{problems.push("alerte ouverte");void d.dismiss()});
   const json=(route,body)=>route.fulfill({json:body,headers:{"access-control-allow-origin":"*","access-control-allow-headers":"*"}});
   let language="fr-FR";
+  const episodeRows=[1,2,3].map(n=>({episode_number:n,name:"Épisode "+n,air_date:"2020-01-0"+n,still_path:"/e.jpg",overview:"Résumé "+n}));
   const film={id:11,title:"Film Démo",release_date:"2024-05-01",poster_path:"/p.jpg",vote_average:7.5};
   await context.route(url=>url.protocol==="https:",async route=>{
     const url=new URL(route.request().url()),at=url.pathname;outside.push(url.host);
@@ -93,13 +94,14 @@ try {
     if(url.host==="api.themoviedb.org") {
       assert.equal(url.searchParams.get("language"),language);
       if(at==="/3/discover/movie")return json(route,{total_pages:2,results:[{...film,id:url.searchParams.get("page")==="1"?11:12}]});
-      if(at==="/3/movie/11")return json(route,{...film,overview:"Un résumé.",poster_path:"/p.jpg",runtime:90,genres:[{name:"Animation"}],external_ids:{imdb_id:"tt0000011"}});
+      if(at==="/3/movie/11")return json(route,{...film,overview:"Un résumé.",backdrop_path:"/fond.jpg",poster_path:"/p.jpg",runtime:90,genres:[{name:"Animation"}],external_ids:{imdb_id:"tt0000011"}});
       if(at==="/3/search/multi")return json(route,{results:[{...film,media_type:"movie"},{id:5,name:"Quelqu'un",media_type:"person"}]});
     }
     if(url.host==="api.themoviedb.org"&&at==="/3/find/tt0000020")return json(route,{tv_results:[{id:20}]});
     if(url.host==="api.themoviedb.org"&&at==="/3/find/tt0000011")return json(route,{movie_results:[{id:11}]});
-    if(url.host==="api.themoviedb.org"&&at==="/3/tv/20")return json(route,{id:20,name:"Série Démo",first_air_date:"2020-01-01",poster_path:"/s.jpg",seasons:[{season_number:1,name:"Saison 1",episode_count:3}],external_ids:{imdb_id:"tt0000020"}});
-    if(url.host==="api.themoviedb.org"&&at==="/3/tv/20/season/1")return json(route,{episodes:[1,2,3].map(n=>({episode_number:n,name:"Épisode "+n,air_date:"2020-01-0"+n}))});
+    if(url.host==="api.themoviedb.org"&&at==="/3/tv/20")return json(route,{id:20,name:"Série Démo",first_air_date:"2020-01-01",poster_path:"/s.jpg",backdrop_path:"/fond.jpg",seasons:[{season_number:1,name:"Saison 1",episode_count:3}],external_ids:{imdb_id:"tt0000020"},
+      ...(url.searchParams.get("append_to_response")==="season/1"&&{"season/1":{episodes:episodeRows}})});
+    if(url.host==="api.themoviedb.org"&&at==="/3/tv/20/season/1")return json(route,{episodes:episodeRows});
     if(url.host==="sous-titres.example")return route.fulfill({headers:{"access-control-allow-origin":"*"},contentType:"text/plain",
       body:Buffer.from(at==="/fr.srt"?"1\r\n00:00:00,500 --> 00:02:00,000\r\n<i>Déjà</i> [bruit] vu\r\n":"1\n00:00:00,500 --> 00:02:00,000\nHello\n","latin1")});
     if(url.host==="addon.example") {
@@ -175,19 +177,33 @@ try {
   assert.equal(await links.count(),4);
   assert.match(await links.last().innerText(),/Illisible ici : son DTS/);
   await shot("4-liens");
-  await page.getByRole("button",{name:/Direct/}).click();await playing();await shot("5-lecture");
-  await page.getByText("Moteur : navigateur").waitFor();
-  await page.getByRole("button",{name:"Changer de moteur"}).click();
-  await page.getByText("Moteur : Shaka Player").waitFor();await playing();await shot("5b-shaka");
-  await page.getByRole("button",{name:"Retour"}).click();
-  await page.getByRole("button",{name:/Adaptatif/}).click();
-  await page.getByText("Moteur : Shaka Player").waitFor();await playing();
-  await page.getByRole("button",{name:"Retour"}).click();
+  // Lecteur : la page de l'application PC, posée sur la vidéo.
+  const player=page.frameLocator("iframe.commandes"),control=name=>player.getByRole("button",{name,exact:true}),engine=name=>page.locator(`.scene[data-moteur=${name}]`).waitFor();
+  const reveal=async()=>{await page.mouse.move(400,300);await page.mouse.move(420,310);await player.locator("#playerRoot:not(.chrome-hidden)").waitFor();};
+  const quit=async()=>{await reveal();await control("Fermer le lecteur").click();await page.locator(".scene").waitFor({state:"detached"});};
+  await page.getByRole("button",{name:/Direct/}).click();await playing();await engine("navigateur");
+  await reveal();assert.equal(await player.locator("#title").innerText(),"Film Démo");
+  await page.waitForTimeout(400);await shot("5-lecture");
+  assert.deepEqual(await player.locator(".action-pill .action:visible").evaluateAll(all=>all.map(b=>b.dataset.command)),["toggle","resize","external","subtitles","audio","sources"]);
+  await control("Pause").click();await page.waitForFunction(()=>document.querySelector("video").paused);
+  await control("Lire").click();await page.waitForFunction(()=>!document.querySelector("video").paused);
+  await control("Ajuster").click();assert.equal(await page.evaluate(()=>document.querySelector("video").style.objectFit),"cover");
+  await control("Plein écran").click();await page.waitForFunction(()=>document.fullscreenElement?.className==="scene");
+  await reveal();await control("Quitter le plein écran").click();await page.waitForFunction(()=>!document.fullscreenElement);
+  await control("Moteur de lecture et options du navigateur").click();await page.waitForTimeout(200);await shot("5a-options");
+  await page.getByRole("dialog").getByRole("button",{name:"Shaka Player"}).click();await engine("shaka");await playing();
+  await reveal();await control("Sources").click();await player.locator("#sourceList .track-row").nth(3).waitFor();await page.waitForTimeout(400);await shot("5b-sources");
+  await player.locator("#sourceList .track-row",{hasText:"Adaptatif"}).click();
+  await page.waitForFunction(()=>document.querySelector("video").currentTime<1||document.querySelector("video").currentTime>1.5);await playing();
+  await quit();
+  await page.getByRole("button",{name:/4K/}).click(); // illisible : même écran d'erreur que sur PC, avec VLC en secours
+  await player.getByText(/Ce navigateur ne peut pas lire ce fichier/).waitFor();await page.getByRole("button",{name:"Ouvrir dans VLC"}).waitFor();await page.waitForTimeout(300);await shot("5c-erreur");
+  await player.locator("#playbackErrorAction").click();
   await page.getByRole("button",{name:/Débrideur/}).click();
   await page.getByLabel("Clé API AllDebrid").fill("cle-de-test");
-  await page.getByRole("button",{name:"Connecter",exact:true}).click();await playing();
+  await page.getByRole("button",{name:"Connecter",exact:true}).click();await playing();await quit();
   await page.getByRole("button",{name:"Mon AllDebrid"}).click();
-  await page.getByRole("button",{name:/Film\.1080p\.webm/}).click();await playing();
+  await page.getByRole("button",{name:/Film\.1080p\.webm/}).click();await playing();await quit();
   await page.getByLabel("Rechercher").fill("démo");await page.getByLabel("Rechercher").press("Enter");
   await page.getByText("Résultats pour « démo »").waitFor();
   assert.equal(await page.locator(".grille .tuile").count(),1);
@@ -199,21 +215,27 @@ try {
 
   // Paramètres : chaque page s'ouvre, puis affiches, langue, lecteur et moteur changent vraiment.
   await page.getByRole("button",{name:"Paramètres"}).click();
-  await page.getByText(email).waitFor();
-  const section=async name=>{await page.getByRole("navigation",{name:"Catégories des paramètres"}).getByRole("link",{name,exact:true}).click();await page.getByRole("heading",{name,level:2}).waitFor();};
-  for(const [index,name] of ["Compte et profils","Apparence","Personnalisation des affiches","Contenu et sources","Lecture","Sous-titres et audio","Services connectés","TMDB et langue","Avancé","À propos"].entries()) {
-    await section(name);await page.waitForTimeout(200);await shot("7-parametres-"+index);
+  const rail=page.getByRole("navigation",{name:"Catégories des paramètres"});
+  assert.deepEqual(await rail.getByRole("link").allInnerTexts(),["Vous","Affichage","Médias","Services","Système"]);
+  const section=async name=>{await page.goto(`${base}/web/#/parametres/${name}`);await page.locator(".r-tete h1").waitFor();},pick=async(row,option)=>{await page.getByRole("button",{name:row}).click();await page.getByRole("dialog").getByRole("button",{name:option}).click();};
+  for(const name of ["vous","affichage","medias","services","systeme"]) {
+    await rail.locator(`[href$="/${name}"]`).click();await page.locator(`.r-cote [aria-current][href$="/${name}"]`).waitFor();await shot("7-parametres-"+name);
   }
-  await section("Contenu et sources");await page.getByText("Ne répond pas au navigateur").waitFor();
-  await section("Apparence");await page.getByLabel("Thème").selectOption("CRIMSON");
-  await section("Personnalisation des affiches");
-  assert.ok(await page.getByRole("radio",{name:/Better Posters/}).isChecked());
+  for(const name of ["compte","apparence","disposition","continuer","affiches","flux","fiches","contenu","addons","lecture","lecteur","selection","episodes","audio","soustitres","integrations","debrid","tmdb","avance","licences"]) {
+    await section(name);await page.locator(".r-ligne").first().waitFor();await page.waitForTimeout(150);await shot("7-page-"+name);
+  }
+  await section("compte");await page.getByText(email).waitFor();
+  await section("addons");await page.getByText("Ne répond pas au navigateur").waitFor();
+  await page.goto(base+"/web/#/parametres");await page.getByLabel("Rechercher dans les paramètres").fill("theme");
+  await page.locator(".r-colonne").getByRole("link",{name:/^Apparence/}).click();
+  await page.getByRole("button",{name:"Cramoisi"}).click();await page.locator('.r-theme[aria-pressed=true]',{hasText:"Cramoisi"}).waitFor();
+  await section("affiches");await page.getByRole("button",{name:/^Source des affiches Better Posters/}).waitFor();
   await page.getByLabel("Qualité sur l'affiche").check();
   await page.getByLabel("Recherche",{exact:true}).uncheck();
-  await page.getByRole("button",{name:"Enregistrer"}).click();await page.getByText("Réglage enregistré.").waitFor();
-  await section("TMDB et langue");language="en-US";
-  await page.getByLabel("Langue préférée").selectOption("en-US");await page.getByText("Réglage enregistré.").waitFor();
-  await section("Lecture");await page.getByRole("radio",{name:/^Externe/}).check();
+  await page.getByRole("button",{name:"Enregistrer"}).click();await page.getByText("Réglage enregistré sur le profil.").waitFor();
+  await section("tmdb");language="en-US";
+  await pick(/^Langue préférée/,"Anglais");await page.getByText("Réglage enregistré sur le profil.").waitFor();
+  await section("lecteur");await pick(/^Lecteur/,/^Externe/);
   await page.goto(base+"/web/#/titre/movie/tmdb:11");await page.reload();
   await page.locator('.affiche img[src*="btttr.cc/poster-q/"]').waitFor();
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue("--lav").trim()),"#e53935");
@@ -221,56 +243,76 @@ try {
   assert.equal(await page.locator("video").count(),0);await shot("8-externe");
   const [download]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Ouvrir dans VLC"}).click()]);
   assert.match(readFileSync(await download.path(),"utf8"),/^#EXTM3U\n.*\nhttps:\/\/files\.example\/film\.webm\n$/);
-  await page.goto(base+"/web/#/parametres/lecture");
-  await page.getByRole("radio",{name:/^Interne/}).check();await page.getByLabel("Masquer les liens illisibles").check();
+  await section("lecteur");await pick(/^Lecteur/,/^Interne/);
+  await section("selection");await page.getByLabel("Masquer les liens illisibles").check();
   await page.goto(base+"/web/#/titre/movie/tmdb:11");await page.getByText("Liens illisibles masqués : 1.").waitFor();
   assert.equal(await page.locator(".ligne").count(),3);
 
   // Sous-titres : français choisi tout seul, bruitages retirés, délai, puis choix à la main.
-  await page.goto(base+"/web/#/parametres/soustitres");
-  await page.getByLabel("Langue des sous-titres préférée").selectOption("fr");
+  await section("soustitres");await pick(/^Langue des sous-titres préférée/,"Français");
   await page.getByLabel("Nettoyer les sous-titres pour malentendants").check();
-  await page.goto(base+"/web/#/parametres/lecture");await page.getByLabel("Lecture automatique de l'épisode suivant").check();
+  await section("episodes");await page.getByLabel("Lecture automatique de l’épisode suivant").check();
   await page.goto(base+"/web/#/titre/series/tmdb:20");
   await page.getByRole("button",{name:/Épisode 1/}).getByText("Vu").waitFor();
   await page.getByRole("button",{name:/Épisode 2/}).click();
   await page.getByRole("button",{name:/Serie\.VF/}).waitFor();
   assert.match(await page.locator(".ligne").first().innerText(),/Serie\.VF/,"Le lien en français passe devant");
   await page.getByRole("button",{name:/Serie\.VF/}).click();await playing();
-  const cue=()=>page.evaluate(()=>[...document.querySelector("video").textTracks].find(t=>t.mode==="showing")?.activeCues?.[0]?.text);
-  await page.waitForFunction(()=>[...document.querySelector("video").textTracks].some(t=>t.mode==="showing"&&t.activeCues?.length));
-  assert.equal(await cue(),"<i>Déjà</i> vu");
-  await page.getByRole("button",{name:"Sous-titres"}).click();await shot("10-sous-titres");
-  await page.getByRole("button",{name:"+0,5 s"}).click();
-  assert.equal(await page.evaluate(()=>[...document.querySelector("video").textTracks].find(t=>t.mode==="showing").cues[0].startTime),1);
-  await page.getByRole("button",{name:/^Anglais/}).click();
-  await page.waitForFunction(()=>[...document.querySelector("video").textTracks].some(t=>t.mode==="showing"&&t.cues?.[0]?.text==="Hello"));
-  await page.getByRole("button",{name:"Désactivés"}).click();assert.equal(await cue(),undefined);
-  await page.getByRole("button",{name:"Vitesse"}).click();await page.getByRole("button",{name:"1,5x"}).click();
-  assert.equal(await page.evaluate(()=>document.querySelector("video").playbackRate),1.5);
-  await page.getByRole("button",{name:"Audio",exact:true}).click();await page.getByText(/ne montre pas les pistes audio/).waitFor();
+  const cue=page.locator(".scene .soustitres");
+  await page.waitForFunction(()=>document.querySelector(".scene .soustitres").innerText==="Déjà vu");assert.equal(await cue.locator("i").innerText(),"Déjà");await shot("10b-sous-titre");
+  await reveal();await control("Sous-titres").click();
+  await player.getByRole("button",{name:/^Français/}).waitFor();await page.waitForTimeout(400);await shot("10-sous-titres");
+  await player.locator("#subtitleDelayPlus").click();
+  assert.equal(await page.evaluate(()=>[...document.querySelector("video").textTracks].find(t=>t.mode==="hidden").cues[0].startTime),.6);
+  await player.locator("#fontSizePlus").click();await player.locator("#fontSizeValue",{hasText:"20sp"}).waitFor();
+  await player.getByRole("button",{name:/^Anglais/}).click();await player.locator("#addonSubtitleList .track-row").click();
+  await page.waitForFunction(()=>document.querySelector(".scene .soustitres").innerText==="Hello");
+  await player.locator("#autoSyncCapture").click();await player.locator("#autoSyncCueList .cue-row, #autoSyncCueList button").first().waitFor();
+  await player.locator("#subtitleTrackList").getByRole("button",{name:"Aucun"}).click();await page.waitForFunction(()=>!document.querySelector(".scene .soustitres").innerText);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Shift+Period");await page.waitForFunction(()=>document.querySelector("video").playbackRate===1.25);
+  // Épisodes : les mêmes panneaux que sur PC.
+  await reveal();await control("Épisodes").click();await player.locator(".episode-row").nth(2).waitFor();await page.waitForTimeout(400);await shot("11-episodes");
+  assert.equal(await player.locator(".episode-row.selected").innerText().then(t=>/Épisode 2/.test(t)),true);
+  await player.locator(".episode-row").first().click();await player.locator("#episodeStreamList .track-row").nth(1).waitFor();
+  await player.locator("#episodeBackButton").click();await player.locator("#episodesCloseButton").click();
   // Reprise : position envoyée une fois en quittant, puis relue.
   const position=()=>page.evaluate(()=>document.querySelector("video").currentTime);
   await page.evaluate(()=>{document.querySelector("video").currentTime=60});
   await page.waitForFunction(()=>document.querySelector("video").currentTime>60.5);
   calls.length=0;
-  await page.getByRole("button",{name:"Retour"}).click();
+  await quit();
   await page.getByRole("button",{name:/Serie\.VF/}).click();await playing();
-  await page.getByText(/Reprise à 1:0/).waitFor();assert.ok(await position()>59);
+  await player.getByText(/Reprise à 1:0/).waitFor();assert.ok(await position()>59);
   assert.deepEqual(calls,["/v1/sync-batch"]);
-  // Fin : l'épisode suivant démarre seul, avec le même groupe de liens.
-  await page.evaluate(()=>{const v=document.querySelector("video");v.playbackRate=1;v.currentTime=148.5});
-  await page.getByRole("heading",{name:"Série Démo, S1 E3"}).waitFor();await playing();
+  // Fin : l'épisode suivant démarre seul, avec le même groupe de liens, sans quitter le lecteur.
+  await page.evaluate(()=>{const v=document.querySelector("video");v.playbackRate=1;v.currentTime=148.7});
+  await player.locator("#nextEpisodeStatus",{hasText:/Lecture via Démo dans/}).waitFor();await shot("12-suivant");
+  await player.locator("#episode",{hasText:"S1 E3 • Épisode 3"}).waitFor();await playing();
+  assert.equal(await page.evaluate(()=>location.hash),"#/episode/20/1/3");
+  await quit();await page.getByRole("heading",{name:/épisode 3/}).waitFor();
   await page.waitForTimeout(300);
 
   await page.setViewportSize({width:390,height:844});
   await page.goto(base+"/web/#/");await page.getByRole("heading",{name:"Studios"}).waitFor();await shot("6-telephone");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Pas de débordement sur téléphone");
-  await page.getByRole("button",{name:"Paramètres"}).click();await page.getByText(email).waitFor();await shot("9-parametres-telephone");
-  await section("Personnalisation des affiches");await shot("9b-affiches-telephone");
+  // Au doigt, un toucher montre ou cache les commandes sans mettre en pause.
+  await page.goto(base+"/web/#/titre/series/tmdb:20");await page.getByRole("button",{name:/Épisode 2/}).click();await page.getByRole("button",{name:/Serie\.VF/}).click();await playing();
+  const cdp=await context.newCDPSession(page);await cdp.send("Emulation.setTouchEmulationEnabled",{enabled:true});
+  const tap=async()=>{await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:190,y:300}]});await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});await page.waitForTimeout(350);};
+  const hidden=()=>player.locator("#playerRoot").evaluate(root=>root.classList.contains("chrome-hidden"));
+  const before=await hidden();await tap();assert.equal(await hidden(),!before);await tap();assert.equal(await hidden(),before);
+  if(before)await tap();
+  assert.equal(await page.evaluate(()=>document.fullscreenElement),null,"Deux touchers ne changent pas le plein écran");
+  assert.equal(await page.evaluate(()=>document.querySelector("video").paused),false);await shot("13-lecteur-telephone");
+  await control("Sous-titres").click();await page.waitForTimeout(400);await shot("13b-sous-titres-telephone");
+  await cdp.send("Emulation.setTouchEmulationEnabled",{enabled:false});await page.goto(base+"/web/#/");await page.getByRole("heading",{name:"Studios"}).waitFor();
+  await page.getByRole("button",{name:"Paramètres"}).click();await page.locator(".r-tout").getByRole("link",{name:/^Lecture/}).waitFor();await shot("9-parametres-telephone");
+  await section("affiches");await shot("9b-affiches-telephone");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Pas de débordement dans Paramètres");
-  await section("Compte et profils");
-  await page.getByRole("button",{name:"Se déconnecter"}).click();
+  await section("soustitres");await shot("9c-sous-titres-telephone");
+  await section("compte");
+  await page.getByRole("button",{name:/^Se déconnecter/}).click();
   await page.getByLabel("Adresse e-mail").waitFor();
   assert.deepEqual(await page.evaluate(()=>[Object.keys(localStorage),Object.keys(sessionStorage)]),[["kovelyx.web.reglages"],[]],"Seuls les réglages d'affichage restent");
   assert.deepEqual(await page.evaluate(()=>caches.keys()),[]);
@@ -281,7 +323,7 @@ try {
   await page.getByRole("heading",{name:"Studios"}).waitFor();
   await page.goto("about:blank");calls.length=0;await page.goto(base+"/web/#/");
   await page.getByRole("heading",{name:"Studios"}).waitFor();assert.equal(calls.length,2,calls.join(" "));
-  await page.getByRole("button",{name:"Paramètres"}).click();await page.getByRole("button",{name:"Se déconnecter"}).click();
+  await section("compte");await page.getByRole("button",{name:/^Se déconnecter/}).click();
   await page.getByLabel("Adresse e-mail").waitFor();
   await page.waitForFunction(async()=>!(await caches.keys()).length);
   assert.deepEqual(problems,[]);
@@ -294,7 +336,7 @@ try {
   assert.equal(progress.isCompleted,true);assert.equal(progress.videoId,"tt0000020:1:2");assert.ok(progress.durationMs>149000);
   assert.ok(rows.find(r=>r.category==="watched_items"&&r.itemKey==="series:tt0000020:1:2"));
   const headers=(await fetch(base+"/web/")).headers;
-  assert.match(headers.get("content-security-policy")||"",/frame-ancestors 'none'/);
+  assert.match(headers.get("content-security-policy")||"",/frame-ancestors 'self'/);
   assert.equal((await fetch(base+"/inconnu")).status,404);
   console.log("OK : connexion, PIN, collections, fiche, lecture directe et AllDebrid, recherche, affiches, moteurs, sous-titres, reprise, épisode suivant, paramètres, téléphone, déconnexion.");
   console.log("Hôtes contactés :",[...new Set(outside)].join(", "));

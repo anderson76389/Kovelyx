@@ -214,7 +214,10 @@ Ne pas synchroniser mots de passe, clés API de débrideurs, secrets OAuth, toke
 - Peu de requêtes : une copie locale (`LocalCopy`) garde les collections par empreinte, et `mode=delta` ne rend que les nouveautés. Une page rechargée fait 2 appels au Worker. La progression part en quittant la vidéo, à la pause (une fois par minute au plus) et toutes les dix minutes. La copie est effacée à la déconnexion.
 - Sous-titres : ceux des extensions, un fichier, ou les pistes que le navigateur montre. Les pistes internes d'un MKV restent invisibles dans la plupart des navigateurs.
 - Les affiches personnalisées (Better Posters, RPDB, autre modèle) suivent les mêmes règles que `CustomPosterUrlResolver`. L'affiche d'origine revient si le service n'a pas le titre.
-- Lecteurs : celui du navigateur, Shaka Player 5.4.0 (`vendor/shaka`, Apache 2.0, version compilée d'origine) ou VLC. ExoPlayer n'existe que pour Android.
+- Interface du lecteur : `public/web/lecteur/` est la page du lecteur PC (`player-ui`), copiée par `npm run lecteur` et posée sur la vidéo du navigateur. Après un changement du lecteur PC, relancez cette commande : `npm test` échoue si la copie n'est plus à jour. Seuls `pont.js` et `adaptations.css` sont propres au web.
+- Paramètres : mêmes rubriques, mêmes noms et même ordre que l'application PC. Une entrée qui n'existe que dans l'application reste visible, grisée.
+- Moteurs : celui du navigateur, Shaka Player 5.4.0 (`vendor/shaka`, Apache 2.0, version compilée d'origine) ou VLC. ExoPlayer n'existe que pour Android.
+- Icônes : Material Symbols Rounded (Google, Apache 2.0) dans `icones.svg`. Police : JetBrains Sans (OFL).
 - Les autres réglages restent dans le navigateur (`kovelyx.web.reglages`).
 - Les vidéos vont du débrideur au navigateur, jamais par ce serveur. Seul AllDebrid est pris en charge : Real-Debrid et Torbox refusent les appels venant d'un navigateur.
 - Un son DTS n'est lisible dans aucun navigateur, et le Dolby seulement dans certains. La page le signale et propose VLC.

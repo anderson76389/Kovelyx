@@ -5,6 +5,7 @@ on:
     paths:
       - 'shared/**'
       - 'services/kovelyx-cloudflare/**'
+      - 'apps/desktop/composeApp/src/desktopMain/resources/player-ui/**'
       - 'apps/**/core/cloud/**'
       - 'apps/**/features/updater/**'
       - 'apps/tv/app/src/full/java/com/kovelyx/tv/updater/**'
@@ -17,6 +18,7 @@ on:
     paths:
       - 'shared/**'
       - 'services/kovelyx-cloudflare/**'
+      - 'apps/desktop/composeApp/src/desktopMain/resources/player-ui/**'
       - 'apps/**/core/cloud/**'
       - 'apps/**/features/updater/**'
       - 'apps/tv/app/src/full/java/com/kovelyx/tv/updater/**'

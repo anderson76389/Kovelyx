@@ -5,6 +5,11 @@ import {buildBttr,parseBttr,posterFor,posterIds,resolvePoster} from "../public/w
 import {continueWatching,findProgress,historyRows,isWatched} from "../public/web/progress.js";
 import {audioRank,decode,languageCode,parseSubtitles,rank,stripSdh,styleRule,wanted} from "../public/web/subtitles.js";
 import {adaptive,chooseEngine,externalLink} from "../public/web/player.js";
+import {StreamSearch,sizeLabel} from "../public/web/liens.js";
+import {sourceItems,themeState} from "../public/web/lecteur.js";
+import {migrate} from "../public/web/prefs.js";
+import {CATEGORIES,PAGES,searchSettings} from "../public/web/settings.js";
+import {outdated} from "../scripts/sync-web-player.mjs";
 
 // Navigateur type Chrome récent : MKV et HEVC oui, Dolby non.
 const chrome=type=>!/ec-3|ac-3/.test(type);
@@ -93,7 +98,8 @@ test("sous-titres : formats, encodage, langues et nettoyage",()=>{
   assert.equal(stripSdh("[musique] Oui\nMARC: Non (rires)\n- [bruit]").replace(/ +$/gm,""),"Oui\nNon");
   assert.equal(audioRank("Film.TRUEFRENCH.1080p",["fr"]),0);assert.equal(audioRank("Film.MULTi.1080p",["fr"]),1);
   assert.equal(audioRank("Film.VOSTFR",["fr"]),2);assert.equal(audioRank("Film.1080p",["fr"]),2);
-  assert.match(styleRule({size:130,color:"#fff",background:"transparent",outline:false,bold:true}),/font-size:130%.*text-shadow:none;font-weight:700/);
+  const rule=styleRule({font:18,bottom:20,text:"#80FFFFFF",background:"transparent",outline:false,outlineColor:"#FF000000",bold:true});
+  assert.match(rule,/bottom:10%;font-size:min\(6\.00cqh,/);assert.match(rule,/rgba\(255,255,255,0\.5\)/);assert.match(rule,/video::cue\{font-size:120%.*text-shadow:none;font-weight:700/);
 });
 test("reprise : clés, seuils et format des applications",()=>{
   const item={type:"series",imdbId:"tt5",tmdbId:9,name:"Série"},episode={season:"1",number:"2"};
@@ -127,4 +133,34 @@ test("compte : seules les nouveautés sont demandées, et une écriture ancienne
   answers=[conflict,{syncVersion:1,items:[row(5,"c",50)],nextSince:5,partial:false}];calls.length=0;
   await account.saveHistory(session,[{category:"watch_progress",itemKey:"c",payload:{lastUpdatedEpochMs:10}}]);
   assert.equal(calls.length,2,"La position plus récente de l'autre appareil est gardée");
+});
+test("lecteur : la page copiée est celle de l'application PC",()=>{
+  assert.deepEqual(outdated(),[],"Lancez npm run lecteur");
+});
+test("lecteur : sources triées, filtres et même groupe pour l'épisode suivant",async()=>{
+  let end;const item={type:"series",imdbId:"tt1"},asked=[];
+  const search=new StreamSearch({},item,{season:"1",number:"2"},(session,type,id,onResult,onStart)=>{
+    asked.push(type,id);onStart([{id:"a",label:"A"},{id:"b",label:"B"}]);
+    onResult({addon:"A",id:"a",streams:[{name:"x",title:"Film DTS",url:"https://a.example/1"},{name:"y",title:"ok",url:"https://a.example/2",behaviorHints:{bingeGroup:"g",videoSize:2254857830}}]});
+    return new Promise(resolve=>{end=()=>{onResult({addon:"B",id:"b",error:"panne"});resolve();}});
+  });
+  assert.deepEqual(asked,["series","tt1:1:2"]);
+  const media={addonId:"a",stream:{behaviorHints:{bingeGroup:"g"}}};
+  assert.equal((await search.until(()=>search.sameGroup(media,null))).stream.name,"y","Trouvé avant la fin de la recherche");
+  assert.equal(search.sameGroup({...media,addonId:"b"},null),undefined);
+  end();await search.done;
+  assert.deepEqual(search.groups,[{id:"a",label:"A",isLoading:false,hasError:false},{id:"b",label:"B",isLoading:false,hasError:true}]);
+  const items=sourceItems(search,search.found[0].stream);
+  assert.deepEqual(items.map(row=>[row.index,row.label,row.isCurrent,row.formattedSize]),[[1,"y",true,"TAILLE 2,1 Go"],[0,"x",false,""]]);
+  assert.match(items[1].subtitle,/^Illisible ici/);
+  assert.equal(sizeLabel({}),"");
+  assert.equal(themeState({name:"OCEAN"}).themeSelectedSurfaceColor,"rgba(30,136,229,0.24)");
+});
+test("paramètres : anciens réglages gardés, pages reliées et recherche",()=>{
+  assert.deepEqual(migrate({subSize:"130",subColor:"#ffd700",subOffset:"3",speed:"2"}),{speed:"2",subFont:24,subText:"#FFFFD700",subBottom:70});
+  assert.deepEqual(migrate({subFont:18}),{subFont:18});
+  const listed=Object.values(CATEGORIES).flatMap(category=>category.groups.flatMap(([,ids])=>ids));
+  for(const [id,page] of Object.entries(PAGES))assert.ok(CATEGORIES[page.parent]?listed.includes(id):PAGES[page.parent],id);
+  assert.deepEqual(Object.values(CATEGORIES).map(category=>category.title),["Vous","Affichage","Médias","Services","Système"]);
+  assert.ok(searchSettings(["thème"]).includes("apparence"));assert.deepEqual(searchSettings(["exoplayer"]),["lecteur"]);
 });

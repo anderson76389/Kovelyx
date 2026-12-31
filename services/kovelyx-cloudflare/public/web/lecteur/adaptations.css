@@ -1,0 +1,13 @@
+/* Ajouts pour le navigateur. Le reste de l'interface vient tel quel de l'application PC. */
+.dessins { position: absolute; }
+html { touch-action: manipulation; }
+/* Téléphone : l'application PC n'a pas cette taille. Mêmes boutons, sur deux lignes. */
+@media (max-width: 600px) {
+  .action-row { flex-wrap: wrap; row-gap: 6px; }
+  .action-pill { width: 100%; justify-content: space-between; }
+  .action.optional:not([hidden]) { display: flex; }
+  .action span { display: none; }
+  .playback-status { width: 100%; justify-content: space-between; }
+  .subtitle-rails, .subtitle-rails.style-visible { grid-template-columns: minmax(0, 1fr); overflow: hidden auto; align-content: start; }
+  .subtitle-rail-panel { width: 100%; max-width: 100%; }
+}

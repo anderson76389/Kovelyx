@@ -355,10 +355,11 @@ export async function details(session, item) {
     tmdbId = found[type === "movie" ? "movie_results" : "tv_results"]?.[0]?.id;
   }
   if (!tmdbId) throw new ApiError("Ce titre n'a pas de fiche TMDB. Il n'est pas encore pris en charge sur le web.");
-  const data = await tmdb(session, `${type}/${tmdbId}`, { append_to_response: "external_ids" });
+  const data = await tmdb(session, `${type}/${tmdbId}`, { append_to_response: "external_ids,images", include_image_language: `${session.language.slice(0, 2)},en,null` });
+  const logos = (data.images?.logos || []).filter(entry => !/\.svg$/i.test(entry.file_path)), logo = logos.find(entry => entry.iso_639_1 === session.language.slice(0, 2)) || logos.find(entry => entry.iso_639_1 === "en") || logos[0];
   return {
     tmdbId, type: type === "movie" ? "movie" : "series", name: data.title || data.name, overview: data.overview,
-    poster: image(data.poster_path), backdrop: image(data.backdrop_path, "w1280"),
+    poster: image(data.poster_path), backdrop: image(data.backdrop_path, "w1280"), logo: image(logo?.file_path, "w500"),
     year: (data.release_date || data.first_air_date || "").slice(0, 4), rating: data.vote_average,
     genres: (data.genres || []).map(genre => genre.name), runtime: data.runtime,
     imdbId: data.external_ids?.imdb_id || data.imdb_id || null,
@@ -366,21 +367,33 @@ export async function details(session, item) {
   };
 }
 
+const episodeRow = (season, e) => ({ season, number: e.episode_number, name: e.name, overview: e.overview || "", still: image(e.still_path, "w300"), date: e.air_date || "" });
 export async function episodes(session, tmdbId, season) {
-  return ((await tmdb(session, `tv/${tmdbId}/season/${season}`)).episodes || [])
-    .map(e => ({ season, number: e.episode_number, name: e.name, still: image(e.still_path, "w300"), date: e.air_date || "" }));
+  return ((await tmdb(session, `tv/${tmdbId}/season/${season}`)).episodes || []).map(e => episodeRow(season, e));
+}
+/** Tous les épisodes d'une série, vingt saisons par requête, les épisodes spéciaux à la fin. */
+export async function allEpisodes(session, item) {
+  const numbers = item.seasons.map(season => season.number).sort((a, b) => (a || Infinity) - (b || Infinity)), result = [];
+  for (let from = 0; from < numbers.length; from += 20) {
+    const part = numbers.slice(from, from + 20);
+    const data = await tmdb(session, `tv/${item.tmdbId}`, { append_to_response: part.map(number => `season/${number}`).join(",") });
+    for (const number of part) result.push(...(data[`season/${number}`]?.episodes || []).map(e => episodeRow(number, e)));
+  }
+  return result;
 }
 
-/** Interroge chaque extension ; onResult reçoit { addon, streams } ou { addon, error }. */
-export async function streams(session, type, id, onResult) {
-  await Promise.all((await manifests(session)).map(async addon => {
-    const name = addon.name || addon.manifest?.name || "Extension";
-    if (!addon.manifest) return onResult({ addon: name, error: addon.error });
-    if (!supportsStream(addon.manifest, type, id)) return undefined;
+/** Interroge chaque extension ; onResult reçoit { addon, streams } ou { addon, error }, et onStart la liste interrogée. */
+export async function streams(session, type, id, onResult, onStart = () => {}) {
+  const addons = (await manifests(session)).filter(addon => !addon.manifest || supportsStream(addon.manifest, type, id));
+  const title = addon => addon.name || addon.manifest?.name || "Extension", key = addon => addon.manifest?.id || addon.url;
+  onStart(addons.map(addon => ({ id: key(addon), label: title(addon) })));
+  await Promise.all(addons.map(async addon => {
+    const name = title(addon), source = key(addon);
+    if (!addon.manifest) return onResult({ addon: name, id: source, error: addon.error });
     try {
       const { data } = await getJson(addonUrl(addon.url, `/stream/${type}/${encodeURIComponent(id)}.json`), { signal: AbortSignal.timeout(45000) }, name);
-      return onResult({ addon: name, id: addon.manifest.id, streams: (data.streams || []).filter(stream => stream.infoHash || /^https?:\/\//.test(stream.url || "")) });
-    } catch (error) { return onResult({ addon: name, error: error instanceof ApiError ? error.message : `${name} est trop long à répondre.` }); }
+      return onResult({ addon: name, id: source, logo: /^https:/.test(addon.manifest.logo || "") ? addon.manifest.logo : "", streams: (data.streams || []).filter(stream => stream.infoHash || /^https?:\/\//.test(stream.url || "")) });
+    } catch (error) { return onResult({ addon: name, id: source, error: error instanceof ApiError ? error.message : `${name} est trop long à répondre.` }); }
   }));
 }
 
