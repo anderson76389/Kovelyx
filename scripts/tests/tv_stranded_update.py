@@ -1,4 +1,4 @@
-"""Une vraie TV 1.1.1167 : bannière du relais, téléchargement et installateur Android."""
+"""Une vraie TV 1.1.1378 : bannière du relais, téléchargement et installateur Android."""
 from pathlib import Path
 import sys
 import time
@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tv_guest_smoke import PACKAGE, adb, ui_dump
 from tv_update_banner import BUTTONS, assert_installed, capture, launch, shows_banner, texts
 
-STRANDED, BRIDGE = "v1.1.1167", "tv-v1.1.1405"
+STRANDED, BRIDGE = "v1.1.1378", "tv-v1.1.1405"
 OUTPUT = Path("/tmp/kovelyx-tv-bridge")
 
 
@@ -29,6 +29,7 @@ def main():
         launch()
         root = ui_dump("bridge")
         capture(OUTPUT, f"banniere-{attempt}", root)
+        print("Écran :", [label for label in texts(root) if label][:15], flush=True)
         if shows_banner(texts(root), BRIDGE):
             break
     else:
