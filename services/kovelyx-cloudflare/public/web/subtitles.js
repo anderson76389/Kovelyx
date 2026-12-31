@@ -76,9 +76,20 @@ export async function loadSubtitles(url) {
 }
 
 /* ---------- Affichage ---------- */
-/** Piste ajoutée à la vidéo : elle reste visible en plein écran, y compris sur iPhone. */
+/** Couleur #AARRGGBB des applications, en CSS. */
+export function argb(value) {
+  const [alpha, red, green, blue] = (/^#([0-9a-f]{8})$/i.exec(value || "")?.[1] || "FFFFFFFF").match(/../g).map(part => parseInt(part, 16));
+  return `rgba(${red},${green},${blue},${Math.round(alpha / 2.55) / 100})`;
+}
+/**
+ * Sous-titres de Kovelyx. Ils sont dessinés dans layer, à la place exacte choisie dans les réglages.
+ * La piste de la vidéo prend le relais dans le plein écran de l'iPhone, où la page n'est plus visible (native).
+ */
 export class SubtitleTrack {
-  constructor(video) { this.track = video.addTextTrack("subtitles", "Kovelyx", "fr"); this.track.mode = "disabled"; this.source = []; this.delay = 0; }
+  constructor(video, layer) {
+    this.track = video.addTextTrack("subtitles", "Kovelyx", "fr"); this.track.mode = "disabled"; this.layer = layer; this.source = []; this.delay = 0; this.native = false;
+    this.track.addEventListener("cuechange", () => this.paint());
+  }
   set(cues) { this.source = cues; this.draw(); }
   draw(style = this.style) {
     this.style = style;
@@ -87,17 +98,23 @@ export class SubtitleTrack {
     for (const { start, end, text } of this.source) {
       const shown = style?.sdh ? stripSdh(text) : text;
       if (!shown || end + this.delay <= 0) continue;
-      const cue = new VTTCue(Math.max(0, start + this.delay), end + this.delay, shown.replace(/<(?!\/?[ibu]>)[^>]*>/gi, ""));
-      if (style?.offset > 0) cue.line = -(Number(style.offset) + shown.split("\n").length);
-      this.track.addCue(cue);
+      this.track.addCue(new VTTCue(Math.max(0, start + this.delay), end + this.delay, shown.replace(/<(?!\/?[ibu]>)[^>]*>/gi, "")));
     }
-    this.track.mode = this.source.length ? "showing" : "disabled";
+    this.track.mode = !this.source.length ? "disabled" : this.native ? "showing" : "hidden";
+    this.paint();
+  }
+  paint() {
+    const cues = this.source.length && !this.native ? [...this.track.activeCues || []] : [];
+    this.layer?.replaceChildren(...cues.map(cue => { const line = document.createElement("p"), text = document.createElement("span"); text.append(cue.getCueAsHTML()); line.append(text); return line; }));
   }
 }
 let sheet = null;
-export function styleRule({ size, color, background, outline, bold }) {
-  const border = outline ? "-1px -1px 1px #000,1px -1px 1px #000,-1px 1px 1px #000,1px 1px 2px #000" : "none";
-  return `video::cue{font-size:${Number(size)}%;color:${color};background:${background};text-shadow:${border};font-weight:${bold ? 700 : 400}}`;
+/** Taille donnée par rapport à une image de 720 lignes, comme dans l'application PC. */
+export function styleRule({ font, bottom, text, background, outline, outlineColor, bold }) {
+  const size = Number(font) / 3, border = argb(outlineColor), weight = bold ? 700 : 400;
+  return `.soustitres{bottom:${Number(bottom) / 2}%;font-size:min(${size.toFixed(2)}cqh,${(size * 0.76).toFixed(2)}cqw);color:${argb(text)};font-weight:${weight};-webkit-text-stroke:${outline ? `.12em ${border}` : "0"}}`
+    + `.soustitres span{background:${background}}`
+    + `video::cue{font-size:${Math.round(size / 5 * 100)}%;color:${argb(text)};background:${background};text-shadow:${outline ? `-1px -1px 1px ${border},1px -1px 1px ${border},-1px 1px 1px ${border},1px 1px 2px ${border}` : "none"};font-weight:${weight}}`;
 }
 export function applySubtitleStyle(style) {
   if (!sheet) { sheet = new CSSStyleSheet(); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; }

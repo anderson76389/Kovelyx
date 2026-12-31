@@ -22,7 +22,7 @@ function loadShaka() {
 /** Lance la lecture et rend { engine, stop, player }. Shaka cède la place au lecteur de base s'il échoue. */
 export async function start(video, url, preference, languages, onError) {
   let engine = chooseEngine(preference, url), player = null, stopped = false;
-  const stop = async () => { stopped = true; const old = player; player = null; await old?.destroy().catch(() => {}); };
+  const stop = async () => { stopped = true; video.removeEventListener("error", onError); const old = player; player = null; await old?.destroy().catch(() => {}); };
   if (engine === "shaka") {
     try {
       const shaka = await loadShaka();
