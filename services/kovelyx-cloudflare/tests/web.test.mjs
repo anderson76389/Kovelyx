@@ -3,8 +3,9 @@ import {test} from "node:test";
 import {addonUrl,arrangeCollections,compatibility,discoverQuery,flatten,normalizeLanguage,pickFile,sortItems,supportsStream} from "../public/web/core.js";
 import {buildBttr,parseBttr,posterFor,posterIds,resolvePoster} from "../public/web/posters.js";
 import {continueWatching,findProgress,historyRows,isWatched} from "../public/web/progress.js";
-import {audioRank,decode,languageCode,parseSubtitles,rank,stripSdh,styleRule,wanted} from "../public/web/subtitles.js";
-import {adaptive,chooseEngine,externalLink} from "../public/web/player.js";
+import {audioRank,decode,languageCode,languageName,parseSubtitles,rank,stripSdh,styleRule,wanted} from "../public/web/subtitles.js";
+import {REASONS,trackLabel,unusualAac} from "../public/web/pistes.js";
+import {adaptive,chooseEngine,externalLink,firstTrack} from "../public/web/player.js";
 import {StreamSearch,sizeLabel} from "../public/web/liens.js";
 import {sourceItems,themeState} from "../public/web/lecteur.js";
 import {migrate} from "../public/web/prefs.js";
@@ -15,9 +16,9 @@ import {outdated} from "../scripts/sync-web-player.mjs";
 const chrome=type=>!/ec-3|ac-3/.test(type);
 const none=()=>false;
 test("compatibilité : son, vidéo et conteneur illisibles sont signalés",()=>{
-  assert.equal(compatibility("Film.2024.1080p.WEB.DDP5.1.H264.mkv",chrome).level,2);
-  assert.equal(compatibility("Film.2024.1080p.WEB.DD+5.1.H264.mkv",chrome).level,2);
-  assert.equal(compatibility("Film.2024.BluRay.DTS-HD.MA.5.1.x264.mkv",()=>true).level,2);
+  assert.equal(compatibility("Film.2024.1080p.WEB.DDP5.1.H264.mkv",chrome).level,1.5);
+  assert.equal(compatibility("Film.2024.1080p.WEB.DD+5.1.H264.mkv",chrome).level,1.5);
+  assert.equal(compatibility("Film.2024.BluRay.DTS-HD.MA.5.1.x264.mkv",()=>true).label,"À essayer : son DTS");
   assert.equal(compatibility("Film 2160p TrueHD Atmos x265.mkv",()=>true).level,2);
   assert.match(compatibility("Film.1080p.x265.AAC.mp4",none).label,/HEVC/);
   assert.match(compatibility("Film.1080p.x264.AAC.mkv",none).label,/MKV/);
@@ -25,6 +26,22 @@ test("compatibilité : son, vidéo et conteneur illisibles sont signalés",()=>{
   assert.equal(compatibility("Film.1080p.WEB.x264.AAC.mp4",none).level,0);
   assert.equal(compatibility("Film.1080p.WEB.x264.mkv",chrome).level,1);
   assert.equal(compatibility("Addams Family 1991.mp4",none).level,0,"Un titre n'est pas un codec");
+});
+test("langue du son : piste choisie à l'ouverture d'un fichier",()=>{
+  const track=(language,codec="aac",native=true,isDefault=false)=>({language,codec,native,isDefault}),fr=language=>rank(language,["fr","en"]);
+  const pick=(tracks,natural=0)=>firstTrack({tracks,natural},fr,2);
+  assert.equal(pick([track("eng"),track("fre")]),1);
+  assert.equal(pick([track("fre"),track("eng")]),-1,"Le navigateur joue déjà la bonne piste");
+  assert.equal(pick([track("fre"),track("fre"),track("eng")],1),-1);
+  assert.equal(pick([track("fre","ac3",false),track("eng")],1),0,"Le français en Dolby passe avant l'anglais");
+  assert.equal(pick([track("fre","truehd",false),track("fre","ac3",false),track("eng")],2),1,"TrueHD n'est pas décodé");
+  assert.equal(pick([track("jpn")]),-1);
+  assert.equal(pick([track("jpn","ac3",false),track("kor","dts",false,true)],-1),1,"Sans piste lisible, la piste par défaut est décodée");
+  assert.equal(firstTrack({tracks:[track("eng"),track("fre")],natural:0},()=>0,0),-1,"Aucune langue voulue");
+  assert.equal(trackLabel({language:"fre",label:"VFF",codec:"eac3",channels:6},languageName),"Français • VFF • Dolby Digital Plus 5.1");
+  assert.equal(trackLabel({language:"",label:"",codec:"aac",channels:2},languageName),"Langue inconnue • AAC stéréo");
+  assert.equal(unusualAac("aac",new Uint8Array([0x11,0x90])),false);assert.equal(unusualAac("aac",new Uint8Array([0x12,0x00,5])),true);
+  assert.match(REASONS.refus,/VLC/);
 });
 test("adresses d'extension : jeton de configuration conservé à l'octet près",()=>{
   assert.equal(addonUrl("https://a.example/Config%2FAbC/manifest.json?lang=fr&key=T%2B%3D","/stream/movie/tt1.json"),
@@ -152,7 +169,7 @@ test("lecteur : sources triées, filtres et même groupe pour l'épisode suivant
   assert.deepEqual(search.groups,[{id:"a",label:"A",isLoading:false,hasError:false},{id:"b",label:"B",isLoading:false,hasError:true}]);
   const items=sourceItems(search,search.found[0].stream);
   assert.deepEqual(items.map(row=>[row.index,row.label,row.isCurrent,row.formattedSize]),[[1,"y",true,"TAILLE 2,1 Go"],[0,"x",false,""]]);
-  assert.match(items[1].subtitle,/^Illisible ici/);
+  assert.match(items[1].subtitle,/^À essayer : son DTS/);
   assert.equal(sizeLabel({}),"");
   assert.equal(themeState({name:"OCEAN"}).themeSelectedSurfaceColor,"rgba(30,136,229,0.24)");
 });

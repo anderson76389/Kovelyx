@@ -49,6 +49,16 @@ export async function start(video, url, preference, languages, onError) {
   return { engine, stop, fallback: preference === "shaka" };
 }
 
+/** Piste à demander à pistes.js dès l'ouverture, ou -1 si le navigateur fait déjà ce qu'il faut. */
+export function firstTrack({ tracks, natural }, rankOf, count) {
+  const best = tracks.map((track, index) => ({ index, at: rankOf(track.language), own: !track.native, chosen: index !== natural })).filter(entry => tracks[entry.index].codec !== "truehd")
+    .sort((a, b) => a.at - b.at || a.chosen - b.chosen || a.own - b.own)[0];
+  if (!best) return -1;
+  // Langue voulue absente du fichier : la piste habituelle, ou une piste décodée si le navigateur resterait muet.
+  if (best.at >= count) return natural >= 0 ? -1 : Math.max(0, tracks.findIndex(track => track.isDefault && track.codec !== "truehd"));
+  return best.index === natural ? -1 : best.index;
+}
+
 /** Pistes contenues dans la vidéo, quand le navigateur ou Shaka les montre. */
 export function embeddedTracks(video, player, own) {
   const name = track => ({ label: track.label || "", language: track.language || "" });

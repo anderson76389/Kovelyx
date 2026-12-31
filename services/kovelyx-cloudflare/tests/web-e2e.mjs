@@ -67,6 +67,11 @@ try {
   const dash=join(dir,"flux.mpd");
   assert.equal(spawnSync("ffmpeg",["-loglevel","error","-i",video,"-c:v","libvpx-vp9","-b:v","400k","-deadline","realtime","-cpu-used","8","-c:a","copy","-strict","-2","-f","dash","-seg_duration","2","-use_template","1","-dash_segment_type","mp4",dash]).status,0);
 
+  // Trois langues, une note par langue : anglais 440 Hz (Opus), français 880 Hz (Dolby), espagnol 1760 Hz (DTS).
+  const languages=join(dir,"langues.mkv");
+  assert.equal(spawnSync("ffmpeg",["-loglevel","error","-f","lavfi","-i","testsrc2=s=320x180:r=10:d=60",...[440,880,1760].flatMap(f=>["-f","lavfi","-i",`sine=f=${f}:d=60`]),"-map","0","-map","1","-map","2","-map","3","-c:v","libvpx-vp9","-deadline","realtime","-cpu-used","8","-g","20","-b:v","150k",
+    "-c:a:0","libopus","-c:a:1","ac3","-ac:a:1","6","-c:a:2","dca","-strict","-2",...["eng","fre","spa"].flatMap((l,i)=>["-metadata:s:a:"+i,"language="+l]),languages]).status,0);
+
   browser=await chromium.launch();
   const context=await browser.newContext({viewport:{width:1280,height:800},locale:"fr-FR",deviceScaleFactor:shots?2:1});
   context.setDefaultTimeout(12000);
@@ -114,11 +119,16 @@ try {
         {name:"4K",title:"Film.2160p.DTS-HD.x265.mkv",url:"https://files.example/dts.mkv"},
         {name:"Débrideur",title:"Film.1080p.webm",infoHash:"a".repeat(40)},
         {name:"Adaptatif",title:"Film.720p",url:"https://files.example/flux/flux.mpd"},
+        {name:"Langues",title:"Film.MULTI.720p.x264.mkv",url:"https://files.example/langues.mkv"},
         {name:"Direct",title:"Film.720p.webm",url:"https://files.example/film.webm"}]});
     }
     if(url.host==="files.example"&&/^\/(film|long)\.webm$/.test(at)) {
       const data=readFileSync(at==="/long.webm"?long:video),range=/bytes=(\d+)-/.exec(route.request().headers().range||""),from=Number(range?.[1]||0);
-      return route.fulfill({status:206,contentType:"video/webm",headers:{"accept-ranges":"bytes","content-range":`bytes ${from}-${data.length-1}/${data.length}`},body:data.subarray(from)});
+      return route.fulfill({status:206,contentType:"video/webm",headers:{"access-control-allow-origin":"https://autre.example","accept-ranges":"bytes","content-range":`bytes ${from}-${data.length-1}/${data.length}`},body:data.subarray(from)});
+    }
+    if(url.host==="files.example"&&at==="/langues.mkv") { // Cet hébergeur accepte les pages web, sans montrer Content-Range.
+      const data=readFileSync(languages),range=/bytes=(\d+)-(\d*)/.exec(route.request().headers().range||""),from=Number(range?.[1]||0),to=Math.min(range?.[2]?Number(range[2]):data.length-1,data.length-1);
+      return route.fulfill({status:206,contentType:"video/x-matroska",headers:{"access-control-allow-origin":"*","accept-ranges":"bytes","content-range":`bytes ${from}-${to}/${data.length}`},body:data.subarray(from,to+1)});
     }
     if(url.host==="api.alldebrid.com") {
       assert.equal(route.request().headers().authorization,"Bearer cle-de-test");
@@ -174,8 +184,8 @@ try {
   await page.getByText(/En panne :/).waitFor();
   await page.locator('.affiche img[src="https://btttr.cc/poster/imdb/poster-default/tt0000011.jpg?lang=fr"]').waitFor();
   const links=page.locator(".ligne");
-  assert.equal(await links.count(),4);
-  assert.match(await links.last().innerText(),/Illisible ici : son DTS/);
+  assert.equal(await links.count(),5);
+  assert.match(await links.last().innerText(),/Illisible ici : vidéo HEVC/);
   await shot("4-liens");
   // Lecteur : la page de l'application PC, posée sur la vidéo.
   const player=page.frameLocator("iframe.commandes"),control=name=>player.getByRole("button",{name,exact:true}),engine=name=>page.locator(`.scene[data-moteur=${name}]`).waitFor();
@@ -190,9 +200,37 @@ try {
   await control("Ajuster").click();assert.equal(await page.evaluate(()=>document.querySelector("video").style.objectFit),"cover");
   await control("Plein écran").click();await page.waitForFunction(()=>document.fullscreenElement?.className==="scene");
   await reveal();await control("Quitter le plein écran").click();await page.waitForFunction(()=>!document.fullscreenElement);
+  // Cet hébergeur refuse les pages web : le menu Audio dit pourquoi il n'y a pas de choix.
+  await reveal();await control("Audio").click();await player.getByText(/ne laisse pas une page web lire ses pistes/).waitFor();await page.waitForTimeout(400);await shot("5d-audio-refus");await page.keyboard.press("Escape");
+  await quit();
+  // Fichier à trois langues : le français démarre seul, puis on change pendant la lecture.
+  await page.getByRole("button",{name:/Langues/}).click();await engine("pistes");await playing();
+  const note=async hertz=>{
+    await page.evaluate(async()=>{const v=document.querySelector("video");if(globalThis.ecoute?.v===v)return;
+      const c=new AudioContext(),a=c.createAnalyser();a.fftSize=8192;a.smoothingTimeConstant=0;c.createMediaElementSource(v).connect(a);a.connect(c.destination);await c.resume();globalThis.ecoute={v,a,c};});
+    await page.waitForFunction(wanted=>{const {a,c}=ecoute,d=new Float32Array(a.frequencyBinCount);a.getFloatFrequencyData(d);const top=Math.max(...d);return top>-80&&Math.abs(d.indexOf(top)*c.sampleRate/8192-wanted)<15;},hertz,{polling:200});
+  };
+  await note(880);
+  const menu=async()=>{await reveal();await control("Audio").click();};
+  await menu();const voices=player.locator("#audioTrackList .track-row");await voices.nth(2).waitFor();await page.waitForTimeout(400);await shot("5e-langues");
+  assert.deepEqual((await voices.allInnerTexts()).map(t=>t.split("\n")[0]),["Anglais • Opus mono","Français • Dolby Digital 5.1","Espagnol • DTS mono"]);
+  assert.match(await player.locator("#audioTrackList .track-row.selected").innerText(),/Français/);
+  const moment=()=>page.evaluate(()=>document.querySelector("video").currentTime);
+  let was=await moment();await voices.nth(0).click();await note(440);assert.ok(await moment()>=was&&await moment()<was+8,"La lecture continue au même endroit");
+  await menu();await player.locator("#audioTrackList .track-row.selected",{hasText:"Anglais"}).waitFor();
+  await voices.nth(2).click();await note(1760);
+  await page.evaluate(()=>{document.querySelector("video").currentTime=50});await page.waitForFunction(()=>document.querySelector("video").currentTime>50.5);await note(1760);
+  await page.evaluate(()=>{document.querySelector("video").currentTime=5});await page.waitForFunction(()=>{const t=document.querySelector("video").currentTime;return t>5.5&&t<20});await note(1760);
+  // Moteur du navigateur choisi à la main : la première piste, puis retour à une autre langue.
+  await reveal();await control("Moteur de lecture et options du navigateur").click();await page.getByRole("dialog").getByRole("button",{name:"Lecteur du navigateur"}).click();await engine("navigateur");
+  await page.waitForFunction(()=>document.querySelector("video").currentTime>5.5);
+  await menu();await player.locator("#audioTrackList .track-row.selected",{hasText:"Anglais"}).waitFor();
+  was=await moment();await voices.nth(1).click();await engine("pistes");await page.waitForFunction(at=>document.querySelector("video").currentTime>at+1,was);await note(880);{const now=await moment();assert.ok(now>=was-1,`${was} puis ${now}`);}
+  await quit();
+  await page.getByRole("button",{name:/Direct/}).click();await playing();await reveal();
   await control("Moteur de lecture et options du navigateur").click();await page.waitForTimeout(200);await shot("5a-options");
   await page.getByRole("dialog").getByRole("button",{name:"Shaka Player"}).click();await engine("shaka");await playing();
-  await reveal();await control("Sources").click();await player.locator("#sourceList .track-row").nth(3).waitFor();await page.waitForTimeout(400);await shot("5b-sources");
+  await reveal();await control("Sources").click();await player.locator("#sourceList .track-row").nth(4).waitFor();await page.waitForTimeout(400);await shot("5b-sources");
   await player.locator("#sourceList .track-row",{hasText:"Adaptatif"}).click();
   await page.waitForFunction(()=>document.querySelector("video").currentTime<1||document.querySelector("video").currentTime>1.5);await playing();
   await quit();
@@ -246,7 +284,7 @@ try {
   await section("lecteur");await pick(/^Lecteur/,/^Interne/);
   await section("selection");await page.getByLabel("Masquer les liens illisibles").check();
   await page.goto(base+"/web/#/titre/movie/tmdb:11");await page.getByText("Liens illisibles masqués : 1.").waitFor();
-  assert.equal(await page.locator(".ligne").count(),3);
+  assert.equal(await page.locator(".ligne").count(),4);
 
   // Sous-titres : français choisi tout seul, bruitages retirés, délai, puis choix à la main.
   await section("soustitres");await pick(/^Langue des sous-titres préférée/,"Français");

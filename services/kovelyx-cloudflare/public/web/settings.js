@@ -166,7 +166,7 @@ export async function settingsPage(asked, ctx) {
     },
     lecture: () => [group("Réglages de lecture et de médias", ["lecteur", "selection", "episodes", "audio", "soustitres"].map(link))],
     lecteur: () => [here(), group("Lecteur",
-      choice("Lecteur", null, { interne: ["Interne", "La vidéo s’ouvre dans cette page."], externe: ["Externe", "La vidéo s’ouvre dans VLC. À choisir pour les sons DTS et Dolby."] }, prefs.player, set("player")),
+      choice("Lecteur", null, { interne: ["Interne", "La vidéo s’ouvre dans cette page."], externe: ["Externe", "La vidéo s’ouvre dans VLC. À choisir si un fichier reste muet."] }, prefs.player, set("player")),
       choice("Moteur de lecture", null, ENGINES, prefs.engine, set("engine"))),
     group("Interface du lecteur",
       pref("loadingOverlay", "Afficher la superposition de chargement", "Afficher la superposition de chargement initiale pendant le démarrage d’un flux."),
@@ -234,7 +234,9 @@ export async function settingsPage(asked, ctx) {
       return [group("Licence de l’app", text("Kovelyx", "Code source : ", out("https://github.com/anderson76389/Kovelyx", "Kovelyx sur GitHub"), ". Distribué sous la licence GNU General Public License v3.0."),
         text("Police JetBrains Sans", out("./lecteur/fonts/OFL.txt", "Licence SIL Open Font 1.1"), "."), text("Icônes Material Symbols", "© Google, licence Apache 2.0.")),
       group("Données et services", text("The Movie Database (TMDB)", "Ce produit utilise l'API TMDB, mais n'est ni approuvé ni certifié par TMDB.")),
-      group("Licence de lecture", text("Shaka Player", "© Google, ", out("./vendor/shaka/LICENSE", "licence Apache 2.0"), "."))];
+      group("Licence de lecture", text("Shaka Player", "© Google, ", out("./vendor/shaka/LICENSE", "licence Apache 2.0"), "."),
+        text("Mediabunny", "© Vanilagy et contributeurs, ", out("./vendor/mediabunny/LICENSE", "licence MPL 2.0"), ". Lit les pistes audio des fichiers."),
+        text("FFmpeg", "Décodeurs Dolby et DTS, ", out("./vendor/mediabunny/LICENSE-ffmpeg-LGPLv2.1", "licence LGPL 2.1"), "."))];
     },
   };
 
