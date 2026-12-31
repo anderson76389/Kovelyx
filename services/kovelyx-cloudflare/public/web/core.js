@@ -104,7 +104,7 @@ export class Account {
     ]);
     return {
       state, syncedAt: Date.now(),
-      collections: arrangeCollections(collections || [], layout),
+      catalogue: { collections, layout }, collections: arrangeCollections(collections || [], layout),
       addons: (row("addons", "installed")?.payload?.items || []).filter(item => item.enabled !== false && /^https:\/\//.test(item.url || "")),
       tmdbKey: access.tmdbKey, traktId: access.traktClientId, language: normalizeLanguage(setting("metadata_language_v1").language),
       posters: setting("visual_custom_poster_v1"),
@@ -140,6 +140,32 @@ export class Account {
     Object.assign(session, await this.derive(session.profile.id, session.state)); this.news = false;
     if (JSON.stringify(session.addons) !== addons) delete session.manifests;
     return true;
+  }
+  /** Envoie un catalogue par blocs, puis le rend visible d'un coup. Même découpage que CatalogueSnapshotEngine. */
+  async saveCatalogue(session, kind, value, revision, progress) {
+    const text = JSON.stringify(value), bytes = new TextEncoder().encode(text), parts = splitCatalogue(text), profileId = session.profile.id;
+    if (bytes.length > 4000000 || parts.length > 700) throw new ApiError("Les collections dépassent 4 Mo : elles ne peuvent pas être synchronisées.");
+    const sha256 = await digest(bytes), id = `preferences|catalogue_${kind}`;
+    if (session.state.rows[id]?.payload?.sha256 !== sha256 || session.state.rows[id].deleted) {
+      try {
+        let next = 0, done = 0;
+        await Promise.all(Array.from({ length: 6 }, async () => {
+          while (next < parts.length) {
+            const index = next++;
+            await this.call("/v1/catalogue-chunk", { profileId, category: "catalogues", itemKey: `snapshot:${kind}:${sha256}:${String(index).padStart(6, "0")}`, revision: 0, deleted: false, payload: { index, text: parts[index] } });
+            progress?.(++done, parts.length);
+          }
+        }));
+        await this.call("/v1/catalogue-manifest", { profileId, kind, sha256, parts: parts.length, utf8Bytes: bytes.length, revision });
+      } catch (error) {
+        if (error.status === 409) throw new ApiError("Les collections viennent de changer sur un autre appareil. Annulez les changements, puis recommencez.", 409);
+        throw error;
+      }
+      session.state.rows[id] = { category: "preferences", itemKey: `catalogue_${kind}`, payload: { schema: 1, sha256, parts: parts.length, utf8Bytes: bytes.length }, revision: revision + 1, deleted: false, updatedAt: Date.now() };
+      await this.store?.set(`catalogue:${profileId}:${kind}`, { sha256, value });
+    }
+    session.catalogue = { ...session.catalogue, [kind]: value };
+    session.collections = arrangeCollections(session.catalogue.collections || [], session.catalogue.layout);
   }
   /** Ajoute ou retire un titre de la bibliothèque. */
   async saveLibrary(session, item, on) {
@@ -208,8 +234,7 @@ export class Account {
     }
     const text = parts.join("");
     const bytes = new TextEncoder().encode(text);
-    const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(b => b.toString(16).padStart(2, "0")).join("");
-    if (parts.length !== head.parts || digest !== head.sha256)
+    if (parts.length !== head.parts || await digest(bytes) !== head.sha256)
       throw new ApiError("Les collections viennent de changer sur un autre appareil. Rechargez la page.");
     const value = JSON.parse(text);
     await this.store?.set(name, { sha256: head.sha256, value });
@@ -253,6 +278,18 @@ export class LocalCopy {
     if (!this.durable) return;
     try { await (await caches.open(LocalCopy.name)).put(this.path(name), new Response(blob, { headers: { "x-version": version } })); } catch { /* facultatif */ }
   }
+}
+
+const digest = async bytes => [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(b => b.toString(16).padStart(2, "0")).join("");
+/** Blocs de 6 000 caractères, sans jamais couper un emoji en deux. */
+export function splitCatalogue(text) {
+  const parts = [];
+  for (let from = 0; from < text.length;) {
+    let to = Math.min(from + 6000, text.length);
+    if (to < text.length && /[\uD800-\uDBFF]/.test(text[to - 1])) to--;
+    parts.push(text.slice(from, to)); from = to;
+  }
+  return parts;
 }
 
 /* ---------- Bibliothèque ---------- */
@@ -343,16 +380,17 @@ export function discoverQuery(source, page) {
 
 /** Liste publique Trakt : mêmes paramètres que TraktPublicListSourceResolver. */
 async function loadTraktList(session, source, page) {
-  if (!session.traktId) throw new ApiError("Aucune clé Trakt partagée sur ce profil. Sur PC : Paramètres, Suivi, clés Trakt, puis « Partager mes accès catalogues » dans TMDB.");
+  const own = await session.trakt?.headers().catch(() => null); // connecté : les listes privées s'ouvrent aussi
+  if (!session.traktId && !own) throw new ApiError("Aucune clé Trakt partagée sur ce profil. Sur PC : Paramètres, Suivi, clés Trakt, puis « Partager mes accès catalogues » dans TMDB.");
   if (!(source.traktListId > 0)) throw new ApiError("Cette liste Trakt n'a pas de numéro.");
   const tv = ["tv", "series", "show"].includes(source.mediaType?.toLowerCase()), kind = tv ? "show" : "movie", limit = 50;
   const query = new URLSearchParams({ extended: "full,images", page, limit, sort_by: traktSort(source.sortBy), sort_how: source.sortHow?.toLowerCase() === "desc" ? "desc" : "asc" });
   let answer;
-  try { answer = await getJson(`${TRAKT}lists/${source.traktListId}/items/${kind}?${query}`, { headers: { accept: "application/json", "trakt-api-version": "2", "trakt-api-key": session.traktId } }, "Trakt"); }
+  try { answer = await getJson(`${TRAKT}lists/${source.traktListId}/items/${kind}?${query}`, { headers: { accept: "application/json", "trakt-api-version": "2", "trakt-api-key": session.traktId, ...(own || {}) } }, "Trakt"); }
   catch (error) {
     if ([401, 403, 404].includes(error.status)) throw new ApiError("Cette liste Trakt est privée ou n'existe plus.");
     if (error.status) throw error;
-    throw new ApiError(`Trakt refuse cette page. Dans votre application Trakt (trakt.tv, Settings, Your API Apps), ajoutez ${SERVER} dans « Javascript (cors) origins », puis réessayez.`);
+    throw new ApiError("Trakt ne répond pas à cette page. Réessayez, ou vérifiez la clé Trakt partagée par ce profil.");
   }
   const rows = answer.data, pages = Number(answer.headers.get("x-pagination-page-count")) || (rows.length === limit ? page + 1 : page);
   return { items: rows.map(row => traktItem(row[kind], tv)).filter(Boolean), next: rows.length && page < pages ? page + 1 : null };

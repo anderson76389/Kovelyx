@@ -20,6 +20,7 @@ export const FIELDS = {
   subPreferredOnly: plain(PLAYER, "subtitle_show_only_preferred_languages"), subForced: plain(PLAYER, "subtitle_use_forced_subtitles"),
   subSdh: plain(PLAYER, "subtitle_strip_sdh"), subBold: plain(PLAYER, "subtitle_bold"), subOutline: plain(PLAYER, "subtitle_outline_enabled"),
   nextEpisode: plain(PLAYER, "stream_auto_play_next_episode_enabled"), bingeGroup: plain(PLAYER, "stream_auto_play_reuse_binge_group"),
+  skipIntro: plain(PLAYER, "skip_intro_enabled"),
   theme: typed("visual_theme_v1", "selected_theme", "string"), themeColors: typed("visual_theme_v1", "custom_theme_colors", "string"), amoled: typed("visual_theme_v1", "amoled_enabled", "boolean"),
   sizeBadges: typed("visual_stream_badges_v1", "show_file_size_badges", "boolean"),
   continueWatching: nested("visual_continue_watching_v1", "isVisible"), blurNext: nested("visual_continue_watching_v1", "blur_continue_watching_next_up"),

@@ -1,6 +1,7 @@
 // Lecteur de Kovelyx Web : la page du lecteur PC (dossier lecteur/) posée sur la vidéo du navigateur.
 import { allEpisodes } from "./core.js";
 import { StreamSearch, sizeLabel } from "./liens.js";
+import { creditsStart, findPassages, passageAt } from "./passages.js";
 import { subtitleMenu } from "./menu-soustitres.js";
 import { REASONS, openFile, playFile, trackLabel } from "./pistes.js";
 import { ENGINES, adaptive, embeddedTracks, externalLink, firstTrack, start } from "./player.js";
@@ -60,6 +61,7 @@ export function openPlayer(host, first, { h, session, account, prepare, leave, l
   let media = null, search = null, unwatch = null, file = null, title = "", used = "navigateur";
   let own = null, opened = null; // own : lecture par pistes.js ; opened : fichier dont la page connaît les pistes
   let engine = null, stopEngine = null, stopFollow = null, attempt = 0, closed = false, started = false;
+  let passages = [], passage = null, passed = new Set();
   let list = [], next = null, nextBusy = false, nextShown = false, chosen = null; // chosen : épisode ouvert dans le panneau des flux
   let ready = false, queued = false, once = {};
   const state = { ...LABELS, ...themeState(), showExternalPlayer: true, isPlaying: true, isLoading: true, volumeLevel: prefs.volume,
@@ -120,7 +122,7 @@ export function openPlayer(host, first, { h, session, account, prepare, leave, l
   }
   async function play(target) {
     const mine = ++attempt, alive = () => mine === attempt && !closed;
-    stopFollow?.(); stopFollow = null;
+    stopFollow?.(); stopFollow = null; passages = []; passed = new Set(); showPassage(null);
     const old = stopEngine; stopEngine = null; engine = null; own = null; started = false; nextBusy = false; nextShown = false;
     subtitles.close(); notice.replaceChildren(); video.pause();
     ({ media = null, file = null } = target); if (target.title) title = target.title;
@@ -141,7 +143,11 @@ export function openPlayer(host, first, { h, session, account, prepare, leave, l
     if (!alive()) return;
     const saved = media && findProgress(session.state.rows, media.item, media.episode);
     const resume = target.at ?? (saved && !isDone(saved) && saved.lastPositionMs >= 10000 ? saved.lastPositionMs / 1000 : 0);
-    if (media) stopFollow = follow(video, account, session, media.item, media.episode);
+    if (media) {
+      const stops = [follow(video, account, session, media.item, media.episode), session.trakt.follow(video, media.item, media.episode)];
+      stopFollow = () => { for (const end of stops) end(); };
+      if (prefs.skipIntro) void findPassages(media.item, media.episode).then(found => { if (alive()) passages = found; });
+    }
     video.addEventListener("loadedmetadata", () => {
       if (!alive()) return;
       video.defaultPlaybackRate = video.playbackRate = Number(prefs.speed);
@@ -231,9 +237,21 @@ export function openPlayer(host, first, { h, session, account, prepare, leave, l
     }
     playEpisode(entry, episode, found);
   }
+  function showPassage(found) {
+    if (found === passage) return;
+    passage = found;
+    push(found ? { skipPromptVisible: true, skipPromptLabel: found.label, skipPromptStartMs: found.start * 1000, skipPromptEndMs: found.end * 1000, skipPromptDismissed: false } : { skipPromptVisible: false });
+  }
+  function skipPassage() { if (!passage) return; const { end } = passage; passed.add(passage); showPassage(null); seek(end); }
+  /** Bouton « Passer », ou passage automatique une seule fois : revenir en arrière laisse regarder. */
+  function watchPassages() {
+    showPassage(started && video.duration >= 121 ? passageAt(passages, video.currentTime, video.duration) : null);
+    if (passage && prefs.autoSkip && !passed.has(passage) && !video.seeking) { const { label } = passage; skipPassage(); toast(label.replace("Passer", "Passé :")); }
+  }
   function watchEnd() {
+    watchPassages();
     if (!next || !(video.duration > 0)) return;
-    const near = video.ended || (video.duration > 60 && video.currentTime / video.duration * 100 >= Number(prefs.nextThreshold));
+    const credits = creditsStart(passages, video.duration), near = video.ended || (credits !== null && video.currentTime >= credits) || (video.duration > 60 && video.currentTime / video.duration * 100 >= Number(prefs.nextThreshold));
     if (near === nextShown) return;
     nextShown = near; if (!near) nextBusy = false; // retour en arrière : le décompte s'arrête
     push({ nextEpisodeVisible: near, nextEpisodeStatus: "" });
@@ -298,6 +316,7 @@ export function openPlayer(host, first, { h, session, account, prepare, leave, l
     backToEpisodes() { chosen?.unwatch(); chosen = null; push({ episodeStreamsVisible: false }); },
     reloadEpisodeStreams() { if (chosen) openEpisode(chosen.episode); },
     selectEpisodeStream(index) { const entry = chosen?.search.found.find(value => value.index === index); if (entry) { const { episode, search: found } = chosen; commands.backToEpisodes(); playEpisode(entry, episode, found); } },
+    skipInterval: skipPassage,
     playNextEpisode() { void goNext(false); },
   };
   // L'état de lecture est rappelé tout de suite : la page du lecteur attend cette réponse.

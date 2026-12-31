@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {traktItem,addonUrl,arrangeCollections,compatibility,discoverQuery,flatten,normalizeLanguage,pickFile,sortItems,supportsStream} from "../public/web/core.js";
+import {splitCatalogue,traktItem,addonUrl,arrangeCollections,compatibility,discoverQuery,flatten,normalizeLanguage,pickFile,sortItems,supportsStream} from "../public/web/core.js";
 import {buildBttr,parseBttr,posterFor,posterIds,resolvePoster} from "../public/web/posters.js";
 import {continueWatching,findProgress,historyRows,isWatched,markRows} from "../public/web/progress.js";
 import {audioRank,decode,languageCode,languageName,parseSubtitles,rank,stripSdh,styleRule,wanted} from "../public/web/subtitles.js";
@@ -10,6 +10,9 @@ import {StreamSearch,sizeLabel} from "../public/web/liens.js";
 import {sourceItems,themeState} from "../public/web/lecteur.js";
 import {migrate,palette} from "../public/web/prefs.js";
 import {FIELDS,readShared} from "../public/web/synchro.js";
+import {moveCollection,newDraft,numberIn,ordered,problemIn,removeCollection,rename,setEnabled} from "../public/web/collections.js";
+import {creditsStart,passageAt,readPassages} from "../public/web/passages.js";
+import {Trakt,historyBody,scrobbleBody} from "../public/web/trakt.js";
 import {CATEGORIES,PAGES,searchSettings} from "../public/web/settings.js";
 import {outdated} from "../scripts/sync-web-player.mjs";
 
@@ -168,6 +171,40 @@ test("vu, non vu : mêmes lignes que l'application, reprise effacée",()=>{
   const after={"watched_items|series:tt5:1:2":on[0],"watched_items|series:tt5:-1:-1":{category:"watched_items",payload:{}}};
   assert.deepEqual(continueWatching(after).map(e=>[e.episodeNumber,e.next]),[[2,true]]);assert.deepEqual(continueWatching(after,["tt5|1|2"]),[]);
   assert.deepEqual(markRows(after,item,[{season:1,number:2}],false).map(r=>r.itemKey),["series:tt5:1:2","series:tt5:-1:-1"]);
+});
+test("collections : ordre, masquage et suppression sans toucher aux catalogues d'extensions",()=>{
+  const item=(id,order,more)=>({is_collection:true,collection_id:id,enabled:true,order,...more}),addon={addon_id:"x",type:"movie",catalog_id:"top",enabled:true,order:1};
+  const session={state:{rows:{"preferences|catalogue_layout":{revision:4}}},catalogue:{collections:["a","b","c"].map(id=>({id,title:id,inconnu:1,folders:[]})),layout:{autre:true,items:[item("a",0,{custom_title:"Alias"}),addon,item("b",2)]}}};
+  const draft=newDraft(session),names=()=>ordered(draft).map(e=>e.collection.id).join("");
+  assert.deepEqual(draft.revisions,{collections:0,layout:4});assert.equal(names(),"abc");
+  assert.ok(moveCollection(draft,"b",-1));assert.equal(names(),"bac");assert.equal(draft.layout.items[1].addon_id,"x");
+  assert.ok(!moveCollection(draft,"b",-1));setEnabled(draft,"c",false);assert.equal(ordered(draft)[2].on,false);
+  assert.deepEqual([...draft.dirty],["layout"],"Un changement d'ordre n'envoie pas toutes les collections");
+  rename(draft,draft.collections[0],"Neuf");assert.equal(draft.layout.items.find(i=>i.collection_id==="a").custom_title,"");
+  removeCollection(draft,"b");assert.equal(names(),"ac");assert.equal(draft.collections[0].inconnu,1);assert.equal(draft.layout.autre,true);
+  assert.equal(session.catalogue.collections.length,3,"L'original ne change qu'à l'enregistrement");
+  assert.equal(problemIn(draft.collections),"");assert.match(problemIn([{id:"a",title:"A",folders:[{id:"f",title:"F",sources:[{provider:"trakt"}]}]}]),/incomplète/);
+  assert.deepEqual([numberIn("12"),numberIn("https://www.themoviedb.org/list/34-nom"),numberIn("nom")],[12,34,0]);
+  const text="a".repeat(5999)+"🎬"+"b".repeat(10),parts=splitCatalogue(text);assert.equal(parts.join(""),text);assert.equal(parts[0].length,5999);
+});
+test("passages : intro proposée, générique final laissé à l'épisode suivant",()=>{
+  const list=readPassages({intro:[{start_ms:null,end_ms:60000}],credits:[{start_ms:1500000,end_ms:null}],recap:null,preview:[{start_ms:1,end_ms:2}]});
+  assert.deepEqual(list.map(r=>[r.type,r.start,r.end]),[["intro",0,60],["credits",1500,null]]);
+  assert.equal(passageAt(list,10,1600).label,"Passer l’intro");assert.equal(passageAt(list,60,1600),null);assert.equal(passageAt(list,1550,1600),null);
+  assert.equal(creditsStart(list,1600),1500);assert.equal(creditsStart(list,1400),null);assert.deepEqual(readPassages({error:"x"}),[]);
+});
+test("Trakt : formats, jeton renouvelé une fois, connexion perdue oubliée",async()=>{
+  const item={type:"series",imdbId:"tt5",tmdbId:9};
+  assert.deepEqual(scrobbleBody(item,{season:"1",number:"2"},33.333),{show:{ids:{imdb:"tt5",tmdb:9}},episode:{season:1,number:2},progress:33.33});
+  assert.deepEqual(historyBody(item,[{season:1,number:2},{season:1,number:3}]).shows[0].seasons,[{number:1,episodes:[{number:2},{number:3}]}]);
+  let kept={clientId:"c",secret:"s",access:"vieux",refresh:"r",until:0},paths=[];
+  const trakt=new Trakt(()=>kept,value=>{kept=value}),old=globalThis.fetch;
+  try {
+    globalThis.fetch=async(url,o)=>{paths.push(new URL(url).pathname);return paths.at(-1)==="/oauth/token"?Response.json({access_token:"neuf",refresh_token:"r2",expires_in:86400}):Response.json({},{status:o.headers.authorization==="Bearer neuf"?201:401});};
+    await Promise.all([trakt.mark(item,[{season:1,number:2}],true),trakt.mark(item,[{season:1,number:2}],false)]);
+    assert.deepEqual(paths.sort(),["/oauth/token","/sync/history","/sync/history/remove"]);
+    kept.access="refusé";await assert.rejects(trakt.mark(item,[],true),/expiré/);assert.equal(trakt.connected,false);
+  } finally {globalThis.fetch=old;}
 });
 test("listes Trakt : fiche au format de la page",()=>{
   const got=traktItem({title:"F",year:2020,ids:{tmdb:3},images:{poster:["media.trakt.tv/a.webp"]}},false);

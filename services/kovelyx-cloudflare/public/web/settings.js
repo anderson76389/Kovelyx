@@ -1,5 +1,6 @@
 // Page Paramètres : mêmes sections, mêmes noms et même ordre que l'application PC (docs/SETTINGS_ORGANIZATION.md).
 import { AllDebrid, ApiError, browserSupport, manifests, normalizeLanguage } from "./core.js";
+import { collectionsPage } from "./collections.js";
 import { ENGINES } from "./player.js";
 import { POSTER_SCREENS, buildBttr, parseBttr, resolvePoster } from "./posters.js";
 import { BACKGROUNDS, FITS, OUTLINE_COLORS, SPEEDS, TEXT_COLORS, THEMES, SHARED, applyAppearance, palette, prefs, resetPrefs, setPref, subtitleStyle } from "./prefs.js";
@@ -28,13 +29,13 @@ export const PAGES = {
   contenu: { title: "Contenu et découverte", help: "Gérez les addons et sources de découverte.", icon: "explore", parent: "medias" },
   lecture: { title: "Lecture", help: "Réglez le lecteur, les sous-titres et la lecture automatique.", icon: "play_arrow", parent: "medias" },
   integrations: { title: "Services et métadonnées", help: "Connectez les services TMDB et MDBList.", icon: "link", parent: "services" },
-  suivi: { title: "Suivi", help: "Trakt et Simkl.", icon: "sync", parent: "services", blocked: IN_APP },
+  suivi: { title: "Suivi", help: "Trakt et Simkl.", icon: "sync", parent: "services" },
   notifications: { title: "Notifications", help: "Alertes de sortie d’épisodes.", icon: "notifications", parent: "systeme", blocked: IN_APP },
   avance: { title: "Avancé", help: "Réglez le démarrage, les profils, l’affichage et le cache.", icon: "tune", parent: "systeme" },
   contributeurs: { title: "Supporters et contributeurs", help: "Les personnes qui ont fait avancer le projet.", icon: "favorite", parent: "systeme", blocked: IN_APP },
   licences: { title: "Licences et attributions", help: "Consultez les sources de données, remerciements et licences.", icon: "info", parent: "systeme" },
   accueil: { title: "Écran d’accueil", help: "Choisissez et rangez les catalogues.", icon: "home", parent: "disposition", blocked: IN_APP },
-  collections: { title: "Collections", help: "Créez et rangez vos collections.", icon: "collections_bookmark", parent: "disposition", blocked: IN_APP },
+  collections: { title: "Collections", help: "Créez et rangez vos collections.", icon: "collections_bookmark", parent: "disposition" },
   continuer: { title: "Continuer à regarder", help: "Affichez, masquez et ajustez le bandeau Continuer à regarder.", icon: "play_circle", parent: "disposition" },
   affiches: { title: "Personnalisation des affiches", help: "Choisissez la source, la taille et les écrans des affiches.", icon: "photo_library", parent: "disposition" },
   survol: { title: "Aperçu au survol", help: "Agrandit une affiche sous la souris.", icon: "mouse", parent: "disposition", blocked: IN_APP },
@@ -62,6 +63,7 @@ export async function settingsPage(asked, ctx) {
   let category = section; while (PAGES[category]) category = PAGES[category].parent;
   const message = h("div", { class: "retour", role: "status" });
   const say = text => message.replaceChildren(h("p", { class: "note" }, text));
+  if (ctx.flash) say(ctx.flash);
   const save = async (key, payload, after) => {
     say("Enregistrement…");
     try { await account.saveSetting(session, key, payload); after?.(); if (alive()) say("Réglage enregistré sur le profil."); }
@@ -154,6 +156,25 @@ export async function settingsPage(asked, ctx) {
         group("Affichage", toggle("Noir AMOLED", "Utilise des fonds noirs purs pour les écrans OLED.", prefs.amoled, tag("amoled", on => { setPref("amoled", on); applyAppearance(); })))];
     },
     disposition: () => [group("Accueil", ["accueil", "collections", "continuer", "affiches", "survol"].map(link)), group("Flux", link("flux")), group("Fiches", link("fiches"))],
+    suivi() {
+      const trakt = session.trakt, again = flash => void settingsPage("suivi", { ...ctx, flash }), simkl = group("Simkl", blocked("Simkl"));
+      if (trakt.connected) return [group("Trakt", info("Statut", "Connecté", "La lecture et les titres marqués comme vus partent aussi vers Trakt.", true), action("Se déconnecter de Trakt", null, async () => { await trakt.disconnect(); again("Trakt est déconnecté."); }, true)), simkl];
+      const client = h("input", { type: "text", autocomplete: "off", required: true }), secret = h("input", { type: "password", autocomplete: "off", required: true }), result = h("div", { role: "status" });
+      if (session.traktId) client.value = session.traktId;
+      const form = h("form", { class: "carte r-ajout", onsubmit: async event => {
+        event.preventDefault(); result.replaceChildren(h("p", { class: "attente" }, "Demande du code…"));
+        const open = () => alive() && form.isConnected;
+        try {
+          const step = await trakt.begin(client.value.trim(), secret.value.trim(), open);
+          result.replaceChildren(h("p", {}, "Ouvrez ", h("a", { href: step.url, target: "_blank", rel: "noopener noreferrer" }, step.url.replace("https://", "")), " et entrez ce code :"), h("p", { class: "r-code" }, step.code), h("p", { class: "attente" }, "En attente de votre accord…"));
+          if (await step.wait()) { if (open()) again("Trakt est connecté."); }
+        } catch (error) { if (open()) result.replaceChildren(failure(error)); }
+      } }, h("h2", {}, "Connecter Trakt"), h("p", { class: "meta" }, "Utilisez l’application Trakt que vous avez créée pour Kovelyx (trakt.tv, Settings, Your API Apps)."),
+      h("label", {}, "Identifiant client", client), h("label", {}, "Secret client", secret), h("button", { class: "bouton" }, "Obtenir un code"), result,
+      h("p", { class: "meta" }, "Le secret reste dans ce navigateur et n’est envoyé qu’à Trakt. Il est effacé à la déconnexion."));
+      return [form, simkl];
+    },
+    collections: () => collectionsPage({ h, session, account, alive, failure, group, button, toggle, choice, texts, message, say, onSaved: flash => void settingsPage("collections", { ...ctx, flash }) }),
     continuer: () => [mixed(), group("Visibilité", pref("continueWatching", "Afficher Continuer à regarder", "Afficher le bandeau Continuer à regarder sur l’écran d’accueil.")),
       group("À suivre", pref("blurNext", "Flouter le contenu non vu dans Continuer à regarder", "Floute les vignettes du prochain épisode dans Continuer à regarder pour éviter les spoilers."))],
     flux: () => [mixed(), group("Style Fusion", pref("sizeBadges", "Badges de taille", "Affiche les badges de taille de fichier dans les résultats de flux et les panneaux de source du lecteur."),
@@ -189,7 +210,8 @@ export async function settingsPage(asked, ctx) {
       pref("nextEpisode", "Lecture automatique de l’épisode suivant", "Rechercher et lire automatiquement l’épisode suivant lorsque le seuil est atteint."),
       pref("bingeGroup", "Préférer le groupe binge", "Lors de la lecture automatique, préférer un flux du même groupe binge que le flux actuel."),
       slider("Pourcentage de seuil", "Afficher la carte de l’épisode suivant lorsque la lecture atteint ce pourcentage.", { min: 90, max: 100, step: 0.5, value: prefs.nextThreshold, unit: " %" }, set("nextThreshold"))),
-    group("Passer les segments", blocked("Passage automatique", "Intros, résumés et génériques."))],
+    group("Passer les segments", pref("skipIntro", "Passer l’intro/outro/récap", "Afficher un bouton de saut lors des segments d’intro, d’outro et de récapitulatif détectés."),
+      pref("autoSkip", "Passage automatique", "Passe ces segments sans attendre. Revenir en arrière permet de les regarder.")), small("Les passages viennent de TheIntroDB, un service alimenté par ses utilisateurs. Tous les épisodes n’y sont pas.")],
     audio: () => [mixed(), group("Audio",
       choice("Langue audio préférée", null, { appareil: "Langue de l’appareil", default: "Par défaut", original: "Langue originale", ...languages }, prefs.audio1, set("audio1")),
       choice("Langue audio secondaire", null, { "": "Aucune", ...languages }, prefs.audio2, set("audio2"))),
@@ -315,7 +337,7 @@ export async function settingsPage(asked, ctx) {
 
 // Mots cherchés dans les pages, en plus de leur titre et de leur description.
 const WORDS = {
-  compte: "adresse e-mail statut se deconnecter supprimer", apparence: "theme couleur noir amoled", continuer: "bandeau accueil", affiches: "better posters bttr rpdb tmdb note genre qualite largeur de carte taille",
+  suivi: "trakt simkl scrobble historique connexion", collections: "dossiers listes tmdb trakt addon ordre masquer epingler", compte: "adresse e-mail statut se deconnecter supprimer", apparence: "theme couleur noir amoled", continuer: "bandeau accueil", affiches: "better posters bttr rpdb tmdb note genre qualite largeur de carte taille",
   flux: "badges de taille logo", fiches: "flouter episodes non vus spoilers", lecteur: "interne externe vlc moteur shaka exoplayer chargement pause maintenir accelerer vitesse format image zoom",
   selection: "automatique premier flux manuel masquer illisibles torrent langue vf vostfr", episodes: "suivant automatique groupe binge seuil intro", audio: "langue preferee decodeurs dolby dts hevc mkv son",
   soustitres: "langue taille police couleur contour gras opacite arriere-plan decalage malentendants forces", debrid: "alldebrid real-debrid torbox compte", tmdb: "langue cle api", avance: "reinitialiser remettre a zero", licences: "a propos source shaka police",

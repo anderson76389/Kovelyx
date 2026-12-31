@@ -6,8 +6,8 @@ export const DEFAULTS = { player: "interne", engine: "auto", hideUnreadable: fal
   audio1: "appareil", audio2: "", audioFirst: true, sub1: "aucun", sub2: "", subPreferredOnly: false, subForced: false, subSdh: false,
   subCustom: true, subFont: 18, subBottom: 20, subText: "#FFFFFFFF", subBackground: "transparent", subOutline: true, subOutlineColor: "#FF000000", subBold: false,
   speed: "1", fit: "contain", volume: 1, loadingOverlay: true, pauseOverlay: true, holdSpeed: true, holdValue: "2",
-  autoPlay: false, nextEpisode: false, bingeGroup: true, nextThreshold: "99", continueWatching: true, blurUnwatched: false, dismissed: [], blurNext: false, sizeBadges: true, addonLogos: true };
-export const SHARED = new Set(["audio1", "audio2", "sub1", "sub2", "subPreferredOnly", "subForced", "subSdh", "subBold", "subOutline", "nextEpisode", "bingeGroup",
+  autoPlay: false, nextEpisode: false, bingeGroup: true, nextThreshold: "99", continueWatching: true, blurUnwatched: false, dismissed: [], skipIntro: true, autoSkip: false, blurNext: false, sizeBadges: true, addonLogos: true };
+export const SHARED = new Set(["audio1", "audio2", "sub1", "sub2", "subPreferredOnly", "subForced", "subSdh", "subBold", "subOutline", "nextEpisode", "bingeGroup", "skipIntro",
   "theme", "themeColors", "amoled", "sizeBadges", "continueWatching", "dismissed", "blurNext", "blurUnwatched", "posterWidth"]);
 const only = (values, shared) => Object.fromEntries(Object.entries(values).filter(([name]) => name in DEFAULTS && SHARED.has(name) === shared));
 export const shareable = values => only(values, true);

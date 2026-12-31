@@ -1,6 +1,7 @@
 import {
   Account, AllDebrid, ApiError, LocalCopy, compatibility, details, episodes, folderSources, libraryRows, loadSource, search, streamName,
 } from "./core.js";
+import { forgetDraft } from "./collections.js";
 import { openPlayer } from "./lecteur.js";
 import { StreamSearch, sizeLabel } from "./liens.js";
 import { externalLink } from "./player.js";
@@ -9,10 +10,11 @@ import { applyAppearance, forgetShared, prefs, setPref } from "./prefs.js";
 import { continueWatching, forgetRows, fraction, isWatched, markRows, nextKey } from "./progress.js";
 import { settingsPage } from "./settings.js";
 import { SharedSettings, clearPending } from "./synchro.js";
+import { Trakt } from "./trakt.js";
 
 const vue = document.getElementById("vue");
 const barre = document.getElementById("barre");
-const TOKEN = "kovelyx.web.session", DEBRID = "kovelyx.web.alldebrid", PROFILE = "kovelyx.web.profil";
+const TOKEN = "kovelyx.web.session", DEBRID = "kovelyx.web.alldebrid", TRAKT = "kovelyx.trakt", PROFILE = "kovelyx.web.profil";
 const stored = name => sessionStorage.getItem(name) ?? localStorage.getItem(name);
 const keepSignedIn = () => localStorage.getItem(TOKEN) !== null;
 function store(name, value, durable) {
@@ -53,8 +55,8 @@ const picture = (url, fallback, original) => {
 
 /* ---------- Connexion ---------- */
 function forget() {
-  for (const name of [TOKEN, DEBRID, PROFILE]) store(name, null);
-  shared?.close(); clearPending(); forgetShared(); account = session = shared = null; profiles = []; applyAppearance(); void LocalCopy.clear();
+  for (const name of [TOKEN, DEBRID, PROFILE, TRAKT]) store(name, null);
+  shared?.close(); clearPending(); forgetDraft(); forgetShared(); account = session = shared = null; profiles = []; applyAppearance(); void LocalCopy.clear();
   history.replaceState(null, "", location.pathname);
 }
 async function signOut() { const old = account; forget(); signInPage(); await old?.signOut(); }
@@ -121,6 +123,9 @@ async function openProfile(profile) {
     const data = await account.profileData(profile.id);
     if (mine !== turn) return;
     session = { ...data, profile };
+    // Une connexion Trakt par profil, comme dans l'application.
+    const accounts = () => { try { return JSON.parse(stored(TRAKT)) || {}; } catch { return {}; } };
+    session.trakt = new Trakt(() => accounts()[profile.id], value => { const all = accounts(); if (value) all[profile.id] = value; else delete all[profile.id]; store(TRAKT, Object.keys(all).length ? JSON.stringify(all) : null, keepSignedIn()); });
     shared?.close(); shared = new SharedSettings(account, session); shared.receive(); void shared.flush();
     // Un profil protégé redemande son code à chaque ouverture de la page.
     store(PROFILE, profile.pinEnabled ? null : profile.id, keepSignedIn());
@@ -308,7 +313,7 @@ async function titlePage(type, id, alive) {
     button.draw = draw; return button;
   };
   const words = (on, off) => (button, state) => { button.textContent = state ? on : off; button.setAttribute("aria-pressed", String(state)); };
-  const mark = (rows, on) => account.saveHistory(session, markRows(session.state.rows, item, rows, on));
+  const mark = async (rows, on) => { await account.saveHistory(session, markRows(session.state.rows, item, rows, on)); if (session.trakt.connected) await session.trakt.mark(item, rows, on); };
   const actions = h("div", { class: "actions" }, switcher(words("Retirer de la bibliothèque", "Ajouter à la bibliothèque"), () => libraryRows(session.state.rows, item).length > 0, on => account.saveLibrary(session, item, on)),
     item.type === "movie" && switcher(words("Marquer comme non vu", "Marquer comme vu"), () => isWatched(session.state.rows, item, null), on => mark([null], on)));
   show(h("section", { class: "fiche" }, h("div", { class: "affiche" }, picture(posterFor(session.posters, "details", item), item.name, item.poster)),

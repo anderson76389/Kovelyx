@@ -18,7 +18,7 @@ h2{font-size:19px;margin:0 0 12px}
 main{padding:28px clamp(16px,4vw,48px) 64px}
 .attente,.vide{color:var(--mute)}
 .erreur{color:var(--bad);margin:12px 0}
-input:not([type=checkbox]){width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
+input:not([type=checkbox]),select{width:100%;font:inherit;color:var(--ink);padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel2)}
 label{display:block;margin:0 0 14px;color:var(--mute);font-size:14px}
 label input:not([type=checkbox]){margin-top:5px;color:var(--ink);font-size:16px}
 .bouton{display:inline-block;background:var(--lav);color:var(--sur);font-weight:750;border-radius:10px;padding:11px 20px;text-decoration:none}
@@ -131,3 +131,7 @@ a.r-ligne:hover,button.r-ligne:hover,label.r-ligne:hover{background:color-mix(in
 dialog.fenetre{color:var(--ink);border:1px solid var(--line);margin:auto}dialog.fenetre::backdrop{background:rgba(0,0,0,.6)}
 .fenetre .r-aide{margin:-6px 0 14px}.option small{display:block;font-weight:400;font-size:13px;color:var(--mute)}
 @media(max-width:767px){.r-page{grid-template-columns:1fr}.r-colonne{padding:20px 16px}.r-cote{position:static;height:auto;background:none;padding:20px 16px 0}.r-cote a{display:none}.r-grand{font-size:32px;padding:0;margin:0}.r-sous-page .r-cote{display:none}.r-une{display:none}.r-tout{display:block}.r-ligne{padding:14px 16px}.r-valeur{max-width:38%}.r-rond{width:44px;height:44px}}
+.r-petit{flex:none;padding:8px 12px;margin-left:6px}.r-petit:disabled{opacity:.35}
+.r-ligne.r-champ{flex-wrap:wrap}.r-champ .r-texte{flex:0 0 200px}.r-champ input:not([type=checkbox]){flex:1 1 220px;width:auto;margin:0}
+.r-ajout{max-width:none;margin:16px 0}.r-ajout label[hidden]{display:none}.r-ajout select{margin-top:5px}
+.r-code{font-size:32px;font-weight:700;letter-spacing:.15em;user-select:all}
