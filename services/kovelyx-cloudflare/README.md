@@ -215,6 +215,7 @@ Ne pas synchroniser mots de passe, clés API de débrideurs, secrets OAuth, toke
 - Sous-titres : ceux des extensions, un fichier, ou les pistes que le navigateur montre. Les sous-titres internes d'un MKV restent invisibles dans la plupart des navigateurs.
 - Les affiches personnalisées (Better Posters, RPDB, autre modèle) suivent les mêmes règles que `CustomPosterUrlResolver`. L'affiche d'origine revient si le service n'a pas le titre.
 - Interface du lecteur : `public/web/lecteur/` est la page du lecteur PC (`player-ui`), copiée par `npm run lecteur` et posée sur la vidéo du navigateur. Après un changement du lecteur PC, relancez cette commande : `npm test` échoue si la copie n'est plus à jour. Seuls `pont.js` et `adaptations.css` sont propres au web.
+- Menu : à gauche, comme la barre de Kovelyx TV (`LegacySidebarButton` dans `MainActivity.kt`) : 72 px avec les icônes, ouvert au survol ou au clavier. Sur téléphone, il s'ouvre avec le bouton « Menu ».
 - Paramètres : mêmes rubriques, mêmes noms et même ordre que l'application PC. Une entrée qui n'existe que dans l'application reste visible, grisée.
 - Moteurs : celui du navigateur, Shaka Player 5.4.0 (`vendor/shaka`, Apache 2.0, version compilée d'origine) ou VLC. ExoPlayer n'existe que pour Android.
 - Icônes : Material Symbols Rounded (Google, Apache 2.0) dans `icones.svg`. Police : JetBrains Sans (OFL).

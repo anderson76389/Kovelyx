@@ -8,7 +8,7 @@ import { externalLink } from "./player.js";
 import { posterFor } from "./posters.js";
 import { applyAppearance, forgetShared, prefs, setPref } from "./prefs.js";
 import { continueWatching, forgetRows, fraction, isWatched, markRows, nextKey } from "./progress.js";
-import { settingsPage } from "./settings.js";
+import { icon, settingsPage } from "./settings.js";
 import { SharedSettings, clearPending } from "./synchro.js";
 import { Trakt } from "./trakt.js";
 
@@ -135,17 +135,26 @@ async function openProfile(profile) {
     if (mine === turn && !expired(error)) show(failure(error), h("button", { class: "bouton doux", onclick: profilePage }, "Retour aux profils"));
   }
 }
+/** Menu de gauche de Kovelyx TV : même ordre, mêmes icônes, replié sur les icônes et ouvert au survol ou au clavier. */
+const MENU = [["", "Accueil", "home"], ["recherche", "Rechercher", "tv_search"], ["bibliotheque", "Bibliothèque", "tv_library"], ["cloud", "Mon AllDebrid", "cloud"], ["parametres", "Paramètres", "tv_settings"]];
+const openMenu = on => { barre.classList.toggle("ouvert", on); barre.querySelector(".haut button")?.setAttribute("aria-expanded", String(on)); };
 function header() {
-  const input = h("input", { type: "search", placeholder: "Rechercher un film, une série", "aria-label": "Rechercher" });
+  const { profile } = session, face = h("span", { class: "visage" }, profile.displayName.slice(0, 1).toUpperCase());
+  if (profile.avatarPath) account.image(profile, "avatar").then(url => { if (url) face.replaceChildren(h("img", { src: url, alt: "" })); }).catch(() => {});
+  const nav = h("nav", { id: "menu", "aria-label": "Menu principal", onclick: event => { if (event.target.closest("a,button")) openMenu(false); } },
+    h("button", { type: "button", "aria-label": `Profil : ${profile.displayName}`, onclick: profilePage }, face, h("span", {}, profile.displayName)),
+    h("div", {}, MENU.map(([page, label, name]) => h("a", { href: `#/${page}`, "data-page": page }, icon(name), h("span", {}, label)))));
+  nav.addEventListener("pointerenter", event => { if (event.pointerType === "mouse") openMenu(true); });
+  nav.addEventListener("pointerleave", event => { if (event.pointerType === "mouse") openMenu(false); });
+  nav.addEventListener("focusin", event => { if (event.target.matches(":focus-visible")) openMenu(true); });
+  nav.addEventListener("focusout", event => { if (!nav.contains(event.relatedTarget) && !nav.matches(":hover")) openMenu(false); });
   barre.replaceChildren(
-    h("a", { href: "#/" }, h("img", { src: "./wordmark.svg", alt: "Kovelyx, accueil" })),
-    h("form", { role: "search", onsubmit: event => { event.preventDefault(); if (input.value.trim()) location.hash = `#/recherche/${encodeURIComponent(input.value.trim())}`; } }, input),
-    h("button", { class: "lien", onclick: () => { location.hash = "#/bibliotheque"; } }, "Bibliothèque"),
-    h("button", { class: "lien", onclick: () => { location.hash = "#/cloud"; } }, "Mon AllDebrid"),
-    h("button", { class: "lien", onclick: () => { location.hash = "#/parametres"; } }, "Paramètres"),
-    h("button", { class: "lien", onclick: profilePage }, `Profil : ${session.profile.displayName}`));
-  barre.hidden = false;
+    h("div", { class: "haut" }, h("button", { type: "button", "aria-label": "Menu", "aria-controls": "menu", "aria-expanded": "false", onclick: () => openMenu(!barre.classList.contains("ouvert")) }, icon("menu")),
+      h("a", { href: "#/" }, h("img", { src: "./wordmark.svg", alt: "Kovelyx, accueil" }))),
+    h("div", { class: "ombre", onclick: () => openMenu(false) }), nav);
+  openMenu(false); barre.hidden = false;
 }
+addEventListener("keydown", event => { if (event.key === "Escape" && barre.classList.contains("ouvert")) { openMenu(false); barre.querySelector(".haut button").focus(); } });
 
 /* ---------- Navigation ---------- */
 async function route() {
@@ -153,6 +162,7 @@ async function route() {
   const mine = ++turn, alive = () => mine === turn;
   const [page, ...args] = location.hash.slice(2).split("/").map(part => { try { return decodeURIComponent(part); } catch { return ""; } });
   window.scrollTo(0, 0);
+  for (const link of barre.querySelectorAll("nav a")) { if (link.dataset.page === (page === "dossier" ? "" : page || "")) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current"); }
   try {
     if (page === "dossier") await folderPage(args[0], args[1], alive);
     else if (page === "titre") await titlePage(args[0], args[1], alive);
@@ -291,9 +301,13 @@ async function folderPage(collectionId, folderId, alive) {
 }
 
 async function searchPage(text, alive) {
-  show(wait("Recherche…"));
+  const input = h("input", { type: "search", placeholder: "Rechercher un film, une série", "aria-label": "Rechercher un film, une série" }); input.value = text || "";
+  const form = h("form", { class: "recherche", role: "search", onsubmit: event => { event.preventDefault(); input.blur(); if (input.value.trim()) location.hash = `#/recherche/${encodeURIComponent(input.value.trim())}`; } }, icon("tv_search"), input);
+  if (!text) { show(h("h1", {}, "Rechercher"), form); input.focus(); return; }
+  const result = h("div", {}, wait("Recherche…"));
+  show(form, result);
   const items = await search(session, text);
-  if (alive()) show(h("h1", {}, `Résultats pour « ${text} »`), items.length ? h("div", { class: "grille" }, items.map(item => titleTile(item, "search"))) : h("p", { class: "vide" }, "Aucun titre trouvé."));
+  if (alive()) result.replaceChildren(h("h1", {}, `Résultats pour « ${text} »`), items.length ? h("div", { class: "grille" }, items.map(item => titleTile(item, "search"))) : h("p", { class: "vide" }, "Aucun titre trouvé."));
 }
 
 const reference = (type, id) => /^tmdb:\d+$/.test(id) ? { type, tmdbId: Number(id.slice(5)) } : { type, id };
