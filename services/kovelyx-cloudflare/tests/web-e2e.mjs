@@ -182,7 +182,12 @@ try {
   await page.getByRole("heading",{name:"Continuer à regarder"}).waitFor();
   await page.getByRole("link",{name:/Série Démo/}).getByText("Suivant : S1 E2").waitFor();
   console.log("Première ouverture du profil :",calls.length,"requêtes");
-  await shot("3-collections");
+  // Menu de gauche, comme sur TV : replié, ouvert au survol, refermé après un choix.
+  const menu0=page.getByRole("navigation",{name:"Menu principal"}),wide=()=>menu0.evaluate(n=>Math.round(n.getBoundingClientRect().width));
+  assert.deepEqual(await menu0.getByRole("link").allTextContents(),["Accueil","Rechercher","Bibliothèque","Mon AllDebrid","Paramètres"]);
+  await page.mouse.move(700,400);await page.waitForTimeout(300);assert.equal(await wide(),72);await shot("3-collections");
+  await page.mouse.move(30,400);await page.waitForTimeout(300);assert.equal(await wide(),208);await shot("3c-menu-ouvert");
+  assert.equal(await menu0.locator("[aria-current]").innerText(),"Accueil");await page.mouse.move(700,400);
   await page.getByRole("link",{name:"Studio Démo"}).click();
   await page.getByRole("link",{name:/Film Démo/}).waitFor();
   await page.getByRole("button",{name:"Afficher la suite"}).click();
@@ -264,19 +269,19 @@ try {
   await page.getByRole("button",{name:/Débrideur/}).click();
   await page.getByLabel("Clé API AllDebrid").fill("cle-de-test");
   await page.getByRole("button",{name:"Connecter",exact:true}).click();await playing();await quit();
-  await page.getByRole("button",{name:"Mon AllDebrid"}).click();
+  await page.getByRole("link",{name:"Mon AllDebrid",exact:true}).click();
   await page.getByRole("button",{name:/Film\.1080p\.webm/}).click();await playing();await quit();
-  await page.getByLabel("Rechercher").fill("démo");await page.getByLabel("Rechercher").press("Enter");
+  await page.getByRole("link",{name:"Rechercher",exact:true}).click();await page.getByRole("searchbox").fill("démo");await page.getByRole("searchbox").press("Enter");
   await page.getByText("Résultats pour « démo »").waitFor();
   assert.equal(await page.locator(".grille .tuile").count(),1);
   calls.length=0;
   await page.reload();await page.getByText("Résultats pour « démo »").waitFor();
   // Rien n'a changé : les profils et un seul contrôle de nouveautés, sans recharger les collections.
   assert.equal(calls.length,2,calls.join(" "));
-  await page.getByRole("button",{name:"Bibliothèque"}).click();await page.getByRole("link",{name:/Film Démo/}).waitFor();
+  await page.getByRole("link",{name:"Bibliothèque",exact:true}).click();await page.getByRole("link",{name:/Film Démo/}).waitFor();
 
   // Paramètres : chaque page s'ouvre, puis affiches, langue, lecteur et moteur changent vraiment.
-  await page.getByRole("button",{name:"Paramètres"}).click();
+  await page.getByRole("link",{name:"Paramètres",exact:true}).click();
   const rail=page.getByRole("navigation",{name:"Catégories des paramètres"});
   assert.deepEqual(await rail.getByRole("link").allInnerTexts(),["Vous","Affichage","Médias","Services","Système"]);
   const section=async name=>{await page.goto(`${base}/web/#/parametres/${name}`);await page.locator(".r-tete h1").waitFor();},pick=async(row,option)=>{await page.getByRole("button",{name:row}).click();await page.getByRole("dialog").getByRole("button",{name:option}).click();};
@@ -401,7 +406,9 @@ try {
   assert.equal(await page.evaluate(()=>document.querySelector("video").paused),false);await shot("13-lecteur-telephone");
   await control("Sous-titres").click();await page.waitForTimeout(400);await shot("13b-sous-titres-telephone");
   await cdp.send("Emulation.setTouchEmulationEnabled",{enabled:false});await page.goto(base+"/web/#/");await page.getByRole("heading",{name:"Studios"}).waitFor();
-  await page.getByRole("button",{name:"Paramètres"}).click();await page.locator(".r-tout").getByRole("link",{name:/^Lecture/}).waitFor();await shot("9-parametres-telephone");
+  assert.equal(await menu0.isVisible(),false);await page.getByRole("button",{name:"Menu",exact:true}).click();await menu0.waitFor();await page.waitForTimeout(300);await shot("6b-menu-telephone");
+  await page.keyboard.press("Escape");await menu0.waitFor({state:"hidden"});await page.getByRole("button",{name:"Menu",exact:true}).click();
+  await page.getByRole("link",{name:"Paramètres",exact:true}).click();await menu0.waitFor({state:"hidden"});await page.locator(".r-tout").getByRole("link",{name:/^Lecture/}).waitFor();await shot("9-parametres-telephone");
   await section("affiches");await pick(/^Largeur de carte/,"Grand");assert.equal(await page.evaluate(()=>document.documentElement.style.getPropertyValue("--affiche")),"168px");await shot("9b-affiches-telephone");
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Pas de débordement dans Paramètres");
   await section("soustitres");await shot("9c-sous-titres-telephone");

@@ -56,6 +56,11 @@ export const PAGES = {
 const OLD_LINKS = { sources: "addons", services: "services", apropos: "licences" };
 const plain = text => String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/’/g, "'").toLowerCase();
 
+export const icon = name => {
+  const svg = document.createElementNS(SVG, "svg"), use = document.createElementNS(SVG, "use");
+  svg.setAttribute("aria-hidden", "true"); use.setAttribute("href", `./icones.svg#${name}`); svg.append(use); return svg;
+};
+
 export async function settingsPage(asked, ctx) {
   const { h, show, session, account, failure, alive } = ctx;
   const section = PAGES[asked] || CATEGORIES[asked] ? asked : OLD_LINKS[asked] || "vous";
@@ -71,10 +76,6 @@ export async function settingsPage(asked, ctx) {
   };
 
   /* ---------- Éléments, aux mesures de l'application ---------- */
-  const icon = name => {
-    const svg = document.createElementNS(SVG, "svg"), use = document.createElementNS(SVG, "use");
-    svg.setAttribute("aria-hidden", "true"); use.setAttribute("href", `./icones.svg#${name}`); svg.append(use); return svg;
-  };
   let count = 0;
   // Petite marque des réglages qui suivent le profil sur tous les appareils.
   const texts = (title, help, change) => [h("span", { class: "r-titre" }, title, SHARED.has(change?.pref) && h("span", { class: "r-profil", "aria-hidden": "true" }, "Profil")), help && h("span", { class: "r-aide" }, help)];
